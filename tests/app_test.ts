@@ -101,3 +101,20 @@ Deno.test("shared favicon is served", async () => {
   assertEquals(res.status, 200);
   assertEquals(res.headers.get("content-type")?.includes("svg"), true);
 });
+
+// Every host serves the same crawler policy.
+for (const host of ["keyforge.cards", "amasser.keyforge.cards"]) {
+  Deno.test(`${host} serves robots.txt that blocks AI crawlers`, async () => {
+    const res = await app.fetch(new Request(`http://${host}/robots.txt`));
+
+    assertEquals(res.status, 200);
+    assertEquals(
+      res.headers.get("Content-Type")?.startsWith("text/plain"),
+      true,
+    );
+    const text = await res.text();
+    assertEquals(text.includes("User-agent: GPTBot"), true);
+    assertEquals(text.includes("User-agent: ClaudeBot"), true);
+    assertEquals(text.includes("Content-Signal: search=yes"), true);
+  });
+}

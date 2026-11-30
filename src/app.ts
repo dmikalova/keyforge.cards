@@ -14,6 +14,9 @@ app.get("/health", (c) => c.text("OK"));
 // Shared favicon across all sites
 app.get("/favicon.svg", serveStatic({ path: "./src/public/favicon.svg" }));
 
+// Shared crawler policy across all sites: search engines yes, AI crawlers no
+app.get("/robots.txt", serveStatic({ path: "./src/public/robots.txt" }));
+
 // Shared themes across all sites. theme/themes.json is the source; run
 // `deno task theme` to write theme.css and theme.js.
 app.get("/theme/*", serveStatic({ root: "./src/public" }));
