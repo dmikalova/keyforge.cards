@@ -56,6 +56,7 @@ func TestLandingPage(t *testing.T) {
 			"https://bingo.keyforge.cards",
 			"https://gallery.keyforge.cards",
 			"https://chains.keyforge.cards",
+			"https://decks.keyforge.cards",
 			"https://keyfordle.keyforge.cards",
 			"&rarr;",
 			"data-theme-picker",
