@@ -79,7 +79,7 @@
     }
   ],
   "out": {
-    "css": "../src/public/theme/theme.css",
-    "script": "../src/public/theme/theme.js"
+    "css": "../internal/web/static/css/theme.css",
+    "script": "../internal/web/static/js/theme.js"
   }
 }

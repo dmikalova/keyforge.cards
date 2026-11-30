@@ -1,36 +1,51 @@
 # keyforge.cards
 
-Landing pages for keyforge.cards and its subdomains.
+The landing pages for keyforge.cards and its subdomains.
 
 ## Sites
 
-A single Cloud Run service serves two landing pages via host-based routing.
-Each site has its own folder under `src/public/`:
+One Cloud Run service serves two sites. It picks the site from the request
+host:
 
-- **keyforge.cards** &ndash; index of KeyForge tools
-- **amasser.keyforge.cards** &ndash; the Amasser browser extension
+- **keyforge.cards**: the index of the KeyForge tools, with a theme picker.
+- **amasser.keyforge.cards**: the page of the Amasser browser extension.
+
+Any other host gets the keyforge.cards page.
+
+## Routes
+
+| Route              | Purpose                                              |
+| ------------------ | ---------------------------------------------------- |
+| `/`                | The page of the host's site                          |
+| `/og.jpg`          | The link preview image of the host's site            |
+| `/favicon.svg`     | The shared favicon                                   |
+| `/theme/theme.css` | The shared themes, at the URL from before the Go app |
+| `/theme/theme.js`  | The shared theme script, at the same kind of URL     |
+| `/static/`         | The versioned static files that the pages load       |
+| `/robots.txt`      | The crawler policy: search engines yes, AI no        |
+| `/health`          | The health check                                     |
 
 ## Development
 
+The site is Go and [templ](https://templ.guide). It needs Go and
+[mage](https://magefile.org).
+
 ```bash
-# Install dependencies and set up git hooks
-deno task setup
+# Run the site on port 8080
+go run ./cmd/keyforge-cards
 
-# Start development server with hot reload
-deno task dev
+# Write the Go code of the .templ files again (commit the result)
+mage templ
 
-# Type-check
-deno task check
+# Format, then run every check
+mage ci:fix && mage ci:check
 
-# Format and lint
-deno task fmt
-deno task lint
-
-# Run tests
-deno task test
+# Check both sites in headless Chrome, locally and live
+mage ui:check
+mage ui:live
 ```
 
-Use a `Host` header to preview a subdomain locally, e.g.:
+Use a `Host` header to preview the Amasser page locally:
 
 ```bash
 curl -H "Host: amasser.keyforge.cards" http://localhost:8080/
@@ -46,13 +61,13 @@ schemes and checks each text and border pair against the WCAG 2 contrast
 minimums.
 
 - `theme/themes.json` is the source.
-- `src/public/theme/theme.css` and `theme.js` are generated. Every host serves
-  them at `/theme/`.
+- `internal/web/static/css/theme.css` and `internal/web/static/js/theme.js`
+  are generated.
 
-Edit `theme/themes.json`, then write the files again (needs Go):
+Edit `theme/themes.json`, then write the files again:
 
 ```bash
-deno task theme
+mage theme
 ```
 
 ### House seeds
