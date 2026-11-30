@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	"github.com/dmikalova/project-standards/web/compress"
 	"github.com/dmikalova/project-standards/web/ratelimit"
 
 	"github.com/dmikalova/keyforge.cards/internal/web"
@@ -65,7 +66,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /theme/theme.js", web.FileHandler("js/theme.js"))
 	mux.Handle("GET /static/", web.StaticHandler())
 
-	return ratelimit.Wrap(securityHeaders(mux), ratelimit.Default)
+	return ratelimit.Wrap(compress.Wrap(securityHeaders(mux), compress.Default), ratelimit.Default)
 }
 
 // siteOf returns the site of the request host. The amasser subdomain gets
