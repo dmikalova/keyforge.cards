@@ -204,3 +204,36 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Errorf("headers: %v", w.Header())
 	}
 }
+
+// A client that sends requests without a pause gets 429 once its burst is
+// spent. The health check is not limited.
+func TestRateLimit(t *testing.T) {
+	h := New(nil).Handler()
+
+	limited := false
+
+	for range 1000 {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Host = "keyforge.cards"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		if w.Code == http.StatusTooManyRequests {
+			limited = true
+
+			break
+		}
+	}
+
+	if !limited {
+		t.Error("1000 requests in a row got no 429")
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "/health", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("health after the limit: %d", w.Code)
+	}
+}
