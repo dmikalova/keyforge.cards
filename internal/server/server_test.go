@@ -58,6 +58,7 @@ func TestLandingPage(t *testing.T) {
 			"https://chains.keyforge.cards",
 			"https://decks.keyforge.cards",
 			"https://keyfordle.keyforge.cards",
+			"https://learn.keyforge.cards",
 			"&rarr;",
 			"data-theme-picker",
 			`src="` + web.Asset("js/theme.js") + `"`,
