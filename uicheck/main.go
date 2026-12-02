@@ -194,7 +194,7 @@ func (c *checker) landing(u string) {
 		),
 	)
 	c.check(err == nil && logo == "keyforge.cards", "landing has the logo", logo)
-	c.check(links == 6, "landing has 6 app links", links)
+	c.check(links == 7, "landing has 7 app links", links)
 	c.check(themes > 1 && pickerShown, "landing theme picker is filled and shown", themes)
 
 	// Picking a theme sets it on the page and in the cookie, and a reload
