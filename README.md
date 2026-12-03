@@ -81,11 +81,11 @@ mage theme:preview
 
 Each house's colors come from the frame of its action cards:
 
-| Theme color | Card area                           | Method   |
-| ----------- | ----------------------------------- | -------- |
-| Seed        | The title banner                    | `vivid`  |
-| Secondary   | The card type band, beside the text | `common` |
-| Tertiary    | The text box background             | `common` |
+| Theme color | Card area                             | Method   |
+| ----------- | ------------------------------------- | -------- |
+| Seed        | The title banner                      | `vivid`  |
+| Secondary   | The card type band, right of the text | `vivid`  |
+| Tertiary    | The text box background               | `common` |
 
 `theme/samples.json` lists five action cards for each house, from different
 sets where the house has them. Martian Civil War cards are not in the list:

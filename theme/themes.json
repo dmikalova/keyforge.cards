@@ -21,7 +21,7 @@
       "name": "brobnar",
       "label": "Brobnar",
       "seed": "#b82a2c",
-      "secondary": "#cc6540",
+      "secondary": "#e06938",
       "tertiary": "#e9dbbb",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/crucibleclash/028.webp"
     },
@@ -29,7 +29,7 @@
       "name": "dis",
       "label": "Dis",
       "seed": "#ae295a",
-      "secondary": "#544b4d",
+      "secondary": "#494b4b",
       "tertiary": "#dfc6cd",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/040.webp"
     },
@@ -37,7 +37,7 @@
       "name": "ekwidon",
       "label": "Ekwidon",
       "seed": "#a0632f",
-      "secondary": "#a6312f",
+      "secondary": "#b6242c",
       "tertiary": "#bdcfbd",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/001.webp"
     },
@@ -45,7 +45,7 @@
       "name": "geistoid",
       "label": "Geistoid",
       "seed": "#80468b",
-      "secondary": "#36224c",
+      "secondary": "#35224d",
       "tertiary": "#c6b9c5",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/aemberskies/142.webp"
     },
@@ -53,7 +53,7 @@
       "name": "keyraken",
       "label": "Keyraken",
       "seed": "#c1a223",
-      "secondary": "#808080",
+      "secondary": "#797a7a",
       "tertiary": "#cbced2",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/menagerie/245.webp"
     },
@@ -61,7 +61,7 @@
       "name": "logos",
       "label": "Logos",
       "seed": "#1394b7",
-      "secondary": "#9e603a",
+      "secondary": "#c66c3b",
       "tertiary": "#d8d6cc",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/098.webp"
     },
@@ -69,7 +69,7 @@
       "name": "mars",
       "label": "Mars",
       "seed": "#6a9a46",
-      "secondary": "#614492",
+      "secondary": "#5f4394",
       "tertiary": "#d5d3ca",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/aemberskies/218.webp"
     },
@@ -77,7 +77,7 @@
       "name": "ouboros",
       "label": "Ouboros",
       "seed": "#822824",
-      "secondary": "#9da2a4",
+      "secondary": "#9ca1a3",
       "tertiary": "#d1d2d2",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/148.webp"
     },
@@ -85,7 +85,7 @@
       "name": "redemption",
       "label": "Redemption",
       "seed": "#c5bb98",
-      "secondary": "#972d2f",
+      "secondary": "#a5282c",
       "tertiary": "#dad8cc",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/propheticvisions/120.webp"
     },
@@ -93,7 +93,7 @@
       "name": "sanctum",
       "label": "Sanctum",
       "seed": "#2e4f8e",
-      "secondary": "#3c82b2",
+      "secondary": "#397eab",
       "tertiary": "#ddd9b3",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/menagerie/436.webp"
     },
@@ -101,7 +101,7 @@
       "name": "saurian",
       "label": "Saurian",
       "seed": "#2e958f",
-      "secondary": "#92975a",
+      "secondary": "#cdb14f",
       "tertiary": "#dad6c2",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/crucibleclash/185.webp"
     },
@@ -109,7 +109,7 @@
       "name": "shadows",
       "label": "Shadows",
       "seed": "#413e5e",
-      "secondary": "#998050",
+      "secondary": "#d7a948",
       "tertiary": "#c8c4b6",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/157.webp"
     },
@@ -125,7 +125,7 @@
       "name": "star-alliance",
       "label": "Star Alliance",
       "seed": "#cd8c34",
-      "secondary": "#3d5586",
+      "secondary": "#3f5383",
       "tertiary": "#d7d4cc",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/grimreminders/241.webp"
     },
@@ -133,7 +133,7 @@
       "name": "unfathomable",
       "label": "Unfathomable",
       "seed": "#383f69",
-      "secondary": "#b979a2",
+      "secondary": "#b4739c",
       "tertiary": "#bfd0d2",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/darktidings/336.webp"
     },
@@ -141,7 +141,7 @@
       "name": "untamed",
       "label": "Untamed",
       "seed": "#b4472c",
-      "secondary": "#38815d",
+      "secondary": "#33805b",
       "tertiary": "#c2cfc7",
       "source": "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/293.webp"
     }
