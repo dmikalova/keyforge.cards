@@ -30,6 +30,6 @@ Chrome. Look at the screenshots in `tmp/ui`. After a deploy, run
   `/favicon.svg` and `/theme/`. The pages load the versioned `/static/` copies.
 - **Commit the generated templ code.** Run `mage templ` after editing a
   `.templ` file.
-- **Do not edit the theme files by hand.** Run `mage theme`.
+- **Do not edit the theme files by hand.** Run `mage theme:build`.
 - **The crawler policy is shared.** `internal/server/robots.txt` is the same
   file in every mklv service. Change it in all of them together.

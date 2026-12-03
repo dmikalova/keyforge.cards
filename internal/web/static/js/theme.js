@@ -10,7 +10,6 @@
       ["dis", "Dis"],
       ["ekwidon", "Ekwidon"],
       ["geistoid", "Geistoid"],
-      ["ironyx-rebels", "Ironyx Rebels"],
       ["keyraken", "Keyraken"],
       ["logos", "Logos"],
       ["mars", "Mars"],

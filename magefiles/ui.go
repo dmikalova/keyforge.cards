@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/dmikalova/project-standards/ci"
 	"github.com/magefile/mage/mg"
 	"github.com/magefile/mage/sh"
 )
@@ -75,15 +76,44 @@ func (UI) Live() error {
 	return sh.RunV("go", "-C", "uicheck", "run", ".", "-out", out+"/tmp/ui")
 }
 
-// Theme builds the theme files from theme/themes.json with mklv-ui.
-func Theme() error {
-	return sh.RunV(
-		"go",
-		"run",
-		"github.com/dmikalova/mklv-ui/cmd/mklv-theme@v0.2.0",
-		"build",
-		"theme/themes.json",
-	)
+// Theme holds the theme tasks. The themes are in theme/themes.json.
+type Theme mg.Namespace
+
+// mklvTheme is the mklv-ui theme command, at a fixed version.
+const mklvTheme = "github.com/dmikalova/mklv-ui/cmd/mklv-theme@v0.3.0"
+
+// themePreview is the page that theme:preview writes.
+const themePreview = "tmp/theme-preview.html"
+
+// Build writes the theme CSS and script from theme/themes.json.
+func (Theme) Build() error {
+	return sh.RunV("go", "run", mklvTheme, "build", "theme/themes.json")
+}
+
+// Sample reads the house colors from the card images in theme/samples.json:
+// the title banner gives the seed, and the card type banner gives the
+// accent. It writes the colors into theme/themes.json, then runs
+// theme:build and ci:fix.
+func (Theme) Sample() error {
+	if err := sh.RunV("go", "run", mklvTheme, "sample", "theme/samples.json"); err != nil {
+		return err
+	}
+
+	mg.Deps(Theme.Build)
+
+	return ci.Fix()
+}
+
+// Preview writes tmp/theme-preview.html, a page with every theme side by
+// side and the card that each house theme comes from, and opens it.
+func (Theme) Preview() error {
+	if err := sh.RunV(
+		"go", "run", mklvTheme, "preview", "theme/themes.json", themePreview,
+	); err != nil {
+		return err
+	}
+
+	return sh.Run("open", themePreview)
 }
 
 // freePort returns a TCP port that no program listens on.

@@ -67,19 +67,35 @@ minimums.
 Edit `theme/themes.json`, then write the files again:
 
 ```bash
-mage theme
+mage theme:build
 ```
 
-### House seeds
-
-Each house's seed and accent come from its full-color house symbol:
+See every theme side by side, with the card that each house theme comes
+from:
 
 ```bash
-go run github.com/dmikalova/mklv-ui/cmd/mklv-theme@latest seeds <symbol>
+mage theme:preview
 ```
 
-The `pick` line of the output gives the seed and the accent. The symbols are
-in keyforge-bingo (`internal/web/static/img/bg/<house>.webp`). The Ouboros and
-Ironyx Rebels symbols are in keyforge-data (`assets/icons/house/<house>.png`).
+### House colors
+
+Each house's colors come from the frame of its action cards:
+
+- The title banner gives the seed.
+- The card type banner under it gives the accent.
+
+`theme/samples.json` lists three action cards for each house, from different
+sets where the house has them. It also gives the two banner regions, as
+fractions of the card size. Sample the colors again, for example after a
+change to the card list:
+
+```bash
+mage theme:sample
+```
+
+The task writes the colors and the first card's image URL into
+`theme/themes.json`, then builds the theme files. Ironyx Rebels and Elders
+are Martian Civil War factions, so they have no theme.
+
 The default theme keeps the site's amber seed (`#f5a623`) and its purple
 neutral (`#2b1d33`).

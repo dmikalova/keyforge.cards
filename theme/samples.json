@@ -1,0 +1,99 @@
+{
+  "themes": "themes.json",
+  "regions": {
+    "seed": [
+      0.12,
+      0.545,
+      0.88,
+      0.58
+    ],
+    "accent": [
+      0.4,
+      0.612,
+      0.6,
+      0.63
+    ]
+  },
+  "images": {
+    "brobnar": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/crucibleclash/028.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/worldscollide/002.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/discovery/037.webp"
+    ],
+    "dis": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/040.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/propheticvisions/030.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/crucibleclash/066.webp"
+    ],
+    "ekwidon": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/001.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/019.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/windsofexchange/059.webp"
+    ],
+    "geistoid": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/aemberskies/142.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/040.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/059.webp"
+    ],
+    "keyraken": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/menagerie/245.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/menagerie/249.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/menagerie/260.webp"
+    ],
+    "logos": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/098.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/tokensofchange/090.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/discovery/135.webp"
+    ],
+    "mars": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/martiancivilwar/043.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/windsofexchange/151.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/143.webp"
+    ],
+    "ouboros": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/148.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/122.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/123.webp"
+    ],
+    "redemption": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/propheticvisions/120.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/tokensofchange/172.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/propheticvisions/121.webp"
+    ],
+    "sanctum": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/menagerie/436.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/propheticvisions/090.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/crucibleclash/128.webp"
+    ],
+    "saurian": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/crucibleclash/185.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/windsofexchange/255.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/moremutation/230.webp"
+    ],
+    "shadows": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/157.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/callofthearchons/267.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/175.webp"
+    ],
+    "skyborn": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/draconianmeasures/227.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/197.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/tokensofchange/261.webp"
+    ],
+    "star-alliance": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/grimreminders/241.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/darktidings/291.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/discovery/299.webp"
+    ],
+    "unfathomable": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/darktidings/336.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/239.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2025/278.webp"
+    ],
+    "untamed": [
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/vaultmasters2026/293.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/moremutation/399.webp",
+      "https://storage.googleapis.com/mklv-keyforge-cards-public/images/cards/discovery/365.webp"
+    ]
+  }
+}
