@@ -23,7 +23,7 @@ in the git history. The plan for all the KeyForge sites is in Notion
 
 - Move the house themes, `theme/samples.json`, and `mage theme:sample` to
   keyforge-ui. Then delete the local theme files and `theme/`.
-- Use the mklv-ui packages in place of the local copies: `static`, `robots`,
+- Use the mklv-ui packages in place of the local copies: `static`,
   `ratelimit`, and `icons`.
 - Keep the old `/theme/theme.css`, `/theme/theme.js`, `/og.jpg`, and
   `/favicon.svg` URLs, or send them to the new ones. Other sites and link

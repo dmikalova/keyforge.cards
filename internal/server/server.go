@@ -4,7 +4,6 @@
 package server
 
 import (
-	_ "embed"
 	"io"
 	"log/slog"
 	"net"
@@ -12,22 +11,36 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/robots"
+	"github.com/dmikalova/mklv-ui/sitemap"
 	"github.com/dmikalova/project-standards/web/compress"
 	"github.com/dmikalova/project-standards/web/ratelimit"
 
 	"github.com/dmikalova/keyforge.cards/internal/web"
 )
 
-// robotsTxt is the crawler policy. It is shared by the mklv services, so
-// change it in all of them together.
-//
-//go:embed robots.txt
-var robotsTxt []byte
-
-// site is one of the sites that the service serves.
+// site is one of the sites that the service serves. host is its production
+// host. Each site has its own page, link preview, robots.txt and sitemap.
 type site struct {
-	page templ.Component
-	og   http.Handler
+	host    string
+	page    func(canonical string) templ.Component
+	og      http.Handler
+	robots  http.Handler
+	sitemap http.Handler
+}
+
+// newSite returns the site of a production host. The crawler policy is the
+// shared mklv-ui policy with the Sitemap line of the host. The sitemap has
+// the one page of the site and no lastmod: the binary has no real date of
+// the content.
+func newSite(host string, page func(string) templ.Component, og http.Handler) site {
+	return site{
+		host:    host,
+		page:    page,
+		og:      og,
+		robots:  robots.Handler(robots.Sitemap("https://" + host + sitemap.Path)),
+		sitemap: sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
+	}
 }
 
 // Server serves the keyforge.cards sites.
@@ -45,8 +58,16 @@ func New(log *slog.Logger) *Server {
 	return &Server{
 		log: log,
 		sites: map[string]site{
-			"keyforge": {web.Landing(), web.FileHandler("img/keyforge-og.jpg")},
-			"amasser":  {web.Amasser(), web.FileHandler("img/amasser-og.jpg")},
+			"keyforge": newSite(
+				web.LandingHost,
+				web.Landing,
+				web.FileHandler("img/keyforge-og.jpg"),
+			),
+			"amasser": newSite(
+				web.AmasserHost,
+				web.Amasser,
+				web.FileHandler("img/amasser-og.jpg"),
+			),
 		},
 	}
 }
@@ -58,7 +79,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /og.jpg", s.og)
 	mux.HandleFunc("GET /health", health)
-	mux.HandleFunc("GET /robots.txt", robots)
+	mux.HandleFunc("GET /robots.txt", s.serveRobots)
+	mux.HandleFunc("GET "+sitemap.Path, s.serveSitemap)
+	mux.HandleFunc("GET "+sitemap.PartPattern, s.serveSitemap)
 	mux.Handle("GET /favicon.svg", web.FileHandler("img/favicon.svg"))
 	// Every site serves the shared theme files at /theme/, the URLs from
 	// before the move to Go. The pages load the versioned copies.
@@ -88,7 +111,10 @@ func (s *Server) siteOf(r *http.Request) site {
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
-	if err := s.siteOf(r).page.Render(r.Context(), w); err != nil {
+	site := s.siteOf(r)
+
+	page := site.page(web.Canonical(site.host, r.URL.Path))
+	if err := page.Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
 	}
 }
@@ -102,11 +128,14 @@ func health(w http.ResponseWriter, _ *http.Request) {
 	_, _ = io.WriteString(w, "OK")
 }
 
-// robots serves the crawler policy.
-func robots(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	_, _ = w.Write(robotsTxt)
+// serveRobots serves the crawler policy of the request host.
+func (s *Server) serveRobots(w http.ResponseWriter, r *http.Request) {
+	s.siteOf(r).robots.ServeHTTP(w, r)
+}
+
+// serveSitemap serves the sitemap of the request host.
+func (s *Server) serveSitemap(w http.ResponseWriter, r *http.Request) {
+	s.siteOf(r).sitemap.ServeHTTP(w, r)
 }
 
 func securityHeaders(next http.Handler) http.Handler {

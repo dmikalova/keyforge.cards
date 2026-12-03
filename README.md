@@ -23,6 +23,7 @@ Any other host gets the keyforge.cards page.
 | `/theme/theme.js`  | The shared theme script, at the same kind of URL     |
 | `/static/`         | The versioned static files that the pages load       |
 | `/robots.txt`      | The crawler policy: search engines yes, AI no        |
+| `/sitemap.xml`     | The sitemap of the host's site                       |
 | `/health`          | The health check                                     |
 
 ## Development

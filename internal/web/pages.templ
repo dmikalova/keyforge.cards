@@ -3,14 +3,16 @@ package web
 // Both pages follow the shared keyforge.cards themes. The theme script runs
 // before the first paint, so it is not deferred.
 
-// meta is the head content that both pages share: the description, the link
-// preview and the favicon. host is the site's host name.
-templ meta(host, title, description string) {
+// meta is the head content that both pages share: the description, the
+// canonical link, the link preview and the favicon. host is the site's
+// production host name. canonical is the page's URL from Canonical.
+templ meta(host, canonical, title, description string) {
 	<meta charset="UTF-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 	<meta name="description" content={ description }/>
+	<link rel="canonical" href={ canonical }/>
 	<meta property="og:type" content="website"/>
-	<meta property="og:url" content={ "https://" + host + "/" }/>
+	<meta property="og:url" content={ canonical }/>
 	<meta property="og:title" content={ title }/>
 	<meta property="og:description" content={ description }/>
 	<meta property="og:site_name" content="keyforge.cards"/>
@@ -40,12 +42,13 @@ var apps = []app{
 
 // Landing is the keyforge.cards index of KeyForge tools. The theme script
 // fills the theme picker and keeps the choice in the shared kf-theme cookie.
-templ Landing() {
+// canonical is the page's URL from Canonical.
+templ Landing(canonical string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<title>keyforge.cards</title>
-			@meta("keyforge.cards", "keyforge.cards", "KeyForge tools by David Mikalova.")
+			@meta(LandingHost, canonical, "keyforge.cards", "KeyForge tools by David Mikalova.")
 			<script src={ Asset("js/theme.js") }></script>
 			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
 			<link rel="stylesheet" href={ Asset("css/keyforge.css") }/>
@@ -79,13 +82,13 @@ const amasserDescription = "An unofficial browser extension that collects KeyFor
 	"your Master Vault account and syncs them to Decks of KeyForge or The Crucible Online."
 
 // Amasser is the amasser.keyforge.cards page of the Amasser browser
-// extension.
-templ Amasser() {
+// extension. canonical is the page's URL from Canonical.
+templ Amasser(canonical string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<title>Amasser &middot; keyforge.cards</title>
-			@meta("amasser.keyforge.cards", "Amasser", amasserDescription)
+			@meta(AmasserHost, canonical, "Amasser", amasserDescription)
 			<script src={ Asset("js/theme.js") }></script>
 			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
 			<link rel="stylesheet" href={ Asset("css/amasser.css") }/>

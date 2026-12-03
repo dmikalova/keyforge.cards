@@ -31,5 +31,14 @@ Chrome. Look at the screenshots in `tmp/ui`. After a deploy, run
 - **Commit the generated templ code.** Run `mage templ` after editing a
   `.templ` file.
 - **Do not edit the theme files by hand.** Run `mage theme:build`.
-- **The crawler policy is shared.** `internal/server/robots.txt` is the same
-  file in every mklv service. Change it in all of them together.
+- **The crawler policy is shared.** The `robots` package of
+  `github.com/dmikalova/mklv-ui` holds the policy. Change it there. Each
+  host adds its own `Sitemap:` line.
+- **Each host has its own sitemap.** `/sitemap.xml` lists the one page of the
+  host. It has no `lastmod`, because the service has no real content date.
+  Do not add a fake date.
+- **Each page has one canonical link.** Use `web.Canonical`. The canonical
+  URL is `https://`, the production host and the routed path. Use the host
+  constant of the site, not the request host. Drop the query, because no
+  query parameter picks the page content. `og:url` has the same value. A 404
+  page has no canonical link.
