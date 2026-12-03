@@ -82,15 +82,14 @@ func TestAmasserPage(t *testing.T) {
 		"Firefox Add-ons",
 		"&mdash;",
 		`href="https://keyforge.cards"`,
+		// The Amasser page follows the shared themes, as the landing page does.
+		"data-theme-picker",
+		`src="` + web.Asset("js/theme.js") + `"`,
+		`href="` + web.Asset("css/theme.css") + `"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the Amasser page has no %q", want)
 		}
-	}
-
-	// The Amasser page keeps its own colors: no theme files.
-	if strings.Contains(page, "theme.js") || strings.Contains(page, "data-theme-picker") {
-		t.Error("the Amasser page loads the themes")
 	}
 }
 

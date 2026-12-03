@@ -231,16 +231,27 @@ func (c *checker) amasser(u string) {
 
 	var logo string
 
-	var buttons, features int
+	var buttons, features, themes int
+
+	var pickerShown bool
 
 	err := chromedp.Run(ctx,
 		chromedp.Text("h1.logo", &logo, chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelectorAll("a.button").length`, &buttons),
 		chromedp.Evaluate(`document.querySelectorAll(".features li").length`, &features),
+		chromedp.Evaluate(
+			`document.querySelector("select[data-theme-picker]").options.length`,
+			&themes,
+		),
+		chromedp.Evaluate(
+			`getComputedStyle(document.querySelector(".theme-picker")).display !== "none"`,
+			&pickerShown,
+		),
 	)
 	c.check(err == nil && logo == "Amasser", "amasser has the logo", logo)
 	c.check(buttons == 3 && features == 4, "amasser has its buttons and features",
 		fmt.Sprintf("%d buttons, %d features", buttons, features))
+	c.check(themes > 1 && pickerShown, "amasser theme picker is filled and shown", themes)
 
 	c.common(ctx, "amasser", errs)
 }
