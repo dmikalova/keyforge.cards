@@ -218,7 +218,7 @@ func (c *checker) landing(u string) {
 
 	// The page starts in dark mode. The light mode is built but has no
 	// picker yet, so the check sets it through the script's API.
-	var startMode, dark, light, keptMode string
+	var startMode, dark, light, keptMode, icon string
 
 	err = chromedp.Run(ctx,
 		chromedp.Evaluate(`document.documentElement.dataset.mode`, &startMode),
@@ -228,10 +228,16 @@ func (c *checker) landing(u string) {
 		chromedp.Reload(),
 		chromedp.WaitVisible("h1.logo", chromedp.ByQuery),
 		chromedp.Evaluate(`document.documentElement.dataset.mode`, &keptMode),
+		chromedp.Evaluate(
+			`document.querySelector('link[rel~="icon"]').getAttribute("href")`,
+			&icon,
+		),
 	)
 	c.check(err == nil && startMode == "dark" && dark != light,
 		"landing light mode changes the colors", dark+" -> "+light)
 	c.check(keptMode == "light", "landing mode survives a reload", keptMode)
+	c.check(icon == "/static/img/favicon/brobnar-light.svg",
+		"landing favicon follows the theme and mode", icon)
 
 	c.common(ctx, "landing", errs)
 }

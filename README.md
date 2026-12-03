@@ -108,6 +108,15 @@ are Martian Civil War factions, so they have no theme.
 The default theme keeps the site's amber seed (`#f5a623`) and its purple
 neutral (`#2b1d33`).
 
+### Favicon
+
+`theme/favicon.svg` is the MKLV key, as a template with role placeholders.
+`mage theme:build` writes one favicon for each theme and mode to
+`internal/web/static/img/favicon/`, and the default theme's one to
+`internal/web/static/img/favicon.svg`. The theme script points the page's
+icon at the reader's theme and mode. Every keyforge.cards site has a copy of
+the template: change them together.
+
 ### Light mode
 
 `theme/themes.json` builds a dark and a light mode. Dark is the default. The
