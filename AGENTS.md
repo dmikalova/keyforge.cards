@@ -18,19 +18,27 @@ Chrome. Look at the screenshots in `tmp/ui`. After a deploy, run
 | -------------------- | --------------------------------------------------------- |
 | `cmd/keyforge-cards` | The Cloud Run entrypoint                                  |
 | `internal/server`    | The routes, the host routing and the crawler policy       |
-| `internal/web`       | templ pages and the embedded static files                 |
+| `internal/web`       | The sites, templ pages and the embedded static files      |
 | `uicheck`            | The browser checks of `mage ui:check` (its own Go module) |
-| `theme/themes.json`  | The source of the shared themes                           |
 
 ## Rules
 
 - **The host picks the site.** `amasser.keyforge.cards` gets the Amasser
   page. Every other host gets the landing page.
+- **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
+  add a header, a footer, a dialog or a theme file here. `kfui.NewSite`
+  gives each site its frame. Change the house themes and the app registry
+  in keyforge-ui, and the components in mklv-ui.
+- **Use theme roles for colors.** The CSS has no color value. So each page
+  looks right in each theme, in dark and in light.
+- **The landing page reads the app registry.** Add or rename an app in
+  keyforge-ui `Apps`, not here.
 - **Keep the old URLs.** Other sites and link previews point at `/og.jpg`,
-  `/favicon.svg` and `/theme/`. The pages load the versioned `/static/` copies.
+  `/favicon.svg`, `/theme/theme.css` and `/theme/theme.js`. The theme URLs
+  and the favicon serve the files of the theme bundle. The Go tests and
+  `mage ui:check` check each old URL.
 - **Commit the generated templ code.** Run `mage templ` after editing a
   `.templ` file.
-- **Do not edit the theme files by hand.** Run `mage theme:build`.
 - **The crawler policy is shared.** The `robots` package of
   `github.com/dmikalova/mklv-ui` holds the policy. Change it there. Each
   host adds its own `Sitemap:` line.

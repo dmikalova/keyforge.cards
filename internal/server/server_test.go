@@ -2,12 +2,16 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+
+	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/mklv-ui/theme"
 
 	"github.com/dmikalova/keyforge.cards/internal/web"
 )
@@ -21,10 +25,16 @@ var hosts = map[string]string{
 func get(t *testing.T, host, target string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	r := httptest.NewRequest(http.MethodGet, target, nil)
+	return serve(t, New(nil).Handler(), http.MethodGet, host, target)
+}
+
+func serve(t *testing.T, h http.Handler, method, host, target string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	r := httptest.NewRequest(method, target, nil)
 	r.Host = host
 	w := httptest.NewRecorder()
-	New(nil).Handler().ServeHTTP(w, r)
+	h.ServeHTTP(w, r)
 
 	return w
 }
@@ -34,6 +44,23 @@ func TestHealth(t *testing.T) {
 	if w.Code != http.StatusOK || w.Body.String() != "OK" {
 		t.Errorf("health: %d %q", w.Code, w.Body.String())
 	}
+}
+
+// The frame parts that both pages get from the shared shell: the sticky
+// header with the mark and the logo, the menu, the dialogs and the theme
+// files. No page has a footer.
+var frameParts = []string{
+	`id="mk-header"`,
+	`class="mk-mark" href="https://keyforge.cards"`,
+	`class="mk-logo"`,
+	`id="mk-menu-button"`,
+	`id="mk-about"`,
+	`id="mk-theme"`,
+	`src="` + web.LandingSite.Files.Asset(theme.ScriptFile) + `"`,
+	`href="` + web.LandingSite.Files.Asset(theme.CSSFile) + `"`,
+	`href="` + web.LandingSite.Files.Asset("css/base.css") + `"`,
+	// The Ghost Galaxy disclaimer is in the About dialog.
+	"Ghost Galaxy does not endorse this site.",
 }
 
 func TestLandingPage(t *testing.T) {
@@ -47,27 +74,86 @@ func TestLandingPage(t *testing.T) {
 			t.Fatalf("%s: %d %s", host, w.Code, w.Header().Get("Content-Type"))
 		}
 
-		for _, want := range []string{
-			"<title>keyforge.cards</title>",
-			"Amasser",
-			"Bingo",
-			"Card Gallery",
-			"https://amasser.keyforge.cards",
-			"https://bingo.keyforge.cards",
-			"https://gallery.keyforge.cards",
-			"https://chains.keyforge.cards",
-			"https://decks.keyforge.cards",
-			"https://keyfordle.keyforge.cards",
-			"https://learn.keyforge.cards",
-			"&rarr;",
-			"data-theme-picker",
-			`src="` + web.Asset("js/theme.js") + `"`,
-			`href="` + web.Asset("css/theme.css") + `"`,
-		} {
-			if !strings.Contains(page, want) {
-				t.Errorf("%s: the landing page has no %q", host, want)
+		want := append([]string{
+			"<title>keyforge.cards: KeyForge tools, mini games and a rules guide</title>",
+			`<span class="mk-name">keyforge.cards</span>`,
+			`<h2 id="learn">Learn</h2>`,
+			`<h2 id="tools">Tools</h2>`,
+			`<h2 id="mini-games">Mini games</h2>`,
+			`<span class="app-name">Cards</span>`,
+			`<span class="app-name">KeyFordle</span>`,
+			`class="preview preview-mini-games"`,
+			"Source code</a>",
+			"https://github.com/dmikalova/keyforge.cards",
+		}, frameParts...)
+
+		for _, a := range kfui.Apps[1:] {
+			want = append(want, `href="`+a.URL()+`"`, a.Description)
+		}
+
+		for _, s := range want {
+			if !strings.Contains(page, s) {
+				t.Errorf("%s: the landing page has no %q", host, s)
 			}
 		}
+
+		if strings.Contains(page, "<footer") {
+			t.Errorf("%s: the landing page has a footer", host)
+		}
+	}
+}
+
+// The landing page groups the apps in the order of the registry.
+func TestLandingGroups(t *testing.T) {
+	page := get(t, "keyforge.cards", "/").Body.String()
+	got := regexp.MustCompile(`data-app="([a-z]+)"`).FindAllStringSubmatch(page, -1)
+
+	var ids []string
+	for _, m := range got {
+		ids = append(ids, m[1])
+	}
+
+	want := "learn decks gallery amasser keyfordle chains bingo"
+	if strings.Join(ids, " ") != want {
+		t.Errorf("apps = %v, want %s", ids, want)
+	}
+}
+
+// The landing page has a WebSite JSON-LD with the sites as parts.
+func TestLandingStructuredData(t *testing.T) {
+	page := get(t, "keyforge.cards", "/").Body.String()
+	m := regexp.MustCompile(`<script type="application/ld\+json">(.*?)</script>`).
+		FindStringSubmatch(page)
+
+	if m == nil {
+		t.Fatal("the landing page has no JSON-LD")
+	}
+
+	var ld struct {
+		Type    string `json:"@type"`
+		URL     string `json:"url"`
+		HasPart []struct {
+			URL string `json:"url"`
+		} `json:"hasPart"`
+	}
+
+	if err := json.Unmarshal([]byte(m[1]), &ld); err != nil {
+		t.Fatal(err)
+	}
+
+	if ld.Type != "WebSite" || ld.URL != "https://keyforge.cards/" || len(ld.HasPart) != 7 {
+		t.Errorf("JSON-LD = %+v", ld)
+	}
+}
+
+// The title and the description are long enough for the search results.
+func TestLandingMeta(t *testing.T) {
+	page := get(t, "keyforge.cards", "/").Body.String()
+	m := regexp.MustCompile(`<meta name="description" content="([^"]*)">`).
+		FindStringSubmatch(page)
+
+	if m == nil || len(m[1]) < 120 || len(m[1]) > 160 {
+		t.Errorf("description %q is not 120 to 160 characters", m)
 	}
 }
 
@@ -75,21 +161,23 @@ func TestAmasserPage(t *testing.T) {
 	w := get(t, "amasser.keyforge.cards", "/")
 	page := w.Body.String()
 
-	for _, want := range []string{
-		"<title>Amasser &middot; keyforge.cards</title>",
+	for _, want := range append([]string{
+		"<title>Amasser · keyforge.cards</title>",
+		`<span class="mk-name">Amasser</span>`,
 		"Master Vault",
 		"Chrome Web Store",
 		"Firefox Add-ons",
 		"&mdash;",
-		`href="https://keyforge.cards"`,
-		// The Amasser page follows the shared themes, as the landing page does.
-		"data-theme-picker",
-		`src="` + web.Asset("js/theme.js") + `"`,
-		`href="` + web.Asset("css/theme.css") + `"`,
-	} {
+		`<a href="https://github.com/dmikalova/keyforge-amasser" class="button secondary">`,
+		`href="https://github.com/dmikalova/keyforge-amasser" rel="noopener">Source code</a>`,
+	}, frameParts...) {
 		if !strings.Contains(page, want) {
 			t.Errorf("the Amasser page has no %q", want)
 		}
+	}
+
+	if strings.Contains(page, "<footer") || strings.Contains(page, "ld+json") {
+		t.Error("the Amasser page has a footer or the landing JSON-LD")
 	}
 }
 
@@ -115,17 +203,21 @@ func TestLinkPreviews(t *testing.T) {
 	}
 }
 
-// Every host serves the same theme files and favicon at the old URLs.
+// Every host serves the theme files and the favicon at the old URLs. Other
+// sites and link previews point at them. They are the files of the current
+// theme bundle.
 func TestSharedFiles(t *testing.T) {
+	bundle := web.LandingSite.Theme.FS()
 	files := []struct{ target, name, ctype string }{
-		{"/theme/theme.css", "css/theme.css", "text/css"},
-		{"/theme/theme.js", "js/theme.js", "javascript"},
-		{"/favicon.svg", "img/favicon.svg", "image/svg+xml"},
+		{"/theme/theme.css", "theme.css", "text/css"},
+		{"/theme/theme.js", "theme.js", "javascript"},
+		{"/favicon.svg", strings.TrimPrefix(web.LandingSite.Theme.DefaultFavicon(), theme.Prefix),
+			"image/svg+xml"},
 	}
 
 	for host := range hosts {
 		for _, f := range files {
-			want, err := fs.ReadFile(web.Static, f.name)
+			want, err := fs.ReadFile(bundle, f.name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,11 +230,23 @@ func TestSharedFiles(t *testing.T) {
 			}
 		}
 	}
+
+	// The old theme script still fills a theme picker with every theme.
+	js := get(t, "keyforge.cards", "/theme/theme.js").Body.String()
+	for _, s := range web.LandingSite.Theme.Specs() {
+		if !strings.Contains(js, `"`+s.Name+`"`) {
+			t.Errorf("/theme/theme.js has no theme %s", s.Name)
+		}
+	}
+
+	if !strings.Contains(js, "data-theme-picker") {
+		t.Error("/theme/theme.js does not bind the theme picker")
+	}
 }
 
 // The versioned static files get the long cache lifetime.
 func TestStaticFiles(t *testing.T) {
-	w := get(t, "keyforge.cards", web.Asset("css/keyforge.css"))
+	w := get(t, "keyforge.cards", web.LandingSite.Files.Asset("css/keyforge.css"))
 	if w.Code != http.StatusOK ||
 		!strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
 		t.Errorf("static: %d %q", w.Code, w.Header().Get("Cache-Control"))
@@ -151,33 +255,46 @@ func TestStaticFiles(t *testing.T) {
 	if w := get(t, "keyforge.cards", "/static/nope.css"); w.Code != http.StatusNotFound {
 		t.Errorf("a missing static file: %d", w.Code)
 	}
+}
 
-	if w := get(t, "keyforge.cards", "/nope"); w.Code != http.StatusNotFound {
-		t.Errorf("a missing page: %d", w.Code)
+// A missing page gets the 404 page of its site in the page shell.
+func TestNotFound(t *testing.T) {
+	for host, name := range map[string]string{
+		"keyforge.cards":         "keyforge.cards",
+		"amasser.keyforge.cards": "Amasser",
+	} {
+		w := get(t, host, "/nope")
+		page := w.Body.String()
+
+		if w.Code != http.StatusNotFound ||
+			!strings.Contains(page, `id="mk-header"`) ||
+			!strings.Contains(page, "Page not found") ||
+			!strings.Contains(page, "Go to "+name) {
+			t.Errorf("%s/nope: %d", host, w.Code)
+		}
 	}
 }
 
-// The theme script lists every theme in the stylesheet, so it reads only a
-// cookie that names a known theme.
-func TestThemeScriptListsEveryTheme(t *testing.T) {
-	css, err := fs.ReadFile(web.Static, "css/theme.css")
-	if err != nil {
-		t.Fatal(err)
+// The feedback post is 503 when the form is off, and the pages have no
+// feedback form. With a webhook, the pages have the form.
+func TestFeedback(t *testing.T) {
+	h := New(nil).Handler()
+
+	if w := serve(t, h, http.MethodPost, "keyforge.cards", "/api/feedback"); w.Code !=
+		http.StatusServiceUnavailable {
+		t.Errorf("feedback off: %d", w.Code)
 	}
 
-	js, err := fs.ReadFile(web.Static, "js/theme.js")
-	if err != nil {
-		t.Fatal(err)
+	if bytes.Contains(get(t, "keyforge.cards", "/").Body.Bytes(), []byte(`id="mk-feedback"`)) {
+		t.Error("the page has the feedback form with the form off")
 	}
 
-	names := regexp.MustCompile(`\[data-theme="([a-z0-9-]+)"\]`).FindAllSubmatch(css, -1)
-	if len(names) < 2 {
-		t.Fatalf("the stylesheet has %d themes", len(names))
-	}
-
-	for _, m := range names {
-		if !bytes.Contains(js, []byte(`["`+string(m[1])+`",`)) {
-			t.Errorf("the theme script has no %s", m[1])
+	on := New(nil).WithFeedback(Feedback("https://discord.com/api/webhooks/1/x", nil)).Handler()
+	for host := range hosts {
+		page := serve(t, on, http.MethodGet, host, "/").Body.String()
+		if !strings.Contains(page, `id="mk-feedback"`) ||
+			!strings.Contains(page, kfui.ServerFeedback) {
+			t.Errorf("%s: the page has no feedback form with the form on", host)
 		}
 	}
 }
@@ -236,5 +353,25 @@ func TestRateLimit(t *testing.T) {
 
 	if w.Code != http.StatusOK {
 		t.Errorf("health after the limit: %d", w.Code)
+	}
+}
+
+// A path with a trailing slash goes to the path without it, and an HTTPS
+// request gets the HSTS header.
+func TestTrimSlashAndHSTS(t *testing.T) {
+	w := get(t, "keyforge.cards", "/sitemap.xml/")
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/sitemap.xml" {
+		t.Errorf("trailing slash: %d %q", w.Code, w.Header().Get("Location"))
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Host = "keyforge.cards"
+	r.Header.Set("X-Forwarded-Proto", "https")
+	rec := httptest.NewRecorder()
+	New(nil).Handler().ServeHTTP(rec, r)
+
+	if !strings.HasPrefix(rec.Header().Get("Strict-Transport-Security"), "max-age=") ||
+		rec.Header().Get("X-Robots-Tag") == "" {
+		t.Errorf("headers: %v", rec.Header())
 	}
 }

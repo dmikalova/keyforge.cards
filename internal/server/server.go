@@ -11,42 +11,63 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/feedback"
+	"github.com/dmikalova/mklv-ui/httpx"
+	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
 	"github.com/dmikalova/mklv-ui/sitemap"
+	"github.com/dmikalova/mklv-ui/theme"
 	"github.com/dmikalova/project-standards/web/compress"
-	"github.com/dmikalova/project-standards/web/ratelimit"
 
 	"github.com/dmikalova/keyforge.cards/internal/web"
 )
 
 // site is one of the sites that the service serves. host is its production
-// host. Each site has its own page, link preview, robots.txt and sitemap.
+// host. Each site has its own frame, page, link preview, robots.txt and
+// sitemap.
 type site struct {
-	host    string
-	page    func(canonical string) templ.Component
-	og      http.Handler
-	robots  http.Handler
-	sitemap http.Handler
+	host     string
+	frame    *layout.Site
+	page     func(s *layout.Site, p layout.Page) templ.Component
+	meta     func(path string) layout.Page
+	og       http.Handler
+	robots   http.Handler
+	sitemap  http.Handler
+	notFound http.Handler
 }
 
 // newSite returns the site of a production host. The crawler policy is the
 // shared mklv-ui policy with the Sitemap line of the host. The sitemap has
 // the one page of the site and no lastmod: the binary has no real date of
 // the content.
-func newSite(host string, page func(string) templ.Component, og http.Handler) site {
+func newSite(
+	host string,
+	frame *layout.Site,
+	page func(*layout.Site, layout.Page) templ.Component,
+	meta func(string) layout.Page,
+	og string,
+) site {
 	return site{
-		host:    host,
-		page:    page,
-		og:      og,
-		robots:  robots.Handler(robots.Sitemap("https://" + host + sitemap.Path)),
-		sitemap: sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
+		host:  host,
+		frame: frame,
+		page:  page,
+		meta:  meta,
+		og:    frame.Files.File(og),
+		robots: robots.Handler(
+			robots.Extra("Allow: /og.jpg"),
+			robots.Sitemap("https://"+host+sitemap.Path),
+		),
+		sitemap:  sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
+		notFound: layout.NotFoundHandler(frame),
 	}
 }
 
 // Server serves the keyforge.cards sites.
 type Server struct {
-	log   *slog.Logger
-	sites map[string]site
+	log      *slog.Logger
+	feedback *feedback.Handler
+	sites    map[string]site
 }
 
 // New returns a Server. A nil logger means slog.Default.
@@ -55,26 +76,58 @@ func New(log *slog.Logger) *Server {
 		log = slog.Default()
 	}
 
-	return &Server{
-		log: log,
-		sites: map[string]site{
-			"keyforge": newSite(
-				web.LandingHost,
-				web.Landing,
-				web.FileHandler("img/keyforge-og.jpg"),
-			),
-			"amasser": newSite(
-				web.AmasserHost,
-				web.Amasser,
-				web.FileHandler("img/amasser-og.jpg"),
-			),
-		},
+	s := &Server{log: log}
+	s.setSites()
+
+	return s
+}
+
+// WithFeedback turns on the feedback form, which posts to h. A handler that
+// is not enabled leaves the form off.
+func (s *Server) WithFeedback(h *feedback.Handler) *Server {
+	s.feedback = h
+	s.setSites()
+
+	return s
+}
+
+// setSites makes the two sites, with the feedback form on if the handler is
+// enabled.
+func (s *Server) setSites() {
+	on := s.feedback.Enabled()
+	s.sites = map[string]site{
+		"keyforge": newSite(
+			web.LandingHost,
+			web.WithFeedback(web.LandingSite, on),
+			web.Landing,
+			web.LandingPage,
+			"img/keyforge-og.jpg",
+		),
+		"amasser": newSite(
+			web.AmasserHost,
+			web.WithFeedback(web.AmasserSite, on),
+			web.Amasser,
+			web.AmasserPage,
+			"img/amasser-og.jpg",
+		),
 	}
+}
+
+// Feedback returns the handler of the feedback form. It posts each message
+// to the Discord webhook. An empty webhook turns the form off.
+func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
+	return feedback.New(feedback.Config{
+		Site:   web.LandingHost,
+		Sender: feedback.NewDiscord(webhook),
+		Logger: log,
+	})
 }
 
 // Handler returns the routes.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	// Both sites share the static files and the themes.
+	files := web.LandingSite.Files
 
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /og.jpg", s.og)
@@ -82,14 +135,31 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
 	mux.HandleFunc("GET "+sitemap.Path, s.serveSitemap)
 	mux.HandleFunc("GET "+sitemap.PartPattern, s.serveSitemap)
-	mux.Handle("GET /favicon.svg", web.FileHandler("img/favicon.svg"))
-	// Every site serves the shared theme files at /theme/, the URLs from
-	// before the move to Go. The pages load the versioned copies.
-	mux.Handle("GET /theme/theme.css", web.FileHandler("css/theme.css"))
-	mux.Handle("GET /theme/theme.js", web.FileHandler("js/theme.js"))
-	mux.Handle("GET /static/", web.StaticHandler())
+	mux.Handle("GET /static/", files.Handler())
+	mux.Handle("GET /favicon.svg", files.File(web.LandingSite.Theme.DefaultFavicon()))
+	// The theme files at /theme/ are the URLs from before the move to Go.
+	// Other sites can still load them. They are the files of the theme
+	// bundle, so they stay current.
+	mux.Handle("GET /theme/theme.css", files.File(theme.CSSFile))
+	mux.Handle("GET /theme/theme.js", files.File(theme.ScriptFile))
 
-	return ratelimit.Wrap(compress.Wrap(securityHeaders(mux), compress.Default), ratelimit.Default)
+	if s.feedback.Enabled() {
+		mux.Handle("POST /api/feedback", s.feedback)
+	} else {
+		mux.HandleFunc("POST /api/feedback", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "feedback is off", http.StatusServiceUnavailable)
+		})
+	}
+
+	// Every other path gets the 404 page of the site in the page shell.
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		s.siteOf(r).notFound.ServeHTTP(w, r)
+	})
+
+	// Headers is the outer wrap, so the redirects get the headers too.
+	h := httpx.Headers(httpx.TrimSlash(mux), httpx.WithFunc("X-Robots-Tag", robotsTag))
+
+	return ratelimit.Wrap(compress.Wrap(h, compress.Default), "/theme/")
 }
 
 // siteOf returns the site of the request host. The amasser subdomain gets
@@ -112,9 +182,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
 	site := s.siteOf(r)
-
-	page := site.page(web.Canonical(site.host, r.URL.Path))
-	if err := page.Render(r.Context(), w); err != nil {
+	if err := site.page(site.frame, site.meta(r.URL.Path)).Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
 	}
 }
@@ -138,12 +206,6 @@ func (s *Server) serveSitemap(w http.ResponseWriter, r *http.Request) {
 	s.siteOf(r).sitemap.ServeHTTP(w, r)
 }
 
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("X-Frame-Options", "DENY")
-		next.ServeHTTP(w, r)
-	})
-}
+// robotsTag is the X-Robots-Tag of a request: the shared policy, with no
+// extra noindex paths.
+func robotsTag(r *http.Request) string { return robots.Tag(r) }

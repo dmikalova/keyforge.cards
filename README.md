@@ -7,7 +7,7 @@ The landing pages for keyforge.cards and its subdomains.
 One Cloud Run service serves two sites. It picks the site from the request
 host:
 
-- **keyforge.cards**: the index of the KeyForge tools, with a theme picker.
+- **keyforge.cards**: the index of the KeyForge sites, in groups.
 - **amasser.keyforge.cards**: the page of the Amasser browser extension.
 
 Any other host gets the keyforge.cards page.
@@ -18,13 +18,16 @@ Any other host gets the keyforge.cards page.
 | ------------------ | ---------------------------------------------------- |
 | `/`                | The page of the host's site                          |
 | `/og.jpg`          | The link preview image of the host's site            |
-| `/favicon.svg`     | The shared favicon                                   |
-| `/theme/theme.css` | The shared themes, at the URL from before the Go app |
-| `/theme/theme.js`  | The shared theme script, at the same kind of URL     |
-| `/static/`         | The versioned static files that the pages load       |
+| `/favicon.svg`     | The favicon of the default theme                     |
+| `/theme/theme.css` | The theme CSS, at the URL from before the Go app     |
+| `/theme/theme.js`  | The theme script, at the URL from before the Go app  |
+| `/static/`         | The versioned static files and the theme bundle      |
 | `/robots.txt`      | The crawler policy: search engines yes, AI no        |
 | `/sitemap.xml`     | The sitemap of the host's site                       |
+| `/api/feedback`    | The feedback form. 503 without the Discord webhook   |
 | `/health`          | The health check                                     |
+
+Every other path gets the 404 page of the host's site.
 
 ## Development
 
@@ -52,78 +55,32 @@ Use a `Host` header to preview the Amasser page locally:
 curl -H "Host: amasser.keyforge.cards" http://localhost:8080/
 ```
 
-## Themes
+## Frame and themes
 
-A reader can pick a theme: the default theme or one of the KeyForge houses.
-The choice is kept in the `kf-theme` cookie on `keyforge.cards`, so every
-keyforge.cards site can read it. The themes come from
-[mklv-ui](https://github.com/dmikalova/mklv-ui). It makes Material color
-schemes and checks each text and border pair against the WCAG 2 contrast
-minimums.
+Both pages use the page frame of
+[mklv-ui](https://github.com/dmikalova/mklv-ui) `layout`, with the KeyForge
+settings of [keyforge-ui](https://github.com/dmikalova/keyforge-ui).
+`kfui.NewSite` gives each page these parts:
 
-- `theme/themes.json` is the source.
-- `internal/web/static/css/theme.css` and `internal/web/static/js/theme.js`
-  are generated.
+- The sticky header: the key mark, the KeyForge logo, the page name and the
+  menu.
+- The About, Theme and Help dialogs. About has the Ghost Galaxy disclaimer
+  and the source link of the app. The source link of the Amasser page is the
+  keyforge-amasser repository.
+- The house themes, in dark and light. The default mode is System.
+- The 404 page.
 
-Edit `theme/themes.json`, then write the files again:
+The house themes, their samples and `mage theme:sample` are in keyforge-ui.
+This repository has no theme files. The reader's theme and mode are in the
+`kf-theme` and `kf-theme-mode` cookies on `keyforge.cards`, so every
+keyforge.cards site reads them.
 
-```bash
-mage theme:build
-```
+The old URLs `/theme/theme.css`, `/theme/theme.js` and `/favicon.svg` serve
+the files of the current theme bundle.
 
-See every theme side by side, with the card that each house theme comes
-from:
+## Landing page
 
-```bash
-mage theme:preview
-```
-
-### House colors
-
-Each house's colors come from the frame of its action cards:
-
-| Theme color | Card area                             | Method   |
-| ----------- | ------------------------------------- | -------- |
-| Seed        | The title banner                      | `vivid`  |
-| Secondary   | The card type band, right of the text | `vivid`  |
-| Tertiary    | The text box background               | `common` |
-
-`theme/samples.json` lists five action cards for each house, from different
-sets where the house has them. Martian Civil War cards are not in the list:
-their frames are different. It also gives each area as a box, in fractions
-of the card size.
-
-For each area, mklv-ui reads one color per card, then keeps the color
-nearest to the other cards' colors. So a card with an odd frame does not
-change the result. Sample the colors again, for example after a change to
-the card list:
-
-```bash
-mage theme:sample
-```
-
-The task writes the colors and the first card's image URL into
-`theme/themes.json`, then builds the theme files. Ironyx Rebels and Elders
-are Martian Civil War factions, so they have no theme.
-
-The default theme keeps the site's amber seed (`#f5a623`) and its purple
-neutral (`#2b1d33`).
-
-### Favicon
-
-`theme/favicon.svg` is the MKLV key, as a template with role placeholders.
-`mage theme:build` writes one favicon for each theme and mode to
-`internal/web/static/img/favicon/`, and the default theme's one to
-`internal/web/static/img/favicon.svg`. The theme script points the page's
-icon at the reader's theme and mode. Every keyforge.cards site has a copy of
-the template: change them together.
-
-### Light mode
-
-`theme/themes.json` builds a dark and a light mode. Dark is the default. The
-pages have no mode picker yet, so every reader gets dark. To show light mode,
-add a picker to a page:
-
-```html
-<label>Mode <select data-mode-picker></select></label>
-```
+The landing page lists the apps of the keyforge-ui registry in its groups:
+Learn, Tools and Mini games. Each app has a square preview and its one-line
+description. The preview is a placeholder in the theme colors: the key mark
+and a motif icon. The shared preview generator will give an image for it.

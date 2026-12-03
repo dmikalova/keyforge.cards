@@ -1,82 +1,42 @@
-/* The theme sets the color roles. This page maps them to its parts, as the
-   landing page does. */
-:root {
-  --page: var(--surface-container);
-  --card: var(--surface-container-highest);
-  --on-surface-muted: var(--on-surface-variant);
-}
+/* The Amasser page: the store buttons and the features. */
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family:
-    "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Oxygen, Ubuntu, "Noto Color Emoji", sans-serif;
-  background: var(--page);
-  color: var(--on-surface);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.logo {
-  font-size: 3.5rem;
-  font-weight: 700;
-  color: var(--primary);
-  letter-spacing: -0.02em;
-  margin-bottom: 0.5rem;
-  text-align: center;
-}
-
-.tagline {
-  color: var(--on-surface-muted);
-  font-size: 1.125rem;
-  margin-bottom: 2.5rem;
-  text-align: center;
-  max-width: 480px;
-  line-height: 1.5;
+.amasser {
+  max-width: 36rem;
 }
 
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  justify-content: center;
-  margin-bottom: 2.5rem;
+  gap: 0.75rem;
+  margin: 1.75rem 0 2rem;
 }
 
 .button {
-  padding: 0.85rem 1.5rem;
+  padding: 0.8rem 1.4rem;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
   background: var(--primary);
   color: var(--on-primary);
-  border-radius: 10px;
-  text-decoration: none;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  transition: box-shadow 0.2s, transform 0.2s;
+  text-decoration: none;
 }
 
 .button:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--primary) 88%, var(--on-primary));
 }
 
 .button.secondary {
-  background: var(--card);
+  border-color: var(--outline);
+  background: var(--surface-container-high);
   color: var(--on-surface);
+}
+
+.button.secondary:hover {
+  background: var(--surface-container-highest);
 }
 
 .features {
   list-style: none;
-  max-width: 480px;
-  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -84,49 +44,9 @@ body {
 
 .features li {
   padding: 0.85rem 1.25rem;
-  background: var(--card);
+  border: 1px solid var(--outline-variant);
   border-radius: 10px;
-  color: var(--on-surface-muted);
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-
-footer {
-  margin-top: 3.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  color: var(--on-surface-muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-footer a {
-  color: var(--primary);
-  text-decoration: none;
-}
-
-footer a:hover {
-  text-decoration: underline;
-}
-
-.theme-picker {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Without the script the picker has no themes, so it is hidden. */
-.theme-picker:has(select:empty) {
-  display: none;
-}
-
-.theme-picker select {
-  font: inherit;
-  color: var(--on-surface);
-  background: var(--surface-container-high);
-  border: 1px solid var(--outline);
-  border-radius: 8px;
-  padding: 0.3rem 0.5rem;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  line-height: 1.45;
 }

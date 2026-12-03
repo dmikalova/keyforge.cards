@@ -1,9 +1,11 @@
 // Command uicheck loads the keyforge.cards pages in headless Chrome at a desk
 // width and a phone width. It checks what the Go tests do not reach: the
-// pages render with no console errors, every stylesheet loads, the phone
-// layout has no horizontal scroll, and the theme picker changes the theme
-// and keeps it after a reload. Run it with `mage ui:check` for a local
-// build, or `mage ui:live` for the deployed sites.
+// pages render their content with no console errors, every stylesheet
+// loads, the phone layout has no horizontal scroll, and the mklv-ui page
+// frame works: the header, the menu, the dialogs, the themes and the modes.
+// It also checks the old URLs that other sites use. Run it with
+// `mage ui:check` for a local build, or `mage ui:live` for the deployed
+// sites.
 //
 // It is its own module, so the site's module does not depend on chromedp.
 package main
@@ -17,13 +19,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/log"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
 // timeout bounds the checks of one page at one width.
-const timeout = 30 * time.Second
+const timeout = 2 * time.Minute
 
 func main() {
 	keyforge := flag.String("keyforge", "https://keyforge.cards", "the URL of the landing page")
@@ -44,12 +48,24 @@ func main() {
 	failed := false
 
 	for _, w := range []width{{"wide", 1280, 900, false}, {"narrow", 390, 844, true}} {
-		c := &checker{out: *out, local: *local, w: w}
-		c.landing(strings.TrimSuffix(*keyforge, "/") + "/")
-		c.amasser(strings.TrimSuffix(*amasser, "/") + "/")
+		for _, p := range []page{
+			{
+				name: "landing", url: strings.TrimSuffix(*keyforge, "/") + "/",
+				title: "keyforge.cards", source: "https://github.com/dmikalova/keyforge.cards",
+				content: landingContent,
+			},
+			{
+				name: "amasser", url: strings.TrimSuffix(*amasser, "/") + "/",
+				title: "Amasser", source: "https://github.com/dmikalova/keyforge-amasser",
+				content: amasserContent,
+			},
+		} {
+			c := &checker{out: *out, local: *local, w: w, p: p}
+			c.run()
 
-		if c.failed {
-			failed = true
+			if c.failed {
+				failed = true
+			}
 		}
 	}
 
@@ -68,26 +84,101 @@ type width struct {
 	mobile bool
 }
 
-// checker runs the checks at one width.
+// page is one of the two pages.
+type page struct {
+	name string
+	url  string
+	// title is the page name in the header.
+	title string
+	// source is the source link of the About dialog.
+	source string
+	// content checks the content of the page.
+	content func(c *checker)
+}
+
+// checker runs the checks of one page at one width.
 type checker struct {
+	ctx    context.Context
+	errs   *[]string
 	out    string
 	local  bool
 	w      width
+	p      page
 	failed bool
 }
 
-func (c *checker) check(ok bool, what string, got any) {
+func (c *checker) expect(what string, ok bool, got any) {
 	status := "PASS"
 	if !ok {
 		status = "FAIL"
 		c.failed = true
 	}
 
-	fmt.Printf("%s %s %s: %v\n", status, c.w.name, what, got)
+	fmt.Printf("%s %s %s %s: %v\n", status, c.w.name, c.p.name, what, got)
+}
+
+// eval runs a script that returns a string, or a promise of one.
+func (c *checker) eval(js string) string {
+	var s string
+
+	await := func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }
+	if err := chromedp.Run(c.ctx, chromedp.Evaluate(js, &s, await)); err != nil {
+		return "error: " + err.Error()
+	}
+
+	return s
+}
+
+func (c *checker) wait(d time.Duration) { _ = chromedp.Run(c.ctx, chromedp.Sleep(d)) }
+
+// open loads a path of the page's host and waits for the header.
+func (c *checker) open(path string) bool {
+	err := chromedp.Run(c.ctx,
+		chromedp.Navigate(strings.TrimSuffix(c.p.url, "/")+path),
+		chromedp.WaitVisible("#mk-header", chromedp.ByQuery),
+	)
+	if err != nil {
+		c.expect("loads "+path, false, err)
+
+		return false
+	}
+
+	return true
+}
+
+// shot saves a full-page screenshot.
+func (c *checker) shot(name string) {
+	var b []byte
+	if err := chromedp.Run(c.ctx, chromedp.FullScreenshot(&b, 90)); err != nil {
+		c.expect("screenshot "+name, false, err)
+
+		return
+	}
+
+	file := filepath.Join(c.out, c.p.name+"-"+name+"-"+c.w.name+".png")
+	err := os.WriteFile(file, b, 0o600)
+	c.expect("screenshot "+name, err == nil, file)
+}
+
+// scheme sets the system color scheme of the browser: "dark" or "light".
+func (c *checker) scheme(mode string) {
+	_ = chromedp.Run(c.ctx, emulation.SetEmulatedMedia().WithFeatures(
+		[]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: mode}},
+	))
+}
+
+// clearCookies removes the theme cookies, so the page has the defaults.
+func (c *checker) clearCookies() { _ = chromedp.Run(c.ctx, network.ClearBrowserCookies()) }
+
+// key sends a key press to the page.
+func (c *checker) key(k string) {
+	c.eval(`(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', {key: '` + k +
+		`', bubbles: true})); return '' })()`)
+	c.wait(300 * time.Millisecond)
 }
 
 // browser starts a Chrome tab and collects its console errors.
-func (c *checker) browser() (context.Context, func(), *[]string) {
+func (c *checker) browser() func() {
 	opts := chromedp.DefaultExecAllocatorOptions[:]
 	if c.local {
 		opts = append(opts, chromedp.Flag(
@@ -111,170 +202,269 @@ func (c *checker) browser() (context.Context, func(), *[]string) {
 				*errs = append(*errs, "console.error")
 			}
 		case *log.EventEntryAdded:
-			if e.Entry.Level == log.LevelError {
+			// The 404 check loads a missing page on purpose.
+			if e.Entry.Level == log.LevelError && !strings.Contains(e.Entry.URL, "/no-such-page") {
 				*errs = append(*errs, "log: "+e.Entry.Text+" "+e.Entry.URL)
 			}
 		}
 	})
 
-	return ctx, func() { cancelTime(); cancelTab(); cancelAlloc() }, errs
+	c.ctx, c.errs = ctx, errs
+
+	return func() { cancelTime(); cancelTab(); cancelAlloc() }
 }
 
-// load opens the URL at the checker's width.
-func (c *checker) load(ctx context.Context, u string) error {
-	return chromedp.Run(ctx,
+func (c *checker) run() {
+	defer c.browser()()
+
+	err := chromedp.Run(c.ctx,
 		log.Enable(),
-		chromedp.EmulateViewport(c.w.w, c.w.h, chromedp.EmulateMobile),
-		chromedp.Navigate(u),
-		chromedp.WaitVisible("h1.logo", chromedp.ByQuery),
+		chromedp.EmulateViewport(c.w.w, c.w.h, func(p *emulation.SetDeviceMetricsOverrideParams,
+			t *emulation.SetTouchEmulationEnabledParams,
+		) {
+			if c.w.mobile {
+				chromedp.EmulateMobile(p, t)
+			}
+		}),
 	)
+	if err != nil {
+		c.expect("starts", false, err)
+
+		return
+	}
+
+	c.scheme("dark")
+	c.clearCookies()
+
+	if !c.open("/") {
+		return
+	}
+
+	c.p.content(c)
+	c.header()
+	c.common()
+	c.menu()
+	c.about()
+	c.themeDialog()
+	c.modes()
+	c.oldURLs()
+	c.notFound()
+	c.expect("no console errors", len(*c.errs) == 0, *c.errs)
 }
 
-// common runs the checks that every page gets, then saves a screenshot.
-func (c *checker) common(ctx context.Context, page string, errs *[]string) {
-	var sheets int
+// landingContent checks the groups, the apps and the square previews.
+func landingContent(c *checker) {
+	got := c.eval(`(() => {
+		const groups = [...document.querySelectorAll('.group h2')].map(h => h.textContent).join('|');
+		const apps = [...document.querySelectorAll('a.app .app-name')].map(e => e.textContent).join('|');
+		const descs = [...document.querySelectorAll('a.app .app-desc')].filter(e => e.textContent.length > 10).length;
+		return groups + ' / ' + apps + ' / ' + descs;
+	})()`)
+	c.expect("has the groups, the apps and their lines",
+		got == "Learn|Tools|Mini games / Learn|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 7", got)
 
-	var broken []string
+	square := c.eval(`(() => {
+		const ps = [...document.querySelectorAll('a.app .preview')];
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); return r.width < 60 || Math.abs(r.width - r.height) > 1 || !p.querySelector('.preview-mark svg') || !p.querySelector('.preview-motif svg') });
+		return ps.length + ' ' + bad.length;
+	})()`)
+	c.expect("each app has a square preview with the key and its motif", square == "7 0", square)
 
-	var overflow bool
-
-	err := chromedp.Run(ctx,
-		chromedp.Evaluate(`document.styleSheets.length`, &sheets),
-		// A stylesheet that failed to load has no rules.
-		chromedp.Evaluate(`[...document.styleSheets]
-			.filter(s => { try { return s.cssRules.length === 0 } catch { return true } })
-			.map(s => s.href)`, &broken),
-		chromedp.Evaluate(
-			`document.documentElement.scrollWidth > window.innerWidth`, &overflow),
+	tap := c.eval(
+		`(() => { const h = Math.min(...[...document.querySelectorAll('a.app')].map(a => a.getBoundingClientRect().height)); return h >= 44 ? 'ok' : String(h) })()`,
 	)
-	c.check(err == nil && sheets > 0 && len(broken) == 0, page+" stylesheets load",
-		fmt.Sprintf("%d sheets, broken %v, err %v", sheets, broken, err))
+	c.expect("the app links are 44px tall or more", tap == "ok", tap)
+
+	h1 := c.eval(`document.querySelector('main h1')?.textContent || ''`)
+	c.expect("has the h1", strings.Contains(h1, "KeyForge"), h1)
+}
+
+// amasserContent checks the store buttons, the source link and the
+// features.
+func amasserContent(c *checker) {
+	got := c.eval(`(() => {
+		const b = [...document.querySelectorAll('.buttons a.button')].map(a => a.textContent.trim()).join('|');
+		const src = document.querySelector('.buttons a.secondary')?.href;
+		const f = document.querySelectorAll('.features li').length;
+		return b + ' ' + src + ' ' + f;
+	})()`)
+	c.expect("has the store buttons, the source link and the features", got ==
+		"Chrome Web Store|Firefox Add-ons|Source https://github.com/dmikalova/keyforge-amasser 4", got)
+}
+
+// header checks the parts of the header, left to right.
+func (c *checker) header() {
+	got := c.eval(`(() => {
+		const h = document.getElementById('mk-header');
+		const mark = h.querySelector('a.mk-mark');
+		const svg = mark?.querySelector('svg rect');
+		const logo = h.querySelector('.mk-brand img.mk-logo');
+		const parts = [
+			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
+			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed' : 'not themed',
+			logo && logo.complete && logo.naturalWidth > 0 ? 'logo' : 'no logo',
+			h.querySelector('.mk-brand .mk-name')?.textContent.trim(),
+			h.querySelector('.mk-middle') ? 'middle' : 'empty',
+			h.querySelector('#mk-menu-button') ? 'menu' : 'no menu',
+			getComputedStyle(h).position,
+		];
+		return parts.join(' ');
+	})()`)
+	c.expect("header is key, logo, name, empty middle, menu",
+		got == "mark themed logo "+c.p.title+" empty menu sticky", got)
+
+	foot := c.eval(`String(document.querySelectorAll('footer').length)`)
+	c.expect("the page has no footer", foot == "0", foot)
+}
+
+// common checks the style sheets and the phone width, and takes the
+// screenshot of the page.
+func (c *checker) common() {
+	broken := c.eval(`[...document.styleSheets]
+		.filter(s => { try { return s.cssRules.length === 0 } catch { return true } })
+		.map(s => s.href).join(',')`)
+	sheets := c.eval(`String(document.styleSheets.length)`)
+	c.expect("stylesheets load", broken == "" && sheets != "0", sheets+" "+broken)
 
 	if c.w.mobile {
-		c.check(!overflow, page+" no horizontal scroll", overflow)
+		over := c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
+		c.expect("no horizontal scroll", over == "false", over)
 	}
 
-	var shot []byte
-	if err := chromedp.Run(ctx, chromedp.FullScreenshot(&shot, 90)); err == nil {
-		name := filepath.Join(c.out, page+"-"+c.w.name+".png")
-		err = os.WriteFile(name, shot, 0o600)
-		c.check(err == nil, page+" screenshot", name)
-	}
-
-	c.check(len(*errs) == 0, page+" no console errors", *errs)
+	c.shot("dark")
 }
 
-func (c *checker) landing(u string) {
-	ctx, cancel, errs := c.browser()
-	defer cancel()
+// menu checks that the menu button opens the menu with its items.
+func (c *checker) menu() {
+	_ = chromedp.Run(c.ctx, chromedp.Click("#mk-menu-button", chromedp.ByQuery))
+	c.wait(300 * time.Millisecond)
 
-	if err := c.load(ctx, u); err != nil {
-		c.check(false, "landing loads", err)
+	got := c.eval(
+		`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
+	)
+	c.expect("the menu button opens the menu",
+		got == "true About|Theme|Help" || got == "true Feedback|About|Theme|Help", got)
 
+	if c.w.mobile {
+		c.shot("menu")
+	}
+
+	c.eval(`(() => { document.getElementById('mk-menu').hidePopover(); return '' })()`)
+}
+
+// about checks the About dialog: the disclaimer, the privacy section and
+// the source link.
+func (c *checker) about() {
+	c.eval(
+		`(() => { document.querySelector('#mk-menu [data-mk-open="mk-about"]').click(); return '' })()`,
+	)
+	c.wait(300 * time.Millisecond)
+
+	got := c.eval(`(() => {
+		const d = document.getElementById('mk-about');
+		if (!d.open) return 'closed';
+		const t = d.innerText;
+		const miss = ['Ghost Galaxy does not endorse', 'kf-theme-mode', 'does not track', 'Source code'].filter(w => !t.includes(w));
+		const src = [...d.querySelectorAll('a')].find(a => a.textContent === 'Source code')?.href;
+		return (miss.join(',') || 'all') + ' ' + src;
+	})()`)
+	c.expect("About has the disclaimer, privacy and the source link",
+		got == "all "+c.p.source, got)
+	c.shot("about")
+	c.eval(`(() => { document.getElementById('mk-about').close(); return '' })()`)
+}
+
+// themeDialog checks that t opens the theme dialog, that a tile applies its
+// theme at once, and that the mode switch works.
+func (c *checker) themeDialog() {
+	c.key("t")
+
+	got := c.eval(
+		`document.getElementById('mk-theme').open + ' ' + document.querySelectorAll('#mk-theme .mk-tile').length`,
+	)
+	c.expect("t opens the theme dialog with 17 tiles", got == "true 17", got)
+
+	c.eval(
+		`(() => { document.querySelector('#mk-theme .mk-tile[data-mk-tile="brobnar"]').click(); return '' })()`,
+	)
+	c.wait(200 * time.Millisecond)
+
+	got = c.eval(
+		`[document.documentElement.dataset.theme, document.getElementById('mk-theme').open, document.cookie.includes('kf-theme=brobnar')].join(' ')`,
+	)
+	c.expect("a tile applies its theme and keeps the dialog open", got == "brobnar true true", got)
+
+	c.eval(
+		`(() => { document.querySelector('#mk-theme input[data-mk-mode][value="light"]').click(); return '' })()`,
+	)
+	c.wait(200 * time.Millisecond)
+
+	got = c.eval(
+		`document.documentElement.dataset.mode + ' ' + document.cookie.includes('kf-theme-mode=light')`,
+	)
+	c.expect("the mode switch sets light mode", got == "light true", got)
+	c.shot("theme-dialog")
+
+	_ = chromedp.Run(c.ctx, chromedp.Reload(), chromedp.WaitVisible("#mk-header", chromedp.ByQuery))
+	got = c.eval(
+		`document.documentElement.dataset.theme + ' ' + document.documentElement.dataset.mode`,
+	)
+	c.expect("the theme and the mode survive a reload", got == "brobnar light", got)
+
+	c.clearCookies()
+}
+
+// modes renders the page in dark and in light with no cookie: the System
+// default follows the browser.
+func (c *checker) modes() {
+	for _, mode := range []string{"light", "dark"} {
+		c.clearCookies()
+		c.scheme(mode)
+
+		if !c.open("/") {
+			return
+		}
+
+		got := c.eval(`(() => {
+			const kind = (el) => { const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number); return (r + g + b) / 3 < 128 ? 'dark' : 'light' };
+			return document.documentElement.dataset.mode + ' ' + kind(document.body) + ' ' + kind(document.getElementById('mk-header'));
+		})()`)
+		c.expect("system "+mode+" mode has "+mode+" surfaces", got == mode+" "+mode+" "+mode, got)
+
+		if mode == "light" {
+			c.shot("light")
+		}
+	}
+}
+
+// oldURLs checks the URLs from before the move to the shared frame. Other
+// sites and link previews point at them.
+func (c *checker) oldURLs() {
+	got := c.eval(`(async () => {
+		const out = [];
+		for (const [p, t] of [['/og.jpg', 'image/jpeg'], ['/favicon.svg', 'image/svg+xml'], ['/theme/theme.css', 'text/css'], ['/theme/theme.js', 'javascript']]) {
+			const r = await fetch(p);
+			const ok = r.status === 200 && (r.headers.get('content-type') || '').includes(t) && (await r.blob()).size > 100;
+			if (!ok) out.push(p + ' ' + r.status);
+		}
+		return out.join(',') || 'all';
+	})()`)
+	c.expect("the old URLs answer", got == "all", got)
+}
+
+// notFound checks the 404 page: the shell, the header and a way home.
+func (c *checker) notFound() {
+	if !c.open("/no-such-page") {
 		return
 	}
 
-	var logo string
-
-	var links, themes int
-
-	var pickerShown bool
-
-	err := chromedp.Run(
-		ctx,
-		chromedp.Text("h1.logo", &logo, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelectorAll("a.app-link").length`, &links),
-		chromedp.Evaluate(
-			`document.querySelector("select[data-theme-picker]").options.length`,
-			&themes,
-		),
-		chromedp.Evaluate(
-			`getComputedStyle(document.querySelector(".theme-picker")).display !== "none"`,
-			&pickerShown,
-		),
+	got := c.eval(
+		`[document.querySelector('.mk-not-found h1')?.textContent, document.querySelector('.mk-not-found a')?.textContent.trim()].join(' / ')`,
 	)
-	c.check(err == nil && logo == "keyforge.cards", "landing has the logo", logo)
-	c.check(links == 7, "landing has 7 app links", links)
-	c.check(themes > 1 && pickerShown, "landing theme picker is filled and shown", themes)
-
-	// Picking a theme sets it on the page and in the cookie, and a reload
-	// keeps it.
-	var before, after, theme, kept, picked string
-
-	err = chromedp.Run(ctx,
-		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &before),
-		chromedp.SetValue("select[data-theme-picker]", "brobnar", chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector("select[data-theme-picker]")
-			.dispatchEvent(new Event("change")); document.documentElement.dataset.theme`, &theme),
-		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &after),
-		chromedp.Reload(),
-		chromedp.WaitVisible("h1.logo", chromedp.ByQuery),
-		chromedp.Evaluate(`document.documentElement.dataset.theme`, &kept),
-		chromedp.Evaluate(`document.querySelector("select[data-theme-picker]").value`, &picked),
+	c.expect(
+		"the 404 page has the text and a way home",
+		got == "Page not found / Go to "+c.p.title,
+		got,
 	)
-	c.check(err == nil && theme == "brobnar" && before != after,
-		"landing picker changes the theme", before+" -> "+after)
-	c.check(kept == "brobnar" && picked == "brobnar", "landing theme survives a reload", kept)
-
-	// The page starts in dark mode. The light mode is built but has no
-	// picker yet, so the check sets it through the script's API.
-	var startMode, dark, light, keptMode, icon string
-
-	err = chromedp.Run(ctx,
-		chromedp.Evaluate(`document.documentElement.dataset.mode`, &startMode),
-		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &dark),
-		chromedp.Evaluate(`mklvTheme.setMode("light")`, nil),
-		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &light),
-		chromedp.Reload(),
-		chromedp.WaitVisible("h1.logo", chromedp.ByQuery),
-		chromedp.Evaluate(`document.documentElement.dataset.mode`, &keptMode),
-		chromedp.Evaluate(
-			`document.querySelector('link[rel~="icon"]').getAttribute("href")`,
-			&icon,
-		),
-	)
-	c.check(err == nil && startMode == "dark" && dark != light,
-		"landing light mode changes the colors", dark+" -> "+light)
-	c.check(keptMode == "light", "landing mode survives a reload", keptMode)
-	c.check(icon == "/static/img/favicon/brobnar-light.svg",
-		"landing favicon follows the theme and mode", icon)
-
-	c.common(ctx, "landing", errs)
-}
-
-func (c *checker) amasser(u string) {
-	ctx, cancel, errs := c.browser()
-	defer cancel()
-
-	if err := c.load(ctx, u); err != nil {
-		c.check(false, "amasser loads", err)
-
-		return
-	}
-
-	var logo string
-
-	var buttons, features, themes int
-
-	var pickerShown bool
-
-	err := chromedp.Run(ctx,
-		chromedp.Text("h1.logo", &logo, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelectorAll("a.button").length`, &buttons),
-		chromedp.Evaluate(`document.querySelectorAll(".features li").length`, &features),
-		chromedp.Evaluate(
-			`document.querySelector("select[data-theme-picker]").options.length`,
-			&themes,
-		),
-		chromedp.Evaluate(
-			`getComputedStyle(document.querySelector(".theme-picker")).display !== "none"`,
-			&pickerShown,
-		),
-	)
-	c.check(err == nil && logo == "Amasser", "amasser has the logo", logo)
-	c.check(buttons == 3 && features == 4, "amasser has its buttons and features",
-		fmt.Sprintf("%d buttons, %d features", buttons, features))
-	c.check(themes > 1 && pickerShown, "amasser theme picker is filled and shown", themes)
-
-	c.common(ctx, "amasser", errs)
+	c.shot("404")
 }

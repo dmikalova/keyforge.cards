@@ -1,0 +1,44 @@
+/* The base of both pages. The theme (from mklv-ui) sets the color roles,
+   such as --surface. The pages use the roles only, so they look right in
+   each theme, in dark and in light. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family:
+    "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Oxygen, Ubuntu, "Noto Color Emoji", sans-serif;
+  background: var(--surface);
+  color: var(--on-surface);
+  line-height: 1.4;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--primary);
+}
+
+main {
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--on-surface);
+}
+
+.tagline {
+  margin-top: 0.5rem;
+  color: var(--on-surface-variant);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}

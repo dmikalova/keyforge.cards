@@ -1,100 +1,70 @@
 package web
 
-// Both pages follow the shared keyforge.cards themes. The theme script runs
-// before the first paint, so it is not deferred.
+import (
+	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/mklv-ui/layout"
+)
 
-// meta is the head content that both pages share: the description, the
-// canonical link, the link preview and the favicon. host is the site's
-// production host name. canonical is the page's URL from Canonical.
-templ meta(host, canonical, title, description string) {
-	<meta charset="UTF-8"/>
-	<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-	<meta name="description" content={ description }/>
-	<link rel="canonical" href={ canonical }/>
-	<meta property="og:type" content="website"/>
-	<meta property="og:url" content={ canonical }/>
-	<meta property="og:title" content={ title }/>
-	<meta property="og:description" content={ description }/>
-	<meta property="og:site_name" content="keyforge.cards"/>
-	<meta property="og:image" content={ "https://" + host + "/og.jpg" }/>
-	<meta property="og:image:type" content="image/jpeg"/>
-	<meta property="og:image:width" content="1200"/>
-	<meta property="og:image:height" content="630"/>
-	<meta name="twitter:card" content="summary_large_image"/>
-	<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+// Landing is the keyforge.cards index of the KeyForge sites, in the groups
+// of the app registry. Each app has a square preview and its one line.
+templ Landing(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="landing">
+			<div class="intro">
+				<h1>KeyForge tools, mini games and a rules guide</h1>
+				<p class="tagline">Free fan-made sites for KeyForge players, by David Mikalova.</p>
+			</div>
+			for _, g := range kfui.Groups {
+				<section class="group" aria-labelledby={ groupID(g) }>
+					<h2 id={ groupID(g) }>{ string(g) }</h2>
+					<ul class="apps">
+						for _, a := range kfui.InGroup(g) {
+							<li>
+								<a class="app" href={ templ.SafeURL(a.URL()) } data-app={ a.ID }>
+									@preview(s, a)
+									<span class="app-text">
+										<span class="app-name">{ a.Name }</span>
+										<span class="app-desc">{ a.Description }</span>
+									</span>
+								</a>
+							</li>
+						}
+					</ul>
+				</section>
+			}
+		</main>
+	}
 }
 
-// app is one link on the landing page.
-type app struct {
-	Name, Description, URL string
+// preview is the square preview of an app. For now it is a placeholder in
+// the theme colors: the key mark and the motif icon of the app. The shared
+// preview generator will give an image in its place.
+templ preview(s *layout.Site, a kfui.App) {
+	<span class={ "preview", "preview-" + groupID(a.Group) } aria-hidden="true">
+		<span class="preview-mark">
+			@templ.Raw(s.Theme.Mark())
+		</span>
+		<span class="preview-motif">
+			@motif(a.ID)
+		</span>
+	</span>
 }
 
-// apps are the keyforge.cards sites, in the landing page order.
-var apps = []app{
-	{"Amasser", "Sync your decks from Master Vault to DoK and TCO", "https://amasser.keyforge.cards"},
-	{"Bingo", "Weekly KeyForge bingo to play and track on your phone", "https://bingo.keyforge.cards"},
-	{"Card Gallery", "Search every KeyForge card by house, set, and text", "https://gallery.keyforge.cards"},
-	{"Chains", "Sort 16 KeyForge cards into 4 groups, daily", "https://chains.keyforge.cards"},
-	{"Decks", "Search KeyForge decks by the cards in them", "https://decks.keyforge.cards"},
-	{"KeyFordle", "Guess the KeyForge card of the day", "https://keyfordle.keyforge.cards"},
-	{"Learn", "Learn to play KeyForge, then search the rules as you play", "https://learn.keyforge.cards"},
+// landingAbout is the first part of the About dialog of the landing page.
+templ landingAbout() {
+	<p>
+		keyforge.cards is a set of free, fan-made sites for KeyForge players.
+		Each site is small and does one thing. The theme that you pick here is
+		the theme of every site.
+	</p>
 }
-
-// Landing is the keyforge.cards index of KeyForge tools. The theme script
-// fills the theme picker and keeps the choice in the shared kf-theme cookie.
-// canonical is the page's URL from Canonical.
-templ Landing(canonical string) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<title>keyforge.cards</title>
-			@meta(LandingHost, canonical, "keyforge.cards", "KeyForge tools by David Mikalova.")
-			<script src={ Asset("js/theme.js") }></script>
-			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
-			<link rel="stylesheet" href={ Asset("css/keyforge.css") }/>
-		</head>
-		<body>
-			<h1 class="logo">keyforge.cards</h1>
-			<p class="tagline">KeyForge tools by David Mikalova</p>
-			<nav class="apps">
-				for _, a := range apps {
-					<a href={ templ.SafeURL(a.URL) } class="app-link">
-						<span class="app-text">
-							<span class="app-name">{ a.Name }</span>
-							<span class="app-desc">{ a.Description }</span>
-						</span>
-						<span class="app-arrow">&rarr;</span>
-					</a>
-				}
-			</nav>
-			<footer>
-				<label class="theme-picker">
-					Theme
-					<select data-theme-picker></select>
-				</label>
-			</footer>
-		</body>
-	</html>
-}
-
-// amasserDescription is the Amasser page description and link preview text.
-const amasserDescription = "An unofficial browser extension that collects KeyForge decks from " +
-	"your Master Vault account and syncs them to Decks of KeyForge or The Crucible Online."
 
 // Amasser is the amasser.keyforge.cards page of the Amasser browser
-// extension. canonical is the page's URL from Canonical.
-templ Amasser(canonical string) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<title>Amasser &middot; keyforge.cards</title>
-			@meta(AmasserHost, canonical, "Amasser", amasserDescription)
-			<script src={ Asset("js/theme.js") }></script>
-			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
-			<link rel="stylesheet" href={ Asset("css/amasser.css") }/>
-		</head>
-		<body>
-			<h1 class="logo">Amasser</h1>
+// extension: the store buttons, the source link and the features.
+templ Amasser(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="amasser">
+			<h1>Amasser</h1>
 			<p class="tagline">
 				An unofficial browser extension that collects KeyForge decks from your
 				Master Vault account and syncs them to your Decks of KeyForge or The
@@ -107,7 +77,7 @@ templ Amasser(canonical string) {
 				<a href="https://addons.mozilla.org/en-US/firefox/addon/keyforge-amasser/" class="button">
 					Firefox Add-ons
 				</a>
-				<a href="https://github.com/dmikalova/keyforge-amasser" class="button secondary">
+				<a href={ templ.SafeURL(amasserSource()) } class="button secondary">
 					Source
 				</a>
 			</div>
@@ -126,13 +96,15 @@ templ Amasser(canonical string) {
 				</li>
 				<li>Option to add Decks of KeyForge links to Master Vault.</li>
 			</ul>
-			<footer>
-				<a href="https://keyforge.cards">keyforge.cards</a>
-				<label class="theme-picker">
-					Theme
-					<select data-theme-picker></select>
-				</label>
-			</footer>
-		</body>
-	</html>
+		</main>
+	}
+}
+
+// amasserAbout is the first part of the About dialog of the Amasser page.
+templ amasserAbout() {
+	<p>
+		Amasser is a browser extension for Chrome and Firefox. It reads the decks
+		of your Master Vault account and adds them to Decks of KeyForge or The
+		Crucible Online.
+	</p>
 }

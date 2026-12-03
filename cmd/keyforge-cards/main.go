@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmikalova/mklv-ui/feedback"
+
 	"github.com/dmikalova/keyforge.cards/internal/server"
 )
 
@@ -41,9 +43,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// The feedback form posts to the Discord webhook of the mounted secrets.
+	// Without the secrets file, as in local work, the form is off.
+	webhook, err := feedback.ReadWebhook(feedback.DefaultSecretsPath)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           server.New(log).Handler(),
+		Addr: ":" + port,
+		Handler: server.New(log).
+			WithFeedback(server.Feedback(webhook, log)).
+			Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
