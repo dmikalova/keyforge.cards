@@ -80,7 +80,7 @@ func (UI) Live() error {
 type Theme mg.Namespace
 
 // mklvTheme is the mklv-ui theme command, at a fixed version.
-const mklvTheme = "github.com/dmikalova/mklv-ui/cmd/mklv-theme@v0.3.0"
+const mklvTheme = "github.com/dmikalova/mklv-ui/cmd/mklv-theme@v0.5.0"
 
 // themePreview is the page that theme:preview writes.
 const themePreview = "tmp/theme-preview.html"

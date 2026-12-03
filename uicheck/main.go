@@ -216,6 +216,23 @@ func (c *checker) landing(u string) {
 		"landing picker changes the theme", before+" -> "+after)
 	c.check(kept == "brobnar" && picked == "brobnar", "landing theme survives a reload", kept)
 
+	// The page starts in dark mode. The light mode is built but has no
+	// picker yet, so the check sets it through the script's API.
+	var startMode, dark, light, keptMode string
+
+	err = chromedp.Run(ctx,
+		chromedp.Evaluate(`document.documentElement.dataset.mode`, &startMode),
+		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &dark),
+		chromedp.Evaluate(`mklvTheme.setMode("light")`, nil),
+		chromedp.Evaluate(`getComputedStyle(document.body).backgroundColor`, &light),
+		chromedp.Reload(),
+		chromedp.WaitVisible("h1.logo", chromedp.ByQuery),
+		chromedp.Evaluate(`document.documentElement.dataset.mode`, &keptMode),
+	)
+	c.check(err == nil && startMode == "dark" && dark != light,
+		"landing light mode changes the colors", dark+" -> "+light)
+	c.check(keptMode == "light", "landing mode survives a reload", keptMode)
+
 	c.common(ctx, "landing", errs)
 }
 

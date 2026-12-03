@@ -81,13 +81,21 @@ mage theme:preview
 
 Each house's colors come from the frame of its action cards:
 
-- The title banner gives the seed.
-- The card type banner under it gives the accent.
+| Theme color | Card area                           | Method   |
+| ----------- | ----------------------------------- | -------- |
+| Seed        | The title banner                    | `vivid`  |
+| Secondary   | The card type band, beside the text | `common` |
+| Tertiary    | The text box background             | `common` |
 
-`theme/samples.json` lists three action cards for each house, from different
-sets where the house has them. It also gives the two banner regions, as
-fractions of the card size. Sample the colors again, for example after a
-change to the card list:
+`theme/samples.json` lists five action cards for each house, from different
+sets where the house has them. Martian Civil War cards are not in the list:
+their frames are different. It also gives each area as a box, in fractions
+of the card size.
+
+For each area, mklv-ui reads one color per card, then keeps the color
+nearest to the other cards' colors. So a card with an odd frame does not
+change the result. Sample the colors again, for example after a change to
+the card list:
 
 ```bash
 mage theme:sample
@@ -99,3 +107,13 @@ are Martian Civil War factions, so they have no theme.
 
 The default theme keeps the site's amber seed (`#f5a623`) and its purple
 neutral (`#2b1d33`).
+
+### Light mode
+
+`theme/themes.json` builds a dark and a light mode. Dark is the default. The
+pages have no mode picker yet, so every reader gets dark. To show light mode,
+add a picker to a page:
+
+```html
+<label>Mode <select data-mode-picker></select></label>
+```
