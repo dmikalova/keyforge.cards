@@ -13,6 +13,13 @@ ignore is-crawlable https://learn.keyforge.cards/glossary?q=* # search pages are
 ignore is-crawlable https://gallery.keyforge.cards/?q=* # search pages are noindex
 ignore is-crawlable https://decks.keyforge.cards/?q=* # search pages are noindex
 
+# Cards shows full-size card images, by choice, so the timings that follow
+# the images may score low.
+ignore largest-contentful-paint https://gallery.keyforge.cards/* # full-size card images, by choice (no thumbnails)
+ignore speed-index https://gallery.keyforge.cards/* # full-size card images, by choice (no thumbnails)
+ignore image-delivery-insight https://gallery.keyforge.cards/* # full-size card images, by choice (no thumbnails)
+ignore uses-responsive-images https://gallery.keyforge.cards/* # full-size card images, by choice (no thumbnails)
+
 # keyforge.cards and amasser
 https://keyforge.cards/
 https://amasser.keyforge.cards/

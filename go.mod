@@ -8,7 +8,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-ui v0.11.0
 	github.com/dmikalova/mklv-ui v0.21.0
-	github.com/dmikalova/project-standards v1.45.0
+	github.com/dmikalova/project-standards v1.46.0
 	github.com/magefile/mage v1.17.2
 )
 
