@@ -11,7 +11,7 @@
 body {
   font-family:
     "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
-    "Noto Color Emoji", sans-serif;
+    sans-serif, "Noto Color Emoji";
   background: var(--surface);
   color: var(--on-surface);
   line-height: 1.4;
