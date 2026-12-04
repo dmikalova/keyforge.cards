@@ -56,9 +56,11 @@ var frameParts = []string{
 	`id="mk-menu-button"`,
 	`id="mk-about"`,
 	`id="mk-theme"`,
-	`src="` + web.LandingSite.Files.Asset(theme.ScriptFile) + `"`,
-	`href="` + web.LandingSite.Files.Asset(theme.CSSFile) + `"`,
-	`href="` + web.LandingSite.Files.Asset("css/base.css") + `"`,
+	// The theme script, the theme CSS and base.css are in the page (mklv-ui
+	// layout), so the first paint needs no more requests.
+	"globalThis.mklvTheme",
+	"--primary:",
+	"min-height: 100vh",
 	// The Ghost Galaxy disclaimer is in the About dialog.
 	"Ghost Galaxy does not endorse this site.",
 }
