@@ -15,7 +15,7 @@ templ Landing(s *layout.Site, p layout.Page) {
 				<p class="tagline">Free fan-made sites for KeyForge players, by David Mikalova.</p>
 			</div>
 			for gi, g := range kfui.Groups {
-				<section class="group" aria-labelledby={ groupID(g) }>
+				<section class={ "group", "group-" + groupID(g) } aria-labelledby={ groupID(g) }>
 					<h2 id={ groupID(g) }>{ string(g) }</h2>
 					<ul class="apps">
 						for _, a := range kfui.InGroup(g) {
@@ -36,16 +36,21 @@ templ Landing(s *layout.Site, p layout.Page) {
 	}
 }
 
-// preview is the square tile of an app, from the keyforge-ui previews. The
-// name and the line of the app are the text of the link, so the image has an
-// empty alt. The tiles of the first group load at once, and the others when
-// they come near the screen.
+// preview is the square tile of an app: the picture from the keyforge-ui
+// previews, masked by its alpha PNG, over the theme colors of the reader, and
+// the title as text. So the tile follows the theme and the mode. The name
+// and the line of the app are the text of the link, so the picture has an
+// empty alt and the title is hidden from screen readers. The tiles of the
+// first group load at once, and the others when they come near the screen.
 templ preview(s *layout.Site, a kfui.App, first bool) {
-	if first {
-		<img class="preview" src={ tileURL(s, a) } width="600" height="600" alt="" decoding="async" fetchpriority="high"/>
-	} else {
-		<img class="preview" src={ tileURL(s, a) } width="600" height="600" alt="" decoding="async" loading="lazy"/>
-	}
+	<span class="preview">
+		if first {
+			<img class="preview-art" src={ tileURL(s, a) } style={ tileMask(s, a) } width="600" height="600" alt="" decoding="async" fetchpriority="high"/>
+		} else {
+			<img class="preview-art" src={ tileURL(s, a) } style={ tileMask(s, a) } width="600" height="600" alt="" decoding="async" loading="lazy"/>
+		}
+		<span class="preview-title" aria-hidden="true">{ a.PreviewTitle() }</span>
+	</span>
 }
 
 // landingAbout is the first part of the About dialog of the landing page.

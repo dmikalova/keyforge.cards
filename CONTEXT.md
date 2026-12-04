@@ -11,7 +11,7 @@ host picks the site. Each site has its own frame from `kfui.NewSite`.
 ## Landing page
 
 The keyforge.cards index of the KeyForge sites, in the groups of the
-keyforge-ui app registry: Learn, Tools and Mini games.
+keyforge-ui app registry: Learn, KeyForge Tools and KeyForge Mini Games.
 
 ## Preview
 

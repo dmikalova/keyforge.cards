@@ -260,13 +260,16 @@ func landingContent(c *checker) {
 		const descs = [...document.querySelectorAll('a.app .app-desc')].filter(e => e.textContent.length > 10).length;
 		return groups + ' / ' + apps + ' / ' + descs;
 	})()`)
-	c.expect("has the groups, the apps and their lines",
-		got == "Learn|Tools|Mini games / Learn|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 7", got)
+	c.expect(
+		"has the groups, the apps and their lines",
+		got == "Learn|KeyForge Tools|KeyForge Mini Games / Learn|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 7",
+		got,
+	)
 
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); return p.tagName !== 'IMG' || r.width < 100 || Math.abs(r.width - r.height) > 1 || !p.src.includes('/static/kfui/previews/') || p.alt !== '' });
-		const first = ps[0]; const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const img = p.querySelector('img.preview-art'); const t = p.querySelector('.preview-title'); return !img || !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !img.src.includes('/static/kfui/previews/') || img.alt !== '' || !getComputedStyle(img).maskImage.includes('-tile.png') || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
+		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
 		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
 	c.expect("each app has a square tile image, and the first one loaded", square == "7 0", square)

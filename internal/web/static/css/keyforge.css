@@ -85,17 +85,25 @@
   font-size: 0.9rem;
 }
 
-/* The square tile of the app, from the keyforge-ui previews. The width and
-   height attributes keep its space before it loads. */
+/* The square tile of the app. The background, the glow and the title use
+   the theme roles, so the tile follows the theme and the mode of the reader.
+   The picture from keyforge-ui lies over them, cut out by its alpha mask. */
 .preview {
+  position: relative;
   display: block;
   flex: none;
   width: 7.5rem;
-  height: auto;
   aspect-ratio: 1;
+  overflow: hidden;
   border-radius: 10px;
-  background: var(--surface-container-lowest);
-  transition: transform 0.15s;
+  container-type: inline-size;
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      color-mix(in srgb, var(--primary-container) 55%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(var(--surface-container-high), var(--surface-container-lowest));
 }
 
 @media (min-width: 40rem) {
@@ -104,17 +112,67 @@
   }
 }
 
-.app:hover .preview {
-  transform: scale(1.02);
+.preview-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  transition: transform 0.15s;
+}
+
+/* The title is 76 of 600 units high, as in the link previews. */
+.preview-title {
+  position: absolute;
+  inset: auto 0 6.5cqi;
+  text-align: center;
+  font-family: var(--mk-font-heading, inherit);
+  font-size: 13cqi;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--primary);
+  text-shadow: 0 0.6cqi 1.6cqi color-mix(in srgb, var(--scrim) 40%, transparent);
+}
+
+.app:hover .preview-art {
+  transform: scale(1.03);
+}
+
+/* Learn leads the page. Its tiles are large rows on a wide screen, and
+   more tiles share the row as they come. */
+@media (min-width: 40rem) {
+  .group-learn .apps {
+    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  }
+
+  .group-learn .app {
+    flex-direction: row;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 0.75rem;
+  }
+
+  .group-learn .preview {
+    width: 15rem;
+  }
+
+  .group-learn .app-name {
+    font-size: 1.5rem;
+  }
+
+  .group-learn .app-desc {
+    font-size: 1.05rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .app,
-  .preview {
+  .preview-art {
     transition: none;
   }
 
-  .app:hover .preview {
+  .app:hover .preview-art {
     transform: none;
   }
 }

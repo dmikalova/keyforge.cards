@@ -97,7 +97,7 @@ func websiteLD() templ.Component {
 	return templ.Raw(`<script type="application/ld+json">` + string(b) + `</script>`)
 }
 
-// groupID is the id of a group heading, such as "mini-games".
+// groupID is the id of a group heading, such as "keyforge-mini-games".
 func groupID(g kfui.Group) string {
 	return strings.ReplaceAll(strings.ToLower(string(g)), " ", "-")
 }
@@ -107,4 +107,11 @@ func amasserSource() string {
 	a, _ := kfui.AppByID(kfui.Amasser)
 
 	return a.SourceURL()
+}
+
+// tileMask is the style of a tile picture: its alpha PNG as the CSS mask.
+func tileMask(s *layout.Site, a kfui.App) templ.SafeCSS {
+	u := s.Files.Asset(a.TileMaskFile())
+
+	return templ.SafeCSS("-webkit-mask-image:url(" + u + ");mask-image:url(" + u + ")")
 }

@@ -80,8 +80,8 @@ func TestLandingPage(t *testing.T) {
 			"<title>keyforge.cards: KeyForge tools, mini games and a rules guide</title>",
 			`<span class="mk-name">keyforge.cards</span>`,
 			`<h2 id="learn">Learn</h2>`,
-			`<h2 id="tools">Tools</h2>`,
-			`<h2 id="mini-games">Mini games</h2>`,
+			`<h2 id="keyforge-tools">KeyForge Tools</h2>`,
+			`<h2 id="keyforge-mini-games">KeyForge Mini Games</h2>`,
 			`<span class="app-name">Cards</span>`,
 			`<span class="app-name">KeyFordle</span>`,
 			"Source code</a>",
@@ -93,9 +93,11 @@ func TestLandingPage(t *testing.T) {
 				want,
 				`href="`+a.URL()+`"`,
 				a.Description,
-				`<img class="preview" src="`+web.LandingSite.Files.Asset(
+				`<img class="preview-art" src="`+web.LandingSite.Files.Asset(
 					a.TileFile(),
-				)+`" width="600" height="600" alt=""`,
+				)+`" style="`,
+				`mask-image:url(`+web.LandingSite.Files.Asset(a.TileMaskFile())+`)`,
+				`<span class="preview-title" aria-hidden="true">`+a.PreviewTitle()+`</span>`,
 			)
 		}
 
