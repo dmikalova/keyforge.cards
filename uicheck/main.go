@@ -299,11 +299,11 @@ func (c *checker) header() {
 		const h = document.getElementById('mk-header');
 		const mark = h.querySelector('a.mk-mark');
 		const svg = mark?.querySelector('svg rect');
-		const logo = h.querySelector('.mk-brand img.mk-logo');
+		const logo = h.querySelector('.mk-brand .mk-logo-text');
 		const parts = [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed' : 'not themed',
-			logo && logo.complete && logo.naturalWidth > 0 ? 'logo' : 'no logo',
+			logo && logo.textContent === 'KeyForge' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
 			h.querySelector('.mk-brand .mk-name')?.textContent.trim(),
 			h.querySelector('.mk-middle') ? 'middle' : 'empty',
 			h.querySelector('#mk-menu-button') ? 'menu' : 'no menu',
