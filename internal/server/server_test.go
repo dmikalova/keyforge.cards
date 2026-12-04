@@ -16,10 +16,10 @@ import (
 	"github.com/dmikalova/keyforge.cards/internal/web"
 )
 
-// hosts maps each host to the name of its link preview image.
+// hosts maps each host to its app ID in keyforge-ui.
 var hosts = map[string]string{
-	"keyforge.cards":         "img/keyforge-og.jpg",
-	"amasser.keyforge.cards": "img/amasser-og.jpg",
+	"keyforge.cards":         kfui.Landing,
+	"amasser.keyforge.cards": kfui.Amasser,
 }
 
 func get(t *testing.T, host, target string) *httptest.ResponseRecorder {
@@ -52,7 +52,7 @@ func TestHealth(t *testing.T) {
 var frameParts = []string{
 	`id="mk-header"`,
 	`class="mk-mark" href="https://keyforge.cards"`,
-	`class="mk-logo"`,
+	`class="mk-logo`,
 	`id="mk-menu-button"`,
 	`id="mk-about"`,
 	`id="mk-theme"`,
@@ -82,13 +82,19 @@ func TestLandingPage(t *testing.T) {
 			`<h2 id="mini-games">Mini games</h2>`,
 			`<span class="app-name">Cards</span>`,
 			`<span class="app-name">KeyFordle</span>`,
-			`class="preview preview-mini-games"`,
 			"Source code</a>",
 			"https://github.com/dmikalova/keyforge.cards",
 		}, frameParts...)
 
 		for _, a := range kfui.Apps[1:] {
-			want = append(want, `href="`+a.URL()+`"`, a.Description)
+			want = append(
+				want,
+				`href="`+a.URL()+`"`,
+				a.Description,
+				`<img class="preview" src="`+web.LandingSite.Files.Asset(
+					a.TileFile(),
+				)+`" width="600" height="600" alt=""`,
+			)
 		}
 
 		for _, s := range want {
@@ -181,16 +187,22 @@ func TestAmasserPage(t *testing.T) {
 	}
 }
 
-// Each host serves its own link preview image, and its page points at it.
+// Each host serves its own link preview image from keyforge-ui, at the old
+// /og.jpg and at the versioned URL that its page points at.
 func TestLinkPreviews(t *testing.T) {
-	for host, img := range hosts {
+	for host, id := range hosts {
+		app, _ := kfui.AppByID(id)
+		img := "previews/" + id + ".jpg"
+		versioned := "/static/" + app.PreviewFile() + "?v="
+
 		page := get(t, host, "/").Body.String()
-		if !strings.Contains(page, `<meta property="og:image" content="https://`+host+`/og.jpg"`) ||
+		if !strings.Contains(page, `<meta property="og:image" content="https://`+host+versioned) ||
+			!strings.Contains(page, `<meta property="og:image:width" content="1200"`) ||
 			!strings.Contains(page, `<meta property="og:url" content="https://`+host+`/"`) {
 			t.Errorf("%s: the page does not point at its preview", host)
 		}
 
-		want, err := fs.ReadFile(web.Static, img)
+		want, err := fs.ReadFile(kfui.Previews(), img)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,6 +211,15 @@ func TestLinkPreviews(t *testing.T) {
 		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/jpeg" ||
 			!bytes.Equal(w.Body.Bytes(), want) {
 			t.Errorf("%s/og.jpg: %d %s", host, w.Code, w.Header().Get("Content-Type"))
+		}
+
+		if w := get(
+			t,
+			host,
+			web.LandingSite.Files.Asset(app.PreviewFile()),
+		); w.Code != http.StatusOK ||
+			!bytes.Equal(w.Body.Bytes(), want) {
+			t.Errorf("%s: the versioned preview: %d", host, w.Code)
 		}
 	}
 }

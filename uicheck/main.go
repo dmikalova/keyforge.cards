@@ -265,10 +265,11 @@ func landingContent(c *checker) {
 
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); return r.width < 60 || Math.abs(r.width - r.height) > 1 || !p.querySelector('.preview-mark svg') || !p.querySelector('.preview-motif svg') });
-		return ps.length + ' ' + bad.length;
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); return p.tagName !== 'IMG' || r.width < 100 || Math.abs(r.width - r.height) > 1 || !p.src.includes('/static/kfui/previews/') || p.alt !== '' });
+		const first = ps[0]; const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
+		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
-	c.expect("each app has a square preview with the key and its motif", square == "7 0", square)
+	c.expect("each app has a square tile image, and the first one loaded", square == "7 0", square)
 
 	tap := c.eval(
 		`(() => { const h = Math.min(...[...document.querySelectorAll('a.app')].map(a => a.getBoundingClientRect().height)); return h >= 44 ? 'ok' : String(h) })()`,

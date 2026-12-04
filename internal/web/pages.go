@@ -6,7 +6,6 @@ import (
 
 	"github.com/a-h/templ"
 	kfui "github.com/dmikalova/keyforge-ui"
-	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -36,12 +35,8 @@ func LandingPage(path string) layout.Page {
 	return layout.Page{
 		FullTitle: landingTitle,
 		Path:      path,
-		OG: layout.OG{
-			Title:    "keyforge.cards",
-			Image:    Canonical(LandingHost, "/og.jpg"),
-			ImageAlt: "keyforge.cards: KeyForge tools",
-		},
-		Head: websiteLD(),
+		OG:        appOG(kfui.Landing, "keyforge.cards"),
+		Head:      websiteLD(),
 	}
 }
 
@@ -50,13 +45,22 @@ func AmasserPage(path string) layout.Page {
 	return layout.Page{
 		FullTitle: "Amasser · keyforge.cards",
 		Path:      path,
-		OG: layout.OG{
-			Title:    "Amasser",
-			Image:    Canonical(AmasserHost, "/og.jpg"),
-			ImageAlt: "Amasser: sync KeyForge decks from Master Vault",
-		},
+		OG:        appOG(kfui.Amasser, "Amasser"),
 	}
 }
+
+// appOG returns the link preview of an app with a title: the preview image
+// of keyforge-ui, at its versioned URL on the host of the app.
+func appOG(id, title string) layout.OG {
+	a, _ := kfui.AppByID(id)
+	o := a.OG()
+	o.Title = title
+
+	return o
+}
+
+// tileURL returns the URL of the square tile of an app on the landing page.
+func tileURL(s *layout.Site, a kfui.App) string { return s.Files.Asset(a.TileFile()) }
 
 // websiteLD is the WebSite structured data of the landing page, with the
 // sites of the registry as its parts.
@@ -103,25 +107,4 @@ func amasserSource() string {
 	a, _ := kfui.AppByID(kfui.Amasser)
 
 	return a.SourceURL()
-}
-
-// motifs are the icons of the apps on their previews.
-var motifs = map[string]func(...icons.Option) templ.Component{
-	kfui.Learn:     icons.Help,
-	kfui.Decks:     icons.Copy,
-	kfui.Gallery:   icons.Search,
-	kfui.Amasser:   icons.Download,
-	kfui.KeyFordle: icons.Today,
-	kfui.Chains:    icons.Shuffle,
-	kfui.Bingo:     icons.Calendar,
-}
-
-// motif is the icon of an app on its preview.
-func motif(id string) templ.Component {
-	f, ok := motifs[id]
-	if !ok {
-		f = icons.Info
-	}
-
-	return f(icons.Size(44))
 }

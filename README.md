@@ -82,5 +82,8 @@ the files of the current theme bundle.
 
 The landing page lists the apps of the keyforge-ui registry in its groups:
 Learn, Tools and Mini games. Each app has a square preview and its one-line
-description. The preview is a placeholder in the theme colors: the key mark
-and a motif icon. The shared preview generator will give an image for it.
+description. The preview is the square tile of the app from keyforge-ui
+(`App.TileFile`): card art and the name. The tiles of the first group load at
+once, and the others lazily. `/og.jpg` and the `og:image` URL serve the link
+preview of the app from keyforge-ui. Change the images in keyforge-ui with
+`mage previews`.

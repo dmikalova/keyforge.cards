@@ -15,8 +15,9 @@ keyforge-ui app registry: Learn, Tools and Mini games.
 
 ## Preview
 
-The square image of an app on the landing page. Today it is a placeholder
-in the theme colors: the key mark and the motif icon of the app.
+The square image of an app on the landing page (600×600), and the link
+preview image of a host (1200×630). keyforge-ui makes them with the mklv-ui
+preview generator and embeds them.
 
 ## Theme
 

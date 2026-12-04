@@ -14,14 +14,14 @@ templ Landing(s *layout.Site, p layout.Page) {
 				<h1>KeyForge tools, mini games and a rules guide</h1>
 				<p class="tagline">Free fan-made sites for KeyForge players, by David Mikalova.</p>
 			</div>
-			for _, g := range kfui.Groups {
+			for gi, g := range kfui.Groups {
 				<section class="group" aria-labelledby={ groupID(g) }>
 					<h2 id={ groupID(g) }>{ string(g) }</h2>
 					<ul class="apps">
 						for _, a := range kfui.InGroup(g) {
 							<li>
 								<a class="app" href={ templ.SafeURL(a.URL()) } data-app={ a.ID }>
-									@preview(s, a)
+									@preview(s, a, gi == 0)
 									<span class="app-text">
 										<span class="app-name">{ a.Name }</span>
 										<span class="app-desc">{ a.Description }</span>
@@ -36,18 +36,16 @@ templ Landing(s *layout.Site, p layout.Page) {
 	}
 }
 
-// preview is the square preview of an app. For now it is a placeholder in
-// the theme colors: the key mark and the motif icon of the app. The shared
-// preview generator will give an image in its place.
-templ preview(s *layout.Site, a kfui.App) {
-	<span class={ "preview", "preview-" + groupID(a.Group) } aria-hidden="true">
-		<span class="preview-mark">
-			@templ.Raw(s.Theme.Mark())
-		</span>
-		<span class="preview-motif">
-			@motif(a.ID)
-		</span>
-	</span>
+// preview is the square tile of an app, from the keyforge-ui previews. The
+// name and the line of the app are the text of the link, so the image has an
+// empty alt. The tiles of the first group load at once, and the others when
+// they come near the screen.
+templ preview(s *layout.Site, a kfui.App, first bool) {
+	if first {
+		<img class="preview" src={ tileURL(s, a) } width="600" height="600" alt="" decoding="async" fetchpriority="high"/>
+	} else {
+		<img class="preview" src={ tileURL(s, a) } width="600" height="600" alt="" decoding="async" loading="lazy"/>
+	}
 }
 
 // landingAbout is the first part of the About dialog of the landing page.

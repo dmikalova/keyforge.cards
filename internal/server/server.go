@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -101,14 +102,14 @@ func (s *Server) setSites() {
 			web.WithFeedback(web.LandingSite, on),
 			web.Landing,
 			web.LandingPage,
-			"img/keyforge-og.jpg",
+			previewFile(kfui.Landing),
 		),
 		"amasser": newSite(
 			web.AmasserHost,
 			web.WithFeedback(web.AmasserSite, on),
 			web.Amasser,
 			web.AmasserPage,
-			"img/amasser-og.jpg",
+			previewFile(kfui.Amasser),
 		),
 	}
 }
@@ -209,3 +210,11 @@ func (s *Server) serveSitemap(w http.ResponseWriter, r *http.Request) {
 // robotsTag is the X-Robots-Tag of a request: the shared policy, with no
 // extra noindex paths.
 func robotsTag(r *http.Request) string { return robots.Tag(r) }
+
+// previewFile returns the static name of the link preview of an app, from
+// keyforge-ui. /og.jpg serves it.
+func previewFile(id string) string {
+	a, _ := kfui.AppByID(id)
+
+	return a.PreviewFile()
+}

@@ -17,19 +17,27 @@
   margin-bottom: 0.75rem;
 }
 
+/* A narrow screen shows each app in a row: the tile at the left and the
+   text at the right. A wide screen shows 3 cards in a row, the tile on top. */
 .apps {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .apps {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
 }
 
 .app {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
   height: 100%;
-  padding: 0.75rem;
+  padding: 0.5rem;
   border: 1px solid var(--outline-variant);
   border-radius: 14px;
   background: var(--surface-container);
@@ -38,6 +46,15 @@
   transition:
     background 0.15s,
     border-color 0.15s;
+}
+
+@media (min-width: 40rem) {
+  .app {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    padding: 0.5rem 0.5rem 0.75rem;
+  }
 }
 
 .app:hover {
@@ -55,6 +72,7 @@
   flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
+  padding: 0 0.25rem;
 }
 
 .app-name {
@@ -67,65 +85,36 @@
   font-size: 0.9rem;
 }
 
-/* The square preview. Today it is a placeholder: the key mark and the motif
-   icon of the app, in the container colors of its group. An image from the
-   shared preview generator takes its place later. */
+/* The square tile of the app, from the keyforge-ui previews. The width and
+   height attributes keep its space before it loads. */
 .preview {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 5.5rem;
-  aspect-ratio: 1;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.preview-learn {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.preview-tools {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-}
-
-.preview-mini-games {
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
-}
-
-.preview-mark {
-  position: absolute;
-  top: 0.35rem;
-  left: 0.35rem;
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
-.preview-mark svg {
   display: block;
-  width: 100%;
-  height: 100%;
+  flex: none;
+  width: 7.5rem;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--surface-container-lowest);
+  transition: transform 0.15s;
 }
 
-.preview-motif {
-  display: grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+@media (min-width: 40rem) {
+  .preview {
+    width: 100%;
+  }
 }
 
-.preview-motif svg {
-  width: 2.25rem;
-  height: 2.25rem;
+.app:hover .preview {
+  transform: scale(1.02);
 }
 
-.preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+@media (prefers-reduced-motion: reduce) {
+  .app,
+  .preview {
+    transition: none;
+  }
+
+  .app:hover .preview {
+    transform: none;
+  }
 }
