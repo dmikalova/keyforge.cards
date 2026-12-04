@@ -1,0 +1,31 @@
+# The pages that `mage pagespeed` scores with PageSpeed Insights.
+# Put one page on each line: the home page of each site, and also a detail
+# page and a page with a query, because they load other data and code.
+
+# keyforge.cards and amasser
+https://keyforge.cards/
+https://amasser.keyforge.cards/
+
+# Learn: home, a chapter, the glossary, and a glossary search
+https://learn.keyforge.cards/
+https://learn.keyforge.cards/learn/your-turn
+https://learn.keyforge.cards/glossary
+https://learn.keyforge.cards/glossary?q=elusive
+
+# Cards: home, a card, and a search
+https://gallery.keyforge.cards/
+https://gallery.keyforge.cards/card/anger-brobnar
+https://gallery.keyforge.cards/?q=house%3Adis+type%3Acreature
+
+# Decks: home, a deck, and a search
+https://decks.keyforge.cards/
+https://decks.keyforge.cards/d/68bc773d-f05d-49bd-b39f-aedb93ce2229
+https://decks.keyforge.cards/?q=house%3Abrobnar
+
+# Mini games: today and a past day or week
+https://keyfordle.keyforge.cards/
+https://keyfordle.keyforge.cards/d/2026-12-01
+https://chains.keyforge.cards/
+https://chains.keyforge.cards/d/2026-12-01
+https://bingo.keyforge.cards/
+https://bingo.keyforge.cards/week/416
