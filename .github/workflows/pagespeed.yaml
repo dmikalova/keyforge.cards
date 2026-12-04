@@ -1,0 +1,17 @@
+name: PageSpeed
+
+# Scores the pages of docs/pagespeed-pages.txt each week with `mage pagespeed`
+# and posts a summary to Discord #maintenance.
+
+on:
+  schedule:
+    - cron: "0 10 * * 1" # Mondays 10:00 UTC, after the conformance run
+  workflow_dispatch:
+
+jobs:
+  pagespeed:
+    name: PageSpeed
+    uses: dmikalova/project-standards/.github/workflows/pagespeed.yaml@main
+    permissions:
+      contents: read
+      id-token: write

@@ -1,6 +1,16 @@
-# The pages that `mage pagespeed` scores with PageSpeed Insights.
+# The pages that `mage pagespeed` scores with PageSpeed Insights. The weekly
+# PageSpeed workflow runs it and posts a summary to Discord #maintenance.
+#
 # Put one page on each line: the home page of each site, and also a detail
-# page and a page with a query, because they load other data and code.
+# page and a page with a query, because they load other data and code. Put
+# "noindex" after the URL of a page that is noindex on purpose, such as a
+# search page. The SEO minimum does not apply to that page.
+
+# The minimum scores. A lower score on mobile or desktop fails the run.
+min performance 90
+min accessibility 100
+min best-practices 100
+min seo 100
 
 # keyforge.cards and amasser
 https://keyforge.cards/
@@ -10,17 +20,23 @@ https://amasser.keyforge.cards/
 https://learn.keyforge.cards/
 https://learn.keyforge.cards/learn/your-turn
 https://learn.keyforge.cards/glossary
-https://learn.keyforge.cards/glossary?q=elusive
+https://learn.keyforge.cards/glossary?q=elusive noindex
 
-# Cards: home, a card, and a search
+# Cards: home, a card, a browse page of each kind, and a search
 https://gallery.keyforge.cards/
 https://gallery.keyforge.cards/card/anger-brobnar
-https://gallery.keyforge.cards/?q=house%3Adis+type%3Acreature
+https://gallery.keyforge.cards/house/dis
+https://gallery.keyforge.cards/set/grimreminders
+https://gallery.keyforge.cards/type/creature
+https://gallery.keyforge.cards/?q=house%3Adis+type%3Acreature noindex
 
-# Decks: home, a deck, and a search
+# Decks: home, a deck, a browse page of each kind, and a search
 https://decks.keyforge.cards/
 https://decks.keyforge.cards/d/68bc773d-f05d-49bd-b39f-aedb93ce2229
-https://decks.keyforge.cards/?q=house%3Abrobnar
+https://decks.keyforge.cards/house/brobnar
+https://decks.keyforge.cards/set/windsofexchange
+https://decks.keyforge.cards/set/windsofexchange/house/mars
+https://decks.keyforge.cards/?q=house%3Abrobnar noindex
 
 # Mini games: today and a past day or week
 https://keyfordle.keyforge.cards/
