@@ -12,8 +12,8 @@ github.com/cenkalti/backoff/v4 v4.3.0 h1:MyRJ/UdXutAwSAT+s3wNd7MfTIcy71VQueUuFK3
 github.com/cenkalti/backoff/v4 v4.3.0/go.mod h1:Y3VNntkOUPxTVeUxJ/G5vcM//AlwfmyYozVcomhLiZE=
 github.com/cli/browser v1.3.0 h1:LejqCrpWr+1pRqmEPDGnTZOjsMe7sehifLynZJuqJpo=
 github.com/cli/browser v1.3.0/go.mod h1:HH8s+fOAxjhQoBUAsKuPCbqUuxZDhQ2/aD+SzsEfBTk=
-github.com/dmikalova/keyforge-ui v0.9.1 h1:kZs9t1OuOg76x3OIC/tOYwPQWjIIHz7nhaseY3hpDi8=
-github.com/dmikalova/keyforge-ui v0.9.1/go.mod h1:6JHro+OZq/Z8vyBdnpZqkSDtHCPPSN3POHkq+1fRZas=
+github.com/dmikalova/keyforge-ui v0.11.0 h1:6rTuePzHLx+4xi81kmzUx9xayCsaEwSCooc8svaFDR4=
+github.com/dmikalova/keyforge-ui v0.11.0/go.mod h1:6JHro+OZq/Z8vyBdnpZqkSDtHCPPSN3POHkq+1fRZas=
 github.com/dmikalova/mklv-ui v0.21.0 h1:cpozpY7o/8xo90IiQQPlSv2AJ+jlkOxdzoNNezIxx2M=
 github.com/dmikalova/mklv-ui v0.21.0/go.mod h1:wMog/JO99vCA4h685O7Yq7N/Avjw/DWHdj8TN9jWWJo=
 github.com/dmikalova/project-standards v1.45.0 h1:bZk8w76BnbiW6IJavsDU4HvkrmriovAuk3JN26mEBWA=

@@ -88,15 +88,23 @@ func TestLandingPage(t *testing.T) {
 			"https://github.com/dmikalova/keyforge.cards",
 		}, frameParts...)
 
+		// Chains and Bingo show the live tile of today from their own host.
 		for _, a := range kfui.Apps[1:] {
+			img, mask := web.LandingSite.Files.Asset(
+				a.TileFile(),
+			), web.LandingSite.Files.Asset(
+				a.TileMaskFile(),
+			)
+			if li, lm, ok := a.LiveTile(); ok {
+				img, mask = li, lm
+			}
+
 			want = append(
 				want,
 				`href="`+a.URL()+`"`,
 				a.Description,
-				`<img class="preview-art" src="`+web.LandingSite.Files.Asset(
-					a.TileFile(),
-				)+`" style="`,
-				`mask-image:url(`+web.LandingSite.Files.Asset(a.TileMaskFile())+`)`,
+				`<img class="preview-art" src="`+img+`" style="`,
+				`mask-image:url(`+mask+`)`,
 				`<span class="preview-title" aria-hidden="true">`+a.PreviewTitle()+`</span>`,
 			)
 		}

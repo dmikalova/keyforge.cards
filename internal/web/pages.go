@@ -59,8 +59,15 @@ func appOG(id, title string) layout.OG {
 	return o
 }
 
-// tileURL returns the URL of the square tile of an app on the landing page.
-func tileURL(s *layout.Site, a kfui.App) string { return s.Files.Asset(a.TileFile()) }
+// tileURL returns the URL of the tile picture of an app: the live tile of
+// today on the host of the app (Chains and Bingo), or the static picture.
+func tileURL(s *layout.Site, a kfui.App) string {
+	if img, _, ok := a.LiveTile(); ok {
+		return img
+	}
+
+	return s.Files.Asset(a.TileFile())
+}
 
 // websiteLD is the WebSite structured data of the landing page, with the
 // sites of the registry as its parts.
@@ -112,6 +119,9 @@ func amasserSource() string {
 // tileMask is the style of a tile picture: its alpha PNG as the CSS mask.
 func tileMask(s *layout.Site, a kfui.App) templ.SafeCSS {
 	u := s.Files.Asset(a.TileMaskFile())
+	if _, mask, ok := a.LiveTile(); ok {
+		u = mask
+	}
 
 	return templ.SafeCSS("-webkit-mask-image:url(" + u + ");mask-image:url(" + u + ")")
 }

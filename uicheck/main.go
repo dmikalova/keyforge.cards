@@ -268,7 +268,7 @@ func landingContent(c *checker) {
 
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const img = p.querySelector('img.preview-art'); const t = p.querySelector('.preview-title'); return !img || !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !img.src.includes('/static/kfui/previews/') || img.alt !== '' || !getComputedStyle(img).maskImage.includes('-tile.png') || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const img = p.querySelector('img.preview-art'); const t = p.querySelector('.preview-title'); return !img || !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(img.src.includes('/static/kfui/previews/') || img.src.endsWith('/og/tile.jpg')) || img.alt !== '' || !/-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage) || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
 		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
 		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
