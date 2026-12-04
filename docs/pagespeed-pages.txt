@@ -2,15 +2,16 @@
 # PageSpeed workflow runs it and posts a summary to Discord #maintenance.
 #
 # Put one page on each line: the home page of each site, and also a detail
-# page and a page with a query, because they load other data and code. Put
-# "noindex" after the URL of a page that is noindex on purpose, such as a
-# search page. The SEO minimum does not apply to that page.
+# page and a page with a query, because they load other data and code.
+#
+# Each page must pass every audit. A failing audit fails the run, unless an
+# ignore line below matches it. Give each ignore line a reason. Prefer an audit
+# ID to a whole category, so a new failure in the category still shows.
 
-# The minimum scores. A lower score on mobile or desktop fails the run.
-min performance 90
-min accessibility 100
-min best-practices 100
-min seo 100
+# Search pages are noindex on purpose.
+ignore is-crawlable https://learn.keyforge.cards/glossary?q=* # search pages are noindex
+ignore is-crawlable https://gallery.keyforge.cards/?q=* # search pages are noindex
+ignore is-crawlable https://decks.keyforge.cards/?q=* # search pages are noindex
 
 # keyforge.cards and amasser
 https://keyforge.cards/
@@ -20,7 +21,7 @@ https://amasser.keyforge.cards/
 https://learn.keyforge.cards/
 https://learn.keyforge.cards/learn/your-turn
 https://learn.keyforge.cards/glossary
-https://learn.keyforge.cards/glossary?q=elusive noindex
+https://learn.keyforge.cards/glossary?q=elusive
 
 # Cards: home, a card, a browse page of each kind, and a search
 https://gallery.keyforge.cards/
@@ -28,15 +29,16 @@ https://gallery.keyforge.cards/card/anger-brobnar
 https://gallery.keyforge.cards/house/dis
 https://gallery.keyforge.cards/set/grimreminders
 https://gallery.keyforge.cards/type/creature
-https://gallery.keyforge.cards/?q=house%3Adis+type%3Acreature noindex
+https://gallery.keyforge.cards/?q=house%3Adis+type%3Acreature
 
-# Decks: home, a deck, a browse page of each kind, and a search
+# Decks: home, a deck, a browse page of each kind, and a search. The search is
+# not a browse query, because a browse query redirects to its browse page.
 https://decks.keyforge.cards/
 https://decks.keyforge.cards/d/68bc773d-f05d-49bd-b39f-aedb93ce2229
 https://decks.keyforge.cards/house/brobnar
 https://decks.keyforge.cards/set/windsofexchange
 https://decks.keyforge.cards/set/windsofexchange/house/mars
-https://decks.keyforge.cards/?q=house%3Abrobnar noindex
+https://decks.keyforge.cards/?q=house%3Abrobnar+house%3Amars
 
 # Mini games: today and a past day or week
 https://keyfordle.keyforge.cards/
