@@ -85,38 +85,56 @@
   font-size: 0.9rem;
 }
 
-/* The square tile of the app. The background, the glow and the title use
-   the theme roles, so the tile follows the theme and the mode of the reader.
-   The background is the theme color, and a hover brings in the glow. The
-   picture from keyforge-ui lies over them, cut out by its alpha mask. */
+/* The square tile of the app. The glow and the title use the theme roles,
+   so the tile follows the theme and the mode of the reader. The background
+   is clear, and a hover brings in the glow. The picture from keyforge-ui
+   lies over it, cut out by its alpha mask. Nothing clips the tile: at rest
+   the art is in the square, and a hover lets it grow past the edges. */
 .preview {
   position: relative;
   display: block;
   flex: none;
   width: 7.5rem;
   aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 10px;
   container-type: inline-size;
   background: transparent;
 }
 
+/* The glow is larger than the tile and fades out before its own edges, so
+   no edge cuts it. A hover grows it from the middle, and the end of the
+   hover shrinks it again. */
 .preview::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -22% -18% -14%;
   background: radial-gradient(
-    circle at 50% 40%,
+    closest-side,
     color-mix(in srgb, var(--primary-container) 55%, transparent),
-    transparent 72%
+    transparent
   );
   opacity: 0;
-  transition: opacity 0.15s;
+  transform: scale(0.6);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  pointer-events: none;
 }
 
 .app:hover .preview::before,
 .app:focus-visible .preview::before {
   opacity: 1;
+  transform: scale(1);
+}
+
+/* The tile under the pointer goes over the tiles next to it, so its art
+   and its glow can reach past its box. */
+.app {
+  position: relative;
+}
+
+.app:hover,
+.app:focus-visible {
+  z-index: 1;
 }
 
 @media (min-width: 40rem) {
@@ -132,7 +150,7 @@
   height: 100%;
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
-  transition: transform 0.15s;
+  transition: transform 0.2s;
 }
 
 /* The title is 76 of 600 units high, as in the link previews. */
@@ -148,8 +166,54 @@
   text-shadow: 0 0.6cqi 1.6cqi color-mix(in srgb, var(--scrim) 40%, transparent);
 }
 
-.app:hover .preview-art {
-  transform: scale(1.03);
+.app:hover .preview-art,
+.app:focus-visible .preview-art {
+  transform: scale(1.08);
+}
+
+/* The Cards tile is a fan of card images from the bucket, like a hand of
+   cards. Each card turns about a point under the fan. At rest the fan is
+   in the square, above the title. A hover spreads and lifts the fan, and
+   the outer cards go past the edges of the tile. */
+.fan {
+  position: absolute;
+  inset: 0;
+}
+
+.fan-card {
+  --turn: 0;
+  position: absolute;
+  top: 14cqi;
+  left: 32cqi;
+  width: 36cqi;
+  height: auto;
+  aspect-ratio: 300 / 420;
+  border-radius: 1.6cqi;
+  transform-origin: 50% 150%;
+  transform: rotate(calc(var(--turn) * 10deg));
+  filter: drop-shadow(0 0.8cqi 1.2cqi color-mix(in srgb, var(--scrim) 45%, transparent));
+  transition: transform 0.2s;
+}
+
+.fan-card:nth-child(1) {
+  --turn: -2;
+}
+
+.fan-card:nth-child(2) {
+  --turn: -1;
+}
+
+.fan-card:nth-child(4) {
+  --turn: 1;
+}
+
+.fan-card:nth-child(5) {
+  --turn: 2;
+}
+
+.app:hover .fan-card,
+.app:focus-visible .fan-card {
+  transform: translateY(-5cqi) scale(1.06) rotate(calc(var(--turn) * 16deg));
 }
 
 /* Learn leads the page. Its tiles are large rows on a wide screen, and
@@ -182,12 +246,21 @@
 @media (prefers-reduced-motion: reduce) {
   .app,
   .preview-art,
-  .preview::before {
+  .preview::before,
+  .fan-card {
     transition: none;
   }
 
-  .app:hover .preview-art {
+  .app:hover .preview-art,
+  .app:focus-visible .preview-art,
+  .app:hover .preview::before,
+  .app:focus-visible .preview::before {
     transform: none;
+  }
+
+  .app:hover .fan-card,
+  .app:focus-visible .fan-card {
+    transform: rotate(calc(var(--turn) * 10deg));
   }
 }
 

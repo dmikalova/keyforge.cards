@@ -270,21 +270,42 @@ func landingContent(c *checker) {
 
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const img = p.querySelector('img.preview-art'); const t = p.querySelector('.preview-title'); return !img || !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(img.src.includes('/static/kfui/previews/') || /\/og\/tile\.jpg(\?s=\d+)?$/.test(img.src)) || img.alt !== '' || !/-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage) || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
+		const tile = img => img && (img.src.includes('/static/kfui/previews/') || /\/og\/tile\.jpg(\?s=\d+&v=\d+)?$/.test(img.src)) && img.alt === '' && /-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage);
+		const fan = p => { const cs = [...p.querySelectorAll('.fan img.fan-card')]; return cs.length === 5 && cs.every(i => i.src.startsWith('https://storage.googleapis.com/') && i.alt === '') };
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const t = p.querySelector('.preview-title'); return !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(tile(p.querySelector('img.preview-art')) || fan(p)) || getComputedStyle(p).overflow !== 'visible' || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
 		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
 		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
-	c.expect("each app has a square tile image, and the first one loaded", square == "7 0", square)
+	c.expect(
+		"each app has a square tile that does not clip, and the first one loaded",
+		square == "7 0",
+		square,
+	)
 
 	seeds := c.eval(`(() => {
-		const seed = u => (u.match(/\/og\/tile\.(?:jpg|png)\?s=(\d+)/) || [])[1] || '';
-		return [...document.querySelectorAll('a.app[data-app="decks"] img, a.app[data-app="gallery"] img')]
-			.map(i => { const s = seed(i.src); return s !== '' && s === seed(getComputedStyle(i).maskImage) ? 'ok' : i.src }).join(' ');
+		const seed = u => (u.match(/\/og\/tile\.(?:jpg|png)\?s=(\d+)&v=\d+/) || [])[1] || '';
+		return [...document.querySelectorAll('a.app[data-app="decks"] img.preview-art, a.app[data-app="gallery"] .preview')]
+			.map(e => { if (e.classList.contains('preview-fan')) return 'ok'; const i = e.matches('img') ? e : e.querySelector('img.preview-art'); if (!i) return 'no tile'; const s = seed(i.src); return s !== '' && s === seed(getComputedStyle(i).maskImage) ? 'ok' : i.src }).join(' ');
 	})()`)
 	c.expect(
-		"the random tiles of Decks and Cards have one seed in the picture and the mask",
+		"the random tile of Decks has one seed in the picture and the mask, and Cards is a fan or a random tile",
 		seeds == "ok ok",
 		seeds,
+	)
+
+	// At rest the fan of the Cards tile is in the square. The tile has a
+	// fan if the gallery serves the card pool.
+	fan := c.eval(`(() => {
+		const p = document.querySelector('a.app[data-app="gallery"] .preview-fan');
+		if (!p) return 'no fan';
+		const r = p.getBoundingClientRect();
+		const out = [...p.querySelectorAll('img.fan-card')].filter(i => { const b = i.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1 || b.top < r.top - 1 || b.bottom > r.bottom + 1 }).length;
+		return out === 0 ? 'ok' : out + ' cards out of the tile';
+	})()`)
+	c.expect(
+		"the fan of the Cards tile is in its square at rest",
+		fan == "ok" || fan == "no fan",
+		fan,
 	)
 
 	tap := c.eval(

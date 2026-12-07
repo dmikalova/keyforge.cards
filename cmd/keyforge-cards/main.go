@@ -13,9 +13,11 @@ import (
 	"syscall"
 	"time"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/feedback"
 
 	"github.com/dmikalova/keyforge.cards/internal/server"
+	"github.com/dmikalova/keyforge.cards/internal/tilecards"
 )
 
 const (
@@ -50,10 +52,17 @@ func run() error {
 		return err
 	}
 
+	// The Cards tile fans out cards of the pool of the gallery. The pool
+	// loads in the background. Until it loads, the tile is the random tile
+	// picture of the gallery.
+	cards := tilecards.New(kfui.TileCardsURL(), nil, log)
+	go cards.Run(ctx, tilecards.Interval)
+
 	srv := &http.Server{
 		Addr: ":" + port,
 		Handler: server.New(log).
 			WithFeedback(server.Feedback(webhook, log)).
+			WithTileCards(cards).
 			Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}

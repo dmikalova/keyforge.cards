@@ -21,6 +21,7 @@ import (
 	"github.com/dmikalova/mklv-ui/theme"
 	"github.com/dmikalova/project-standards/web/compress"
 
+	"github.com/dmikalova/keyforge.cards/internal/tilecards"
 	"github.com/dmikalova/keyforge.cards/internal/web"
 )
 
@@ -68,6 +69,7 @@ func newSite(
 type Server struct {
 	log      *slog.Logger
 	feedback *feedback.Handler
+	cards    *tilecards.Pool
 	sites    map[string]site
 }
 
@@ -92,6 +94,16 @@ func (s *Server) WithFeedback(h *feedback.Handler) *Server {
 	return s
 }
 
+// WithTileCards sets the card pool of the Cards tile. Without a pool, or
+// with an empty one, the Cards tile is the random tile picture of the
+// gallery.
+func (s *Server) WithTileCards(p *tilecards.Pool) *Server {
+	s.cards = p
+	s.setSites()
+
+	return s
+}
+
 // setSites makes the two sites, with the feedback form on if the handler is
 // enabled.
 func (s *Server) setSites() {
@@ -100,7 +112,9 @@ func (s *Server) setSites() {
 		"keyforge": newSite(
 			web.LandingHost,
 			web.WithFeedback(web.LandingSite, on),
-			web.Landing,
+			func(f *layout.Site, p layout.Page) templ.Component {
+				return web.Landing(f, p, s.cards.Pick)
+			},
 			web.LandingPage,
 			previewFile(kfui.Landing),
 		),

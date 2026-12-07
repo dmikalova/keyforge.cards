@@ -3,16 +3,19 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"html"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/theme"
 
+	"github.com/dmikalova/keyforge.cards/internal/tilecards"
 	"github.com/dmikalova/keyforge.cards/internal/web"
 )
 
@@ -110,8 +113,8 @@ func TestLandingPage(t *testing.T) {
 				want,
 				`href="`+a.URL()+`"`,
 				a.Description,
-				`<img class="preview-art" src="`+img+`" style="`,
-				`mask-image:url(`+mask+`)`,
+				`<img class="preview-art" src="`+html.EscapeString(img)+`" style="`,
+				`mask-image:url(`+html.EscapeString(mask)+`)`,
 				`<span class="preview-title" aria-hidden="true">`+a.PreviewTitle()+`</span>`,
 			)
 		}
@@ -447,5 +450,62 @@ func TestRandomTileSeeds(t *testing.T) {
 
 	if len(seeds) < 2 {
 		t.Errorf("20 renders have %d seeds", len(seeds))
+	}
+}
+
+// TestLandingCardFan checks the Cards tile with a card pool: a fan of card
+// images from the bucket, the same images for the same seed, and no tile
+// picture. The Decks tile stays a picture.
+func TestLandingCardFan(t *testing.T) {
+	images := make([]string, 50)
+	for i := range images {
+		images[i] = "https://storage.googleapis.com/bucket/images/cards/set/" + strconv.Itoa(
+			i,
+		) + ".webp"
+	}
+
+	gallery := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(kfui.TileCards{Images: images})
+	}))
+	t.Cleanup(gallery.Close)
+
+	pool := tilecards.New(gallery.URL, nil, nil)
+	if err := pool.Fetch(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	h := New(nil).WithTileCards(pool).Handler()
+	page := serve(t, h, http.MethodGet, "keyforge.cards", "/").Body.String()
+
+	_, cards, ok := strings.Cut(page, `data-app="gallery"`)
+	if !ok {
+		t.Fatal("the landing page has no Cards tile")
+	}
+
+	cards, _, _ = strings.Cut(cards, "</a>")
+
+	var want strings.Builder
+	for _, u := range pool.Pick(pageSeed(t, page)) {
+		want.WriteString(
+			`<img class="fan-card" src="` + u + `" width="300" height="420" alt="" decoding="async" loading="lazy">`,
+		)
+	}
+
+	if !strings.Contains(
+		cards,
+		`<span class="preview preview-fan"><span class="fan">`+want.String()+`</span>`,
+	) {
+		t.Errorf("the Cards tile has no fan of the pool images: %s", cards)
+	}
+
+	if strings.Contains(cards, "preview-art") {
+		t.Error("the Cards tile with a pool has a tile picture")
+	}
+
+	if !strings.Contains(
+		page,
+		`<img class="preview-art" src="https://decks.keyforge.cards/og/tile.jpg`,
+	) {
+		t.Error("the Decks tile has no tile picture")
 	}
 }

@@ -7,13 +7,14 @@ import (
 
 // Landing is the keyforge.cards index of the KeyForge sites, in the groups
 // of the app registry. Each app has a square preview and its one line. Each
-// render picks a new seed for the random tiles (Decks and Cards).
-templ Landing(s *layout.Site, p layout.Page) {
-	@landing(s, p, kfui.RandomTileSeed())
+// render picks a new seed for the random tiles (Decks and Cards). cards
+// gives the card images of the fan of the Cards tile for a seed, or nil.
+templ Landing(s *layout.Site, p layout.Page, cards func(seed int) []string) {
+	@landing(s, p, kfui.RandomTileSeed(), cards)
 }
 
 // landing is the landing page with the seed of its random tiles.
-templ landing(s *layout.Site, p layout.Page, seed int) {
+templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []string) {
 	@layout.Shell(s, p) {
 		<main class="landing">
 			<div class="intro">
@@ -27,7 +28,11 @@ templ landing(s *layout.Site, p layout.Page, seed int) {
 						for _, a := range kfui.InGroup(g) {
 							<li>
 								<a class="app" href={ templ.SafeURL(a.URL()) } data-app={ a.ID }>
-									@preview(s, a, gi == 0, seed)
+									if fan := fanCards(a, seed, cards); fan != nil {
+										@cardFan(a, gi == 0, fan)
+									} else {
+										@preview(s, a, gi == 0, seed)
+									}
 									<span class="app-text">
 										<span class="app-name">{ a.Name }</span>
 										<span class="app-desc">{ a.Description }</span>
@@ -59,11 +64,27 @@ templ landing(s *layout.Site, p layout.Page, seed int) {
 // the two match.
 templ preview(s *layout.Site, a kfui.App, first bool, seed int) {
 	<span class="preview">
-		if first {
-			<img class="preview-art" src={ tileURL(s, a, seed) } style={ tileMask(s, a, seed) } width="600" height="600" alt="" decoding="async" fetchpriority="high"/>
-		} else {
-			<img class="preview-art" src={ tileURL(s, a, seed) } style={ tileMask(s, a, seed) } width="600" height="600" alt="" decoding="async" loading="lazy"/>
-		}
+		@tileImg(s, a, seed, first)
+		<span class="preview-title" aria-hidden="true">{ a.PreviewTitle() }</span>
+	</span>
+}
+
+// cardFan is the Cards tile: card images from the bucket, fanned out like a
+// hand of cards with CSS, over the theme colors of the reader, and the title
+// as text. At rest the fan is in the square. A hover or a focus on the link
+// spreads the fan past the edges of the tile. The images are decoration, so
+// they have an empty alt.
+templ cardFan(a kfui.App, first bool, images []string) {
+	<span class="preview preview-fan">
+		<span class="fan">
+			for _, u := range images {
+				if first {
+					<img class="fan-card" src={ u } width={ cardWidth } height={ cardHeight } alt="" decoding="async"/>
+				} else {
+					<img class="fan-card" src={ u } width={ cardWidth } height={ cardHeight } alt="" decoding="async" loading="lazy"/>
+				}
+			}
+		</span>
 		<span class="preview-title" aria-hidden="true">{ a.PreviewTitle() }</span>
 	</span>
 }

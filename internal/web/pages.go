@@ -2,6 +2,8 @@ package web
 
 import (
 	"encoding/json"
+	"html"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -117,13 +119,48 @@ func amasserSource() string {
 	return a.SourceURL()
 }
 
-// tileMask is the style of a tile picture: its alpha PNG as the CSS mask,
-// with the same seed as the picture.
-func tileMask(s *layout.Site, a kfui.App, seed int) templ.SafeCSS {
-	u := s.Files.Asset(a.TileMaskFile())
+// tileMask returns the URL of the alpha PNG of a tile picture, with the
+// same seed as the picture.
+func tileMask(s *layout.Site, a kfui.App, seed int) string {
 	if _, mask, ok := a.LiveTile(seed); ok {
-		u = mask
+		return mask
 	}
 
-	return templ.SafeCSS("-webkit-mask-image:url(" + u + ");mask-image:url(" + u + ")")
+	return s.Files.Asset(a.TileMaskFile())
+}
+
+// tileImg is the img of a tile picture, with its alpha PNG as the CSS mask.
+// The tiles of the first group load at once, and the others when they come
+// near the screen. It is HTML from Go, not a templ element: templ escapes
+// the & of a style value twice, and then the mask URL is not the picture
+// URL.
+func tileImg(s *layout.Site, a kfui.App, seed int, first bool) templ.Component {
+	img, mask := html.EscapeString(tileURL(s, a, seed)), html.EscapeString(tileMask(s, a, seed))
+
+	load := `loading="lazy"`
+	if first {
+		load = `fetchpriority="high"`
+	}
+
+	return templ.Raw(`<img class="preview-art" src="` + img +
+		`" style="-webkit-mask-image:url(` + mask + `);mask-image:url(` + mask +
+		`)" width="600" height="600" alt="" decoding="async" ` + load + `>`)
+}
+
+// The size of a card image of the fan, as the attributes of its img.
+var (
+	cardWidth  = strconv.Itoa(kfui.CardImageWidth)
+	cardHeight = strconv.Itoa(kfui.CardImageHeight)
+)
+
+// fanCards returns the card images of the fan of the Cards tile for a seed.
+// Only the Cards tile has a fan. It returns nil for the other apps, and for
+// an empty pool: then the Cards tile is the random tile picture of the
+// gallery.
+func fanCards(a kfui.App, seed int, cards func(int) []string) []string {
+	if a.ID != kfui.Gallery || cards == nil {
+		return nil
+	}
+
+	return cards(seed)
 }
