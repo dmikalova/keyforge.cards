@@ -179,8 +179,11 @@ func (s *Server) siteOf(r *http.Request) site {
 	return s.sites["keyforge"]
 }
 
+// page serves the page of the site. A cache must ask again before it reuses
+// the page, because each render of the landing page has new random tiles.
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
 
 	site := s.siteOf(r)
 	if err := site.page(site.frame, site.meta(r.URL.Path)).Render(r.Context(), w); err != nil {

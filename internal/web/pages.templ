@@ -6,8 +6,14 @@ import (
 )
 
 // Landing is the keyforge.cards index of the KeyForge sites, in the groups
-// of the app registry. Each app has a square preview and its one line.
+// of the app registry. Each app has a square preview and its one line. Each
+// render picks a new seed for the random tiles (Decks and Cards).
 templ Landing(s *layout.Site, p layout.Page) {
+	@landing(s, p, kfui.RandomTileSeed())
+}
+
+// landing is the landing page with the seed of its random tiles.
+templ landing(s *layout.Site, p layout.Page, seed int) {
 	@layout.Shell(s, p) {
 		<main class="landing">
 			<div class="intro">
@@ -21,7 +27,7 @@ templ Landing(s *layout.Site, p layout.Page) {
 						for _, a := range kfui.InGroup(g) {
 							<li>
 								<a class="app" href={ templ.SafeURL(a.URL()) } data-app={ a.ID }>
-									@preview(s, a, gi == 0)
+									@preview(s, a, gi == 0, seed)
 									<span class="app-text">
 										<span class="app-name">{ a.Name }</span>
 										<span class="app-desc">{ a.Description }</span>
@@ -49,12 +55,14 @@ templ Landing(s *layout.Site, p layout.Page) {
 // and the line of the app are the text of the link, so the picture has an
 // empty alt and the title is hidden from screen readers. The tiles of the
 // first group load at once, and the others when they come near the screen.
-templ preview(s *layout.Site, a kfui.App, first bool) {
+// A random tile gets the seed in the URLs of its picture and its mask, so
+// the two match.
+templ preview(s *layout.Site, a kfui.App, first bool, seed int) {
 	<span class="preview">
 		if first {
-			<img class="preview-art" src={ tileURL(s, a) } style={ tileMask(s, a) } width="600" height="600" alt="" decoding="async" fetchpriority="high"/>
+			<img class="preview-art" src={ tileURL(s, a, seed) } style={ tileMask(s, a, seed) } width="600" height="600" alt="" decoding="async" fetchpriority="high"/>
 		} else {
-			<img class="preview-art" src={ tileURL(s, a) } style={ tileMask(s, a) } width="600" height="600" alt="" decoding="async" loading="lazy"/>
+			<img class="preview-art" src={ tileURL(s, a, seed) } style={ tileMask(s, a, seed) } width="600" height="600" alt="" decoding="async" loading="lazy"/>
 		}
 		<span class="preview-title" aria-hidden="true">{ a.PreviewTitle() }</span>
 	</span>

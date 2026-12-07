@@ -59,10 +59,11 @@ func appOG(id, title string) layout.OG {
 	return o
 }
 
-// tileURL returns the URL of the tile picture of an app: the live tile of
-// today on the host of the app (Chains and Bingo), or the static picture.
-func tileURL(s *layout.Site, a kfui.App) string {
-	if img, _, ok := a.LiveTile(); ok {
+// tileURL returns the URL of the tile picture of an app: the live tile on
+// the host of the app, or the static picture. The live tile is the tile of
+// today (Chains and Bingo) or the random tile of the seed (Decks and Cards).
+func tileURL(s *layout.Site, a kfui.App, seed int) string {
+	if img, _, ok := a.LiveTile(seed); ok {
 		return img
 	}
 
@@ -116,10 +117,11 @@ func amasserSource() string {
 	return a.SourceURL()
 }
 
-// tileMask is the style of a tile picture: its alpha PNG as the CSS mask.
-func tileMask(s *layout.Site, a kfui.App) templ.SafeCSS {
+// tileMask is the style of a tile picture: its alpha PNG as the CSS mask,
+// with the same seed as the picture.
+func tileMask(s *layout.Site, a kfui.App, seed int) templ.SafeCSS {
 	u := s.Files.Asset(a.TileMaskFile())
-	if _, mask, ok := a.LiveTile(); ok {
+	if _, mask, ok := a.LiveTile(seed); ok {
 		u = mask
 	}
 

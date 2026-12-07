@@ -88,14 +88,21 @@ func TestLandingPage(t *testing.T) {
 			"https://github.com/dmikalova/keyforge.cards",
 		}, frameParts...)
 
-		// Chains and Bingo show the live tile of today from their own host.
+		if cc := w.Header().Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s: Cache-Control %q, want no-cache", host, cc)
+		}
+
+		// Chains and Bingo show the live tile of today from their own host,
+		// and Decks and Cards a random tile of the seed of the page.
+		seed := pageSeed(t, page)
+
 		for _, a := range kfui.Apps[1:] {
 			img, mask := web.LandingSite.Files.Asset(
 				a.TileFile(),
 			), web.LandingSite.Files.Asset(
 				a.TileMaskFile(),
 			)
-			if li, lm, ok := a.LiveTile(); ok {
+			if li, lm, ok := a.LiveTile(seed); ok {
 				img, mask = li, lm
 			}
 
@@ -406,5 +413,39 @@ func TestTrimSlashAndHSTS(t *testing.T) {
 	if !strings.HasPrefix(rec.Header().Get("Strict-Transport-Security"), "max-age=") ||
 		rec.Header().Get("X-Robots-Tag") == "" {
 		t.Errorf("headers: %v", rec.Header())
+	}
+}
+
+// seedRef finds the seed of the random tile of Decks in a page.
+var seedRef = regexp.MustCompile(`https://decks\.keyforge\.cards/og/tile\.jpg\?s=(\d+)`)
+
+// pageSeed returns the seed of the random tiles of a landing page.
+func pageSeed(t *testing.T, page string) int {
+	t.Helper()
+
+	m := seedRef.FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("the landing page has no random tile of Decks")
+	}
+
+	seed, ok := kfui.ParseTileSeed(m[1])
+	if !ok {
+		t.Fatalf("seed %q", m[1])
+	}
+
+	return seed
+}
+
+// TestRandomTileSeeds checks that the renders of the landing page give the
+// random tiles new seeds, so a reload shows other decks and cards.
+func TestRandomTileSeeds(t *testing.T) {
+	seeds := map[int]bool{}
+
+	for range 20 {
+		seeds[pageSeed(t, get(t, "keyforge.cards", "/").Body.String())] = true
+	}
+
+	if len(seeds) < 2 {
+		t.Errorf("20 renders have %d seeds", len(seeds))
 	}
 }

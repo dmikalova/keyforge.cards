@@ -270,11 +270,22 @@ func landingContent(c *checker) {
 
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const img = p.querySelector('img.preview-art'); const t = p.querySelector('.preview-title'); return !img || !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(img.src.includes('/static/kfui/previews/') || img.src.endsWith('/og/tile.jpg')) || img.alt !== '' || !/-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage) || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const img = p.querySelector('img.preview-art'); const t = p.querySelector('.preview-title'); return !img || !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(img.src.includes('/static/kfui/previews/') || /\/og\/tile\.jpg(\?s=\d+)?$/.test(img.src)) || img.alt !== '' || !/-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage) || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
 		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
 		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
 	c.expect("each app has a square tile image, and the first one loaded", square == "7 0", square)
+
+	seeds := c.eval(`(() => {
+		const seed = u => (u.match(/\/og\/tile\.(?:jpg|png)\?s=(\d+)/) || [])[1] || '';
+		return [...document.querySelectorAll('a.app[data-app="decks"] img, a.app[data-app="gallery"] img')]
+			.map(i => { const s = seed(i.src); return s !== '' && s === seed(getComputedStyle(i).maskImage) ? 'ok' : i.src }).join(' ');
+	})()`)
+	c.expect(
+		"the random tiles of Decks and Cards have one seed in the picture and the mask",
+		seeds == "ok ok",
+		seeds,
+	)
 
 	tap := c.eval(
 		`(() => { const h = Math.min(...[...document.querySelectorAll('a.app')].map(a => a.getBoundingClientRect().height)); return h >= 44 ? 'ok' : String(h) })()`,
