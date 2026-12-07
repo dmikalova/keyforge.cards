@@ -98,7 +98,7 @@
   overflow: hidden;
   border-radius: 10px;
   container-type: inline-size;
-  background: var(--primary-container);
+  background: transparent;
 }
 
 .preview::before {
@@ -107,7 +107,7 @@
   inset: 0;
   background: radial-gradient(
     circle at 50% 40%,
-    color-mix(in srgb, var(--surface-container-lowest) 70%, transparent),
+    color-mix(in srgb, var(--primary-container) 55%, transparent),
     transparent 72%
   );
   opacity: 0;
