@@ -87,7 +87,8 @@
 
 /* The square tile of the app. The background, the glow and the title use
    the theme roles, so the tile follows the theme and the mode of the reader.
-   The picture from keyforge-ui lies over them, cut out by its alpha mask. */
+   The background is the theme color, and a hover brings in the glow. The
+   picture from keyforge-ui lies over them, cut out by its alpha mask. */
 .preview {
   position: relative;
   display: block;
@@ -97,13 +98,25 @@
   overflow: hidden;
   border-radius: 10px;
   container-type: inline-size;
-  background:
-    radial-gradient(
-      circle at 50% 40%,
-      color-mix(in srgb, var(--primary-container) 55%, transparent),
-      transparent 72%
-    ),
-    linear-gradient(var(--surface-container-high), var(--surface-container-lowest));
+  background: var(--primary-container);
+}
+
+.preview::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--surface-container-lowest) 70%, transparent),
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.app:hover .preview::before,
+.app:focus-visible .preview::before {
+  opacity: 1;
 }
 
 @media (min-width: 40rem) {
@@ -168,11 +181,62 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app,
-  .preview-art {
+  .preview-art,
+  .preview::before {
     transition: none;
   }
 
   .app:hover .preview-art {
     transform: none;
   }
+}
+
+/* The line under the Learn tiles: a link to the local groups. */
+.group-more {
+  margin-top: 0.75rem;
+  color: var(--on-surface-variant);
+}
+
+.group-more a {
+  color: var(--primary);
+}
+
+/* The community sites are other sites: text links in boxes like the app
+   tiles, without a picture. */
+.community {
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .community {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+}
+
+.community-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  height: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 14px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .community-link:hover {
+    background: var(--surface-container-high);
+    border-color: var(--outline);
+  }
+}
+
+.community-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

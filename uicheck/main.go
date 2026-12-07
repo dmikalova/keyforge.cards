@@ -258,11 +258,13 @@ func landingContent(c *checker) {
 		const groups = [...document.querySelectorAll('.group h2')].map(h => h.textContent).join('|');
 		const apps = [...document.querySelectorAll('a.app .app-name')].map(e => e.textContent).join('|');
 		const descs = [...document.querySelectorAll('a.app .app-desc')].filter(e => e.textContent.length > 10).length;
-		return groups + ' / ' + apps + ' / ' + descs;
+		const community = document.querySelectorAll('.community a.community-link').length;
+		const local = document.querySelector('.group-learn .group-more a') ? 1 : 0;
+		return groups + ' / ' + apps + ' / ' + descs + ' / ' + community + ' ' + local;
 	})()`)
 	c.expect(
-		"has the groups, the apps and their lines",
-		got == "Learn|KeyForge Tools|KeyForge Mini Games / Learn|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 7",
+		"has the groups, the apps, their lines, the community links and the local groups link",
+		got == "Learn|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 7 / 5 1",
 		got,
 	)
 

@@ -30,8 +30,15 @@ templ Landing(s *layout.Site, p layout.Page) {
 							</li>
 						}
 					</ul>
+					if groupID(g) == "learn" {
+						<p class="group-more">
+							<a href="https://archonarcana.com/Local_Groups_and_Shops">Find a local group</a>
+							to play with, on Archon Arcana.
+						</p>
+					}
 				</section>
 			}
+			@community()
 		</main>
 	}
 }
@@ -110,4 +117,37 @@ templ amasserAbout() {
 		of your Master Vault account and adds them to Decks of KeyForge or The
 		Crucible Online.
 	</p>
+}
+
+// communityLink is one site of the KeyForge community that is not part of
+// keyforge.cards.
+type communityLink struct {
+	Name, URL, Description string
+}
+
+// communityLinks are the community sites at the end of the landing page.
+var communityLinks = []communityLink{
+	{"KeyForge", "https://keyforging.com/", "The official site of KeyForge, by Ghost Galaxy."},
+	{"Archon Arcana", "https://archonarcana.com/", "The community wiki: cards, rules, sets and local groups."},
+	{"The Crucible Online", "https://thecrucible.online/", "Play KeyForge online in the browser."},
+	{"Decks of KeyForge", "https://decksofkeyforge.com/", "Deck ratings, statistics and collection tools."},
+	{"draZscore", "https://www.drazscore.com/", "Community deck ratings, set stats and top cut decks."},
+}
+
+// community is the section of the community sites. They are other sites,
+// so they have no preview tile.
+templ community() {
+	<section class="group group-community" aria-labelledby="community">
+		<h2 id="community">Community resources</h2>
+		<ul class="community">
+			for _, l := range communityLinks {
+				<li>
+					<a class="community-link" href={ templ.SafeURL(l.URL) }>
+						<span class="app-name">{ l.Name }</span>
+						<span class="app-desc">{ l.Description }</span>
+					</a>
+				</li>
+			}
+		</ul>
+	</section>
 }
