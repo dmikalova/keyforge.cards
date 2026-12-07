@@ -90,3 +90,9 @@ yarn-error.log*
 tmp/
 *.tmp
 *.temp
+
+# This project's additions, from ignore.git in mklv.config.json. Edit them there.
+/bin/
+/build/
+coverage.*
+/keyforge-cards
