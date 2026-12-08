@@ -100,13 +100,15 @@
   background: transparent;
 }
 
-/* The glow is larger than the tile and fades out before its own edges, so
-   no edge cuts it. A hover grows it from the middle, and the end of the
-   hover shrinks it again. */
+/* The glow stays in the card of the app: it reaches the rounded border of
+   the card at most, and it fades out before its own edges, so no edge cuts
+   it. A hover grows it from the middle, and the end of the hover shrinks
+   it again. */
 .preview::before {
   content: "";
   position: absolute;
-  inset: -22% -18% -14%;
+  inset: -0.5rem;
+  border-radius: 13px;
   background: radial-gradient(
     closest-side,
     color-mix(in srgb, var(--primary-container) 55%, transparent),
