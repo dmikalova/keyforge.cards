@@ -173,6 +173,18 @@
   transform: scale(1.08);
 }
 
+/* The Decks tile is the deck list image of a random deck, the image of the
+   deck page. It has no mask: it lies in the square above the title, where
+   the tile pictures put it. The corners are round by 1 % of its width, as
+   Discord shows an image. A larger radius cuts the corner of the QR code. */
+.preview-deck {
+  inset: 9.2cqi auto auto 5.7cqi;
+  width: 88.6cqi;
+  height: auto;
+  aspect-ratio: 1200 / 860;
+  border-radius: 0.886cqi;
+}
+
 /* The Cards tile is a fan of card images from the bucket, like a hand of
    cards. Each card turns about a point under the fan. At rest the fan is
    in the square, above the title. A hover spreads and lifts the fan, and
@@ -276,8 +288,8 @@
   color: var(--primary);
 }
 
-/* The community sites are other sites: text links in boxes like the app
-   tiles, without a picture. */
+/* The community sites are other sites: links in boxes like the app tiles,
+   with the site icon at the left instead of a picture. */
 .community {
   list-style: none;
   display: grid;
@@ -293,8 +305,8 @@
 
 .community-link {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  align-items: center;
+  gap: 0.9rem;
   height: 100%;
   padding: 0.75rem 1rem;
   border: 1px solid var(--outline-variant);
@@ -314,4 +326,22 @@
 .community-link:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* The icon of a community site, clipped to a squircle, as the site links
+   of the deck page of keyforge-decks. */
+.site-icon {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 28%;
+  object-fit: cover;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--scrim) 25%, transparent);
+}
+
+.community-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
 }

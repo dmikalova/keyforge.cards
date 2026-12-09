@@ -96,10 +96,23 @@ func TestLandingPage(t *testing.T) {
 		}
 
 		// Chains and Bingo show the live tile of today from their own host,
-		// and Decks and Cards a random tile of the seed of the page.
+		// Cards a random tile of the seed of the page, and Decks the deck
+		// list image of the seed, without a mask.
 		seed := pageSeed(t, page)
 
 		for _, a := range kfui.Apps[1:] {
+			if u, ok := a.RandomDecklist(seed); ok {
+				want = append(
+					want,
+					`<img class="preview-art preview-deck" src="`+html.EscapeString(
+						u,
+					)+`" width="1200" height="860" alt=""`,
+					`<span class="preview-title" aria-hidden="true">`+a.PreviewTitle()+`</span>`,
+				)
+
+				continue
+			}
+
 			img, mask := web.LandingSite.Files.Asset(
 				a.TileFile(),
 			), web.LandingSite.Files.Asset(
@@ -419,8 +432,8 @@ func TestTrimSlashAndHSTS(t *testing.T) {
 	}
 }
 
-// seedRef finds the seed of the random tile of Decks in a page.
-var seedRef = regexp.MustCompile(`https://decks\.keyforge\.cards/og/tile\.jpg\?s=(\d+)`)
+// seedRef finds the seed of the random deck list of Decks in a page.
+var seedRef = regexp.MustCompile(`https://decks\.keyforge\.cards/random/decklist\.webp\?s=(\d+)`)
 
 // pageSeed returns the seed of the random tiles of a landing page.
 func pageSeed(t *testing.T, page string) int {
@@ -428,7 +441,7 @@ func pageSeed(t *testing.T, page string) int {
 
 	m := seedRef.FindStringSubmatch(page)
 	if m == nil {
-		t.Fatal("the landing page has no random tile of Decks")
+		t.Fatal("the landing page has no random deck list of Decks")
 	}
 
 	seed, ok := kfui.ParseTileSeed(m[1])
@@ -455,7 +468,7 @@ func TestRandomTileSeeds(t *testing.T) {
 
 // TestLandingCardFan checks the Cards tile with a card pool: a fan of card
 // images from the bucket, the same images for the same seed, and no tile
-// picture. The Decks tile stays a picture.
+// picture. The Decks tile stays a deck list image.
 func TestLandingCardFan(t *testing.T) {
 	images := make([]string, 50)
 	for i := range images {
@@ -504,8 +517,23 @@ func TestLandingCardFan(t *testing.T) {
 
 	if !strings.Contains(
 		page,
-		`<img class="preview-art" src="https://decks.keyforge.cards/og/tile.jpg`,
+		`<img class="preview-art preview-deck" src="https://decks.keyforge.cards/random/decklist.webp?s=`,
 	) {
-		t.Error("the Decks tile has no tile picture")
+		t.Error("the Decks tile has no deck list image")
+	}
+}
+
+// TestCommunityIcons checks that each community link has the icon of its
+// site from the public bucket, with an empty alt: the name is the text of
+// the link.
+func TestCommunityIcons(t *testing.T) {
+	page := get(t, "keyforge.cards", "/").Body.String()
+
+	for _, n := range []string{"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore"} {
+		img := `<img class="site-icon" src="https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/site/` +
+			n + `.webp" width="48" height="48" alt=""`
+		if !strings.Contains(page, img) {
+			t.Errorf("the landing page has no icon %q", n)
+		}
 	}
 }

@@ -63,7 +63,7 @@ func appOG(id, title string) layout.OG {
 
 // tileURL returns the URL of the tile picture of an app: the live tile on
 // the host of the app, or the static picture. The live tile is the tile of
-// today (Chains and Bingo) or the random tile of the seed (Decks and Cards).
+// today (Chains and Bingo) or the random tile of the seed (Cards).
 func tileURL(s *layout.Site, a kfui.App, seed int) string {
 	if img, _, ok := a.LiveTile(seed); ok {
 		return img
@@ -147,10 +147,13 @@ func tileImg(s *layout.Site, a kfui.App, seed int, first bool) templ.Component {
 		`)" width="600" height="600" alt="" decoding="async" ` + load + `>`)
 }
 
-// The size of a card image of the fan, as the attributes of its img.
+// The sizes of the images of the tiles, as the attributes of their img: a
+// card image of the fan, and the deck list image of the Decks tile.
 var (
-	cardWidth  = strconv.Itoa(kfui.CardImageWidth)
-	cardHeight = strconv.Itoa(kfui.CardImageHeight)
+	cardWidth      = strconv.Itoa(kfui.CardImageWidth)
+	cardHeight     = strconv.Itoa(kfui.CardImageHeight)
+	decklistWidth  = strconv.Itoa(kfui.DecklistWidth)
+	decklistHeight = strconv.Itoa(kfui.DecklistHeight)
 )
 
 // fanCards returns the card images of the fan of the Cards tile for a seed.

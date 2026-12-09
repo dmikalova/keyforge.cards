@@ -271,8 +271,9 @@ func landingContent(c *checker) {
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
 		const tile = img => img && (img.src.includes('/static/kfui/previews/') || /\/og\/tile\.jpg(\?s=\d+&v=\d+)?$/.test(img.src)) && img.alt === '' && /-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage);
+		const deck = img => img && /^https:\/\/decks\.keyforge\.cards\/random\/decklist\.webp\?s=\d+$/.test(img.src) && img.alt === '' && getComputedStyle(img).maskImage === 'none';
 		const fan = p => { const cs = [...p.querySelectorAll('.fan img.fan-card')]; return cs.length === 5 && cs.every(i => i.src.startsWith('https://storage.googleapis.com/') && i.alt === '') };
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const t = p.querySelector('.preview-title'); return !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(tile(p.querySelector('img.preview-art')) || fan(p)) || getComputedStyle(p).overflow !== 'visible' || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const t = p.querySelector('.preview-title'); return !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(tile(p.querySelector('img.preview-art')) || deck(p.querySelector('img.preview-art')) || fan(p)) || getComputedStyle(p).overflow !== 'visible' || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
 		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
 		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
@@ -285,13 +286,38 @@ func landingContent(c *checker) {
 	seeds := c.eval(`(() => {
 		const seed = u => (u.match(/\/og\/tile\.(?:jpg|png)\?s=(\d+)&v=\d+/) || [])[1] || '';
 		return [...document.querySelectorAll('a.app[data-app="decks"] img.preview-art, a.app[data-app="gallery"] .preview')]
-			.map(e => { if (e.classList.contains('preview-fan')) return 'ok'; const i = e.matches('img') ? e : e.querySelector('img.preview-art'); if (!i) return 'no tile'; const s = seed(i.src); return s !== '' && s === seed(getComputedStyle(i).maskImage) ? 'ok' : i.src }).join(' ');
+			.map(e => { if (e.classList.contains('preview-fan')) return 'ok'; if (e.classList.contains('preview-deck')) return /\/random\/decklist\.webp\?s=\d+$/.test(e.src) && getComputedStyle(e).maskImage === 'none' ? 'ok' : e.src; const i = e.matches('img') ? e : e.querySelector('img.preview-art'); if (!i) return 'no tile'; const s = seed(i.src); return s !== '' && s === seed(getComputedStyle(i).maskImage) ? 'ok' : i.src }).join(' ');
 	})()`)
 	c.expect(
-		"the random tile of Decks has one seed in the picture and the mask, and Cards is a fan or a random tile",
+		"Decks is a random deck list image without a mask, and Cards is a fan or a random tile with one seed",
 		seeds == "ok ok",
 		seeds,
 	)
+
+	// The deck list image of the Decks tile loads, lies in its square, and
+	// has round corners of about 1 % of its width, so the corners do not
+	// cut the QR code at the top right.
+	deck := c.eval(`(() => {
+		const i = document.querySelector('a.app[data-app="decks"] img.preview-deck');
+		if (!i) return 'no image';
+		i.scrollIntoView({block: 'center'});
+		return new Promise(res => { const done = () => { const r = i.getBoundingClientRect(), p = i.parentElement.getBoundingClientRect(); const rad = parseFloat(getComputedStyle(i).borderTopRightRadius);
+			if (!i.complete || i.naturalWidth !== 1200) return res('not loaded ' + i.naturalWidth);
+			if (r.left < p.left - 1 || r.right > p.right + 1 || r.top < p.top - 1 || r.bottom > p.bottom + 1) return res('out of the tile');
+			res(rad > 0 && rad <= r.width * 0.012 ? 'ok' : 'radius ' + rad + ' of ' + r.width); };
+			if (i.complete) done(); else { i.addEventListener('load', done); i.addEventListener('error', done); } });
+	})()`)
+	c.expect("the Decks image loads in its square with a small corner radius", deck == "ok", deck)
+
+	// Each community link has the icon of its site, loaded, in a squircle.
+	icons := c.eval(`(() => {
+		const ls = [...document.querySelectorAll('.community a.community-link')];
+		ls.at(-1)?.scrollIntoView({block: 'center'});
+		return Promise.all(ls.map(l => new Promise(res => { const i = l.querySelector('img.site-icon'); if (!i) return res(l.textContent.trim() + ': no icon');
+			const done = () => { const r = i.getBoundingClientRect(); res(i.naturalWidth > 0 && Math.abs(r.width - r.height) < 1 && r.width >= 32 && getComputedStyle(i).borderRadius === '28%' ? 'ok' : i.src + ': ' + i.naturalWidth + ' ' + r.width); };
+			if (i.complete) done(); else { i.addEventListener('load', done); i.addEventListener('error', done); } }))).then(a => a.filter(s => s !== 'ok').join(' | ') || 'ok ' + a.length);
+	})()`)
+	c.expect("each community link has its site icon in a squircle", icons == "ok 5", icons)
 
 	// At rest the fan of the Cards tile is in the square. The tile has a
 	// fan if the gallery serves the card pool.
