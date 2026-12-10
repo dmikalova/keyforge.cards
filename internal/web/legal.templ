@@ -67,7 +67,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li><strong>Request logs.</strong> The host (Google Cloud) keeps a log of each request, with your IP address and your browser type, for up to 30 days. We use the logs to run the sites and to protect them.</li>
 				<li><strong>Rate limits.</strong> Each server counts the requests of each IP address in its memory, to stop abuse. It forgets an address after about one hour without requests. The log names the addresses that the limit refuses.</li>
 				<li><strong>Page view counts.</strong> Each page sends its path, without the search terms, to login.keyforge.cards. The server counts the views of each visitor on each page for one day (UTC). It knows a visitor by a one-way hash of your IP address and your browser type, or of your account ID when you are signed in, mixed with a random value of that day. The server deletes that random value when the day ends. After that, nobody can tie the counts to you, and the visits of two days cannot be joined. The counts keep the hash, the site, the page and the number of views for 400 days. They do not keep your IP address, your account ID or your browser type. No cookie or browser storage is used for them. We use the counts to learn which pages people use (GDPR Art. 6(1)(f), legitimate interest).</li>
-				<li><strong>Feedback.</strong> A feedback message goes to the maintainer in a private Discord channel, with the address of the page. A group that you send on Learn goes there too, and we read it before it goes on the public list.</li>
+				<li><strong>Feedback and support email.</strong> A feedback message goes to a private inbox in the account database, with the address of the page. Only the maintainer reads it. A group that you send on Learn goes there too, and we read it before it goes on the public list. An email to support@keyforge.cards goes to the same inbox, with your email address. Amazon SES receives the email and keeps a copy in Amazon S3 for one year. If you are signed in and ask for a follow-up, the message keeps your account ID until you delete your account. The maintainer gets a notice in a private Discord channel with the title of the message, but not the text or your address. If the inbox does not work, the full feedback message goes to that channel. We delete a message one year after we finish with it.</li>
 				<li><strong>KeyFordle and Chains:</strong> the puzzle of each day and the totals of the finished games. The totals hold no data about you.</li>
 				<li><strong>Bingo:</strong> each week's board and each random board, with no data about you.</li>
 				<li><strong>Decks:</strong> the ID of a deck that you refresh, or of a deck that is not indexed yet, goes in the queue of decks to read from the Master Vault.</li>
@@ -88,6 +88,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li>For an email sign-in link: the email address, for one day after the link ends, to limit the emails to each address.</li>
 				<li>A log of security events and admin actions, with the user ID and no email address. It stays after you delete your account.</li>
 				<li>Counts of sign-ins for each provider for each day, with no user in them.</li>
+				<li>Each feedback message for which you ask a follow-up, with your account ID. The data download has these messages. A delete of your account removes the account ID from them.</li>
 				<li>On a day that you are signed in, the page view counts of that day use a hash of your account ID (see "What the servers keep"). They stay after you delete your account, with no tie to it.</li>
 			</ul>
 			<p>
@@ -115,7 +116,8 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				The sites run on Google Cloud. The card images and the icons come
 				from our Google Cloud Storage bucket, so Google gets the
 				request of each image. The game data and the account data are in Postgres
-				at Supabase. Feedback messages go to Discord. These companies
+				at Supabase. The feedback and the support email are in Postgres too.
+				Discord gets a notice of each new message. These companies
 				handle the data to give us their service.
 			</p>
 			<h2>Changes and contact</h2>
