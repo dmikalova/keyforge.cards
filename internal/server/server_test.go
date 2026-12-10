@@ -50,12 +50,12 @@ func TestHealth(t *testing.T) {
 }
 
 // The frame parts that both pages get from the shared shell: the sticky
-// header with the mark and the logo, the menu, the dialogs and the theme
+// header with the mark and the brand, the menu, the dialogs and the theme
 // files. No page has a footer.
 var frameParts = []string{
 	`id="mk-header"`,
 	`class="mk-mark" href="https://keyforge.cards"`,
-	`class="mk-logo`,
+	`class="mk-brand"`,
 	`id="mk-menu-button"`,
 	`id="mk-about"`,
 	`id="mk-theme"`,
