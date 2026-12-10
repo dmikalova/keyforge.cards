@@ -529,7 +529,7 @@ func TestLandingCardFan(t *testing.T) {
 func TestCommunityIcons(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
 
-	for _, n := range []string{"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore"} {
+	for _, n := range []string{"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore", "reddit"} {
 		img := `<img class="site-icon" src="https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/site/` +
 			n + `.webp" width="48" height="48" alt=""`
 		if !strings.Contains(page, img) {

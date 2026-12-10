@@ -260,6 +260,8 @@
 @media (prefers-reduced-motion: reduce) {
   .app,
   .preview-art,
+  .community-link,
+  .site-icon,
   .preview::before,
   .fan-card {
     transition: none;
@@ -275,6 +277,11 @@
   .app:hover .fan-card,
   .app:focus-visible .fan-card {
     transform: rotate(calc(var(--turn) * 10deg));
+  }
+
+  .community-link:hover .site-icon,
+  .community-link:focus-visible .site-icon {
+    transform: none;
   }
 }
 
@@ -314,13 +321,30 @@
   background: var(--surface-container);
   color: var(--on-surface);
   text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
-@media (hover: hover) {
-  .community-link:hover {
-    background: var(--surface-container-high);
-    border-color: var(--outline);
-  }
+/* A hover lights the box and grows the icon with a glow, as the app tiles
+   grow their art. */
+.community-link:hover,
+.community-link:focus-visible {
+  background: var(--surface-container-high);
+  border-color: var(--outline);
+}
+
+.community-link:hover .site-icon,
+.community-link:focus-visible .site-icon {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent),
+    0 4px 14px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.community-link:hover .app-name,
+.community-link:focus-visible .app-name {
+  color: var(--primary);
 }
 
 .community-link:focus-visible {
@@ -337,6 +361,9 @@
   border-radius: 28%;
   object-fit: cover;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--scrim) 25%, transparent);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .community-text {
