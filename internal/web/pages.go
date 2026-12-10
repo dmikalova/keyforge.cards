@@ -167,3 +167,23 @@ func fanCards(a kfui.App, seed int, cards func(int) []string) []string {
 
 	return cards(seed)
 }
+
+// PrivacyPage is what the privacy policy adds to the frame.
+func PrivacyPage(path string) layout.Page {
+	return layout.Page{
+		FullTitle:   "Privacy · keyforge.cards",
+		Description: "The privacy policy of the keyforge.cards sites: the cookies, the data in your browser, what the servers keep, and your account data.",
+		Path:        path,
+		OG:          appOG(kfui.Landing, "Privacy · keyforge.cards"),
+	}
+}
+
+// TermsPage is what the terms of use add to the frame.
+func TermsPage(path string) layout.Page {
+	return layout.Page{
+		FullTitle:   "Terms of use · keyforge.cards",
+		Description: "The terms of use of the keyforge.cards fan sites and accounts.",
+		Path:        path,
+		OG:          appOG(kfui.Landing, "Terms of use · keyforge.cards"),
+	}
+}

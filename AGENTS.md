@@ -25,6 +25,10 @@ Chrome. Look at the screenshots in `tmp/ui`. After a deploy, run
 
 - **The host picks the site.** `amasser.keyforge.cards` gets the Amasser
   page. Every other host gets the landing page.
+- **The legal pages cover every keyforge.cards site.** `/privacy` and
+  `/terms` are on the apex host only. Keep the privacy policy true: change
+  it in the same change as a new cookie, storage key or server data on any
+  site or in login. Change `legalDate` with each change to either text.
 - **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
   add a header, a footer, a dialog or a theme file here. `kfui.NewSite`
   gives each site its frame. Change the house themes and the app registry

@@ -145,6 +145,8 @@ func (s *Server) Handler() http.Handler {
 	files := web.LandingSite.Files
 
 	mux.HandleFunc("GET /{$}", s.page)
+	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
+	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
 	mux.HandleFunc("GET /og.jpg", s.og)
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
@@ -202,6 +204,30 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	site := s.siteOf(r)
 	if err := site.page(site.frame, site.meta(r.URL.Path)).Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
+	}
+}
+
+// legal returns the handler of a legal page of the landing site. The
+// privacy policy and the terms of use cover every keyforge.cards site, so
+// only the apex host serves them. Another host gets its 404 page.
+func (s *Server) legal(
+	page func(*layout.Site, layout.Page) templ.Component,
+	meta func(string) layout.Page,
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		site := s.siteOf(r)
+		if site.host != web.LandingHost {
+			site.notFound.ServeHTTP(w, r)
+
+			return
+		}
+
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+
+		if err := page(site.frame, meta(r.URL.Path)).Render(r.Context(), w); err != nil {
+			s.log.Warn("render the page", "error", err)
+		}
 	}
 }
 

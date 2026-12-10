@@ -345,3 +345,83 @@
   gap: 0.2rem;
   min-width: 0;
 }
+
+/* The legal pages: the privacy policy and the terms of use. One column of
+   text at a width that reads well. A wide table scrolls in its box on a
+   phone, so the page does not scroll to the side. */
+main.legal {
+  max-width: 46rem;
+  line-height: 1.6;
+}
+
+.legal h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.legal p,
+.legal ul,
+.legal .table-wrap {
+  margin-top: 0.75rem;
+}
+
+.legal ul {
+  padding-left: 1.25rem;
+}
+
+.legal li + li {
+  margin-top: 0.35rem;
+}
+
+.legal .changed {
+  margin-top: 0.5rem;
+  color: var(--on-surface-variant);
+}
+
+.legal code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.legal td code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+}
+
+.legal table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.legal th,
+.legal td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal thead th {
+  background: var(--surface-container);
+}
+
+.legal tbody tr + tr td {
+  border-top: 1px solid var(--outline-variant);
+}
+
+.legal .legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--outline-variant);
+}

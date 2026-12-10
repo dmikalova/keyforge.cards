@@ -18,6 +18,8 @@ Any other host gets the keyforge.cards page.
 | ------------------ | ---------------------------------------------------- |
 | `/`                | The page of the host's site                          |
 | `/og.jpg`          | The link preview image of the host's site            |
+| `/privacy`         | The privacy policy of all the sites (apex host only) |
+| `/terms`           | The terms of use of all the sites (apex host only)   |
 | `/favicon.svg`     | The favicon of the default theme                     |
 | `/theme/theme.css` | The theme CSS, at the URL from before the Go app     |
 | `/theme/theme.js`  | The theme script, at the URL from before the Go app  |

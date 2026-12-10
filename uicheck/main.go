@@ -53,6 +53,7 @@ func main() {
 				name: "landing", url: strings.TrimSuffix(*keyforge, "/") + "/",
 				title: "keyforge.cards", source: "https://github.com/dmikalova/keyforge.cards",
 				content: landingContent,
+				legal:   true,
 			},
 			{
 				name: "amasser", url: strings.TrimSuffix(*amasser, "/") + "/",
@@ -94,6 +95,9 @@ type page struct {
 	source string
 	// content checks the content of the page.
 	content func(c *checker)
+	// legal tells that the host serves the privacy policy and the terms of
+	// use.
+	legal bool
 }
 
 // checker runs the checks of one page at one width.
@@ -249,6 +253,11 @@ func (c *checker) run() {
 	c.modes()
 	c.oldURLs()
 	c.notFound()
+
+	if c.p.legal {
+		c.legalPages()
+	}
+
 	c.expect("no console errors", len(*c.errs) == 0, *c.errs)
 }
 
@@ -429,10 +438,12 @@ func (c *checker) about() {
 		if (!d.open) return 'closed';
 		const t = d.innerText;
 		const miss = ['Ghost Galaxy does not endorse', 'kf-theme-mode', 'does not track', 'Source code'].filter(w => !t.includes(w));
+		const legal = ['https://keyforge.cards/privacy', 'https://keyforge.cards/terms'].filter(u => !d.querySelector('a[href="' + u + '"]'));
+		miss.push(...legal);
 		const src = [...d.querySelectorAll('a')].find(a => a.textContent === 'Source code')?.href;
 		return (miss.join(',') || 'all') + ' ' + src;
 	})()`)
-	c.expect("About has the disclaimer, privacy and the source link",
+	c.expect("About has the disclaimer, privacy, the source link and the legal links",
 		got == "all "+c.p.source, got)
 	c.shot("about")
 	c.eval(`(() => { document.getElementById('mk-about').close(); return '' })()`)
@@ -531,4 +542,43 @@ func (c *checker) notFound() {
 		got,
 	)
 	c.shot("404")
+}
+
+// legalPages checks the privacy policy and the terms of use in dark and in
+// light: the heading, the date, the links between them, and no horizontal
+// scroll on a phone. The cookie table scrolls in its own box.
+func (c *checker) legalPages() {
+	for _, l := range []struct{ path, name, h1 string }{
+		{"/privacy", "privacy", "Privacy"},
+		{"/terms", "terms", "Terms of use"},
+	} {
+		for _, mode := range []string{"dark", "light"} {
+			c.clearCookies()
+			c.scheme(mode)
+
+			if !c.open(l.path) {
+				return
+			}
+
+			got := c.eval(`(() => {
+				const m = document.querySelector('main.legal');
+				if (!m) return 'no main';
+				const kind = (el) => { const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number); return (r + g + b) / 3 < 128 ? 'dark' : 'light' };
+				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
+				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
+			})()`)
+			want := l.h1 + " | 2026-12-10 | /privacy /terms / | " + mode
+			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
+
+			if c.w.mobile {
+				over := c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
+				c.expect(l.name+" has no horizontal scroll", over == "false", over)
+			}
+
+			c.shot(l.name + "-" + mode)
+		}
+	}
+
+	c.clearCookies()
+	c.scheme("dark")
 }
