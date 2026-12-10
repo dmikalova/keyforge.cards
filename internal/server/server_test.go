@@ -538,3 +538,22 @@ func TestCommunityIcons(t *testing.T) {
 		}
 	}
 }
+
+// TestMoreCommunitySites checks that the other community sites are in a
+// closed list after the main list, with their icons.
+func TestMoreCommunitySites(t *testing.T) {
+	page := get(t, "keyforge.cards", "/").Body.String()
+
+	more := strings.Index(
+		page,
+		`<details class="community-more"><summary>More community sites</summary>`,
+	)
+	lions := strings.Index(page, `<a class="community-link" href="https://netherforgelions.nl/">`)
+	if more < 0 || lions < more {
+		t.Fatalf("NetherForge Lions is not under More community sites (at %d and %d)", more, lions)
+	}
+
+	if !strings.Contains(page, `images/icons/site/netherforgelions.webp"`) {
+		t.Error("NetherForge Lions has no icon")
+	}
+}

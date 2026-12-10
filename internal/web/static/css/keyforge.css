@@ -423,3 +423,20 @@ main.legal {
   padding-top: 1rem;
   border-top: 1px solid var(--outline-variant);
 }
+
+/* The closed list of the other community sites, under the main list. */
+.community-more {
+  margin-top: 1rem;
+}
+
+.community-more > summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-bottom: 0.75rem;
+  color: var(--on-surface-variant);
+  font-weight: 600;
+}
+
+.community-more > summary:hover {
+  color: var(--primary);
+}
