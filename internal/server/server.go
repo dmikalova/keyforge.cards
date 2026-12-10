@@ -132,9 +132,10 @@ func (s *Server) setSites() {
 // to the Discord webhook. An empty webhook turns the form off.
 func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
 	return feedback.New(feedback.Config{
-		Site:   web.LandingHost,
-		Sender: feedback.NewDiscord(webhook),
-		Logger: log,
+		Site:     web.LandingHost,
+		Identify: signedIn(),
+		Sender:   feedback.NewDiscord(webhook),
+		Logger:   log,
 	})
 }
 
