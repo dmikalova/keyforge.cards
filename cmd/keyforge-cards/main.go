@@ -45,8 +45,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// The feedback form posts to the Discord webhook of the mounted secrets.
-	// Without the secrets file, as in local work, the form is off.
+	// On Cloud Run the feedback form sends to the admin inbox. The Discord
+	// webhook of the mounted secrets is the fallback. Without the secrets
+	// file, as in local work, the form is off.
 	webhook, err := feedback.ReadWebhook(feedback.DefaultSecretsPath)
 	if err != nil {
 		return err
