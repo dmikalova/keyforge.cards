@@ -26,7 +26,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			</p>
 			<h2>In short</h2>
 			<ul>
-				<li>We do not track you. The sites show no ads and use no analytics.</li>
+				<li>We do not track you, and the sites show no ads. The sites count page views without a cookie, and the counts do not name you.</li>
 				<li>No page loads a script, a font or a style from another company.</li>
 				<li>A cookie only keeps you signed in or keeps a choice that you made. These cookies need no consent, so the sites show no cookie banner.</li>
 				<li>We do not sell your data. We do not share it, and we do not use it for ads.</li>
@@ -66,6 +66,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<ul>
 				<li><strong>Request logs.</strong> The host (Google Cloud) keeps a log of each request, with your IP address and your browser type, for up to 30 days. We use the logs to run the sites and to protect them.</li>
 				<li><strong>Rate limits.</strong> Each server counts the requests of each IP address in its memory, to stop abuse. It forgets an address after about one hour without requests. The log names the addresses that the limit refuses.</li>
+				<li><strong>Page view counts.</strong> Each page sends its path, without the search terms, to login.keyforge.cards. The server counts the views of each visitor on each page for one day (UTC). It knows a visitor by a one-way hash of your IP address and your browser type, or of your account ID when you are signed in, mixed with a random value of that day. The server deletes that random value when the day ends. After that, nobody can tie the counts to you, and the visits of two days cannot be joined. The counts keep the hash, the site, the page and the number of views for 400 days. They do not keep your IP address, your account ID or your browser type. No cookie or browser storage is used for them. We use the counts to learn which pages people use (GDPR Art. 6(1)(f), legitimate interest).</li>
 				<li><strong>Feedback.</strong> A feedback message goes to the maintainer in a private Discord channel, with the address of the page. A group that you send on Learn goes there too, and we read it before it goes on the public list.</li>
 				<li><strong>KeyFordle and Chains:</strong> the puzzle of each day and the totals of the finished games. The totals hold no data about you.</li>
 				<li><strong>Bingo:</strong> each week's board and each random board, with no data about you.</li>
@@ -87,6 +88,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li>For an email sign-in link: the email address, for one day after the link ends, to limit the emails to each address.</li>
 				<li>A log of security events and admin actions, with the user ID and no email address. It stays after you delete your account.</li>
 				<li>Counts of sign-ins for each provider for each day, with no user in them.</li>
+				<li>On a day that you are signed in, the page view counts of that day use a hash of your account ID (see "What the servers keep"). They stay after you delete your account, with no tie to it.</li>
 			</ul>
 			<p>
 				To sign you in, we use Google or Discord if you choose them.
