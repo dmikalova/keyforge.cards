@@ -87,7 +87,7 @@ func TestLandingPage(t *testing.T) {
 			`<h2 id="keyforge-mini-games">KeyForge Mini Games</h2>`,
 			`<span class="app-name">Cards</span>`,
 			`<span class="app-name">KeyFordle</span>`,
-			"Source code</a>",
+			"<span>Source code</span></a>",
 			"https://github.com/dmikalova/keyforge.cards",
 		}, frameParts...)
 
@@ -210,7 +210,7 @@ func TestAmasserPage(t *testing.T) {
 		"Firefox Add-ons",
 		"&mdash;",
 		`<a href="https://github.com/dmikalova/keyforge-amasser" class="button secondary">`,
-		`href="https://github.com/dmikalova/keyforge-amasser" rel="noopener">Source code</a>`,
+		`<a class="mk-about-link" href="https://github.com/dmikalova/keyforge-amasser" rel="noopener">`,
 	}, frameParts...) {
 		if !strings.Contains(page, want) {
 			t.Errorf("the Amasser page has no %q", want)
@@ -348,8 +348,7 @@ func TestFeedback(t *testing.T) {
 	on := New(nil).WithFeedback(Feedback("https://discord.com/api/webhooks/1/x", nil)).Handler()
 	for host := range hosts {
 		page := serve(t, on, http.MethodGet, host, "/").Body.String()
-		if !strings.Contains(page, `id="mk-feedback"`) ||
-			!strings.Contains(page, kfui.ServerFeedback) {
+		if !strings.Contains(page, `id="mk-feedback"`) {
 			t.Errorf("%s: the page has no feedback form with the form on", host)
 		}
 	}

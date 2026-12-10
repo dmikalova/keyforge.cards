@@ -51,8 +51,11 @@ func TestLegalPages(t *testing.T) {
 			}
 		}
 
-		if strings.Contains(page, "mailto:") || strings.Contains(page, "@keyforge.cards") {
-			t.Errorf("%s has an email address: the pages give none yet", path)
+		if !strings.Contains(
+			page,
+			`<a href="mailto:support@keyforge.cards">support@keyforge.cards</a>`,
+		) {
+			t.Errorf("%s has no support email address", path)
 		}
 	}
 }
@@ -72,8 +75,8 @@ func TestAboutLinksLegal(t *testing.T) {
 	for host := range hosts {
 		page := get(t, host, "/").Body.String()
 		for _, s := range []string{
-			`<a href="https://keyforge.cards/privacy">Privacy</a>`,
-			`<a href="https://keyforge.cards/terms">Terms</a>`,
+			`<a class="mk-about-link" href="https://keyforge.cards/privacy">`,
+			`<a class="mk-about-link" href="https://keyforge.cards/terms">`,
 		} {
 			if !strings.Contains(page, s) {
 				t.Errorf("%s: the About dialog has no %s", host, s)

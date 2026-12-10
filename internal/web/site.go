@@ -4,7 +4,6 @@ package web
 import (
 	"embed"
 	"io/fs"
-	"slices"
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -58,19 +57,10 @@ func mustSite(s kfui.Site) *layout.Site {
 	return site
 }
 
-// WithFeedback returns a copy of s with the feedback form on or off. The
-// privacy section names the feedback only if the form is on.
+// WithFeedback returns a copy of s with the feedback form on or off.
 func WithFeedback(s *layout.Site, on bool) *layout.Site {
 	c := *s
 	c.Feedback = on
-	c.About.Privacy.Server = slices.DeleteFunc(
-		slices.Clone(c.About.Privacy.Server),
-		func(l string) bool { return l == kfui.ServerFeedback },
-	)
-
-	if on {
-		c.About.Privacy.Server = append(c.About.Privacy.Server, kfui.ServerFeedback)
-	}
 
 	return &c
 }
