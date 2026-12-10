@@ -230,31 +230,12 @@
   transform: translateY(-5cqi) scale(1.06) rotate(calc(var(--turn) * 16deg));
 }
 
-/* Learn leads the page. Its tiles are large rows on a wide screen, and
-   more tiles share the row as they come. */
-@media (min-width: 40rem) {
-  .group-learn .apps {
-    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
-  }
-
-  .group-learn .app {
-    flex-direction: row;
-    align-items: center;
-    gap: 1.25rem;
-    padding: 0.75rem;
-  }
-
-  .group-learn .preview {
-    width: 15rem;
-  }
-
-  .group-learn .app-name {
-    font-size: 1.5rem;
-  }
-
-  .group-learn .app-desc {
-    font-size: 1.05rem;
-  }
+/* The Local groups tile: the map over the title, as the Decks image. */
+.preview-map {
+  inset: 3cqi auto auto 4cqi;
+  width: 92cqi;
+  height: auto;
+  aspect-ratio: 480 / 351;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -283,16 +264,6 @@
   .community-link:focus-visible .site-icon {
     transform: none;
   }
-}
-
-/* The line under the Learn tiles: a link to the local groups. */
-.group-more {
-  margin-top: 0.75rem;
-  color: var(--on-surface-variant);
-}
-
-.group-more a {
-  color: var(--primary);
 }
 
 /* The community sites are other sites: links in boxes like the app tiles,

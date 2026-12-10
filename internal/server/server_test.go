@@ -82,7 +82,9 @@ func TestLandingPage(t *testing.T) {
 		want := append([]string{
 			"<title>keyforge.cards: KeyForge tools, mini games and a rules guide</title>",
 			`<span class="mk-name">keyforge.cards</span>`,
-			`<h2 id="learn">Learn</h2>`,
+			`<h2 id="learn">Play KeyForge</h2>`,
+			`<a class="app" href="https://learn.keyforge.cards/local" data-app="local">`,
+			`images/art/map/kf-map.webp`,
 			`<h2 id="keyforge-tools">KeyForge Tools</h2>`,
 			`<h2 id="keyforge-mini-games">KeyForge Mini Games</h2>`,
 			`<span class="app-name">Cards</span>`,
@@ -154,7 +156,7 @@ func TestLandingGroups(t *testing.T) {
 		ids = append(ids, m[1])
 	}
 
-	want := "learn decks gallery amasser keyfordle chains bingo"
+	want := "learn local decks gallery amasser keyfordle chains bingo"
 	if strings.Join(ids, " ") != want {
 		t.Errorf("apps = %v, want %s", ids, want)
 	}

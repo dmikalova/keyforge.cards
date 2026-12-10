@@ -19,11 +19,10 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 		<main class="landing">
 			<div class="intro">
 				<h1>KeyForge tools, mini games and a rules guide</h1>
-				<p class="tagline">Free fan-made sites for KeyForge players, by David Mikalova.</p>
 			</div>
 			for gi, g := range kfui.Groups {
 				<section class={ "group", "group-" + groupID(g) } aria-labelledby={ groupID(g) }>
-					<h2 id={ groupID(g) }>{ string(g) }</h2>
+					<h2 id={ groupID(g) }>{ groupHeading(g) }</h2>
 					<ul class="apps">
 						for _, a := range kfui.InGroup(g) {
 							<li>
@@ -40,13 +39,10 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 								</a>
 							</li>
 						}
+						if g == kfui.GroupLearn {
+							@localTile(gi == 0)
+						}
 					</ul>
-					if groupID(g) == "learn" {
-						<p class="group-more">
-							<a href="https://archonarcana.com/Local_Groups_and_Shops">Find a local group</a>
-							to play with, on Archon Arcana.
-						</p>
-					}
 				</section>
 			}
 			@community()
@@ -177,7 +173,7 @@ var communityLinks = []communityLink{
 	{"The Crucible Online", "https://thecrucible.online/", "Play KeyForge online in the browser.", "thecrucible"},
 	{"Decks of KeyForge", "https://decksofkeyforge.com/", "Deck ratings, statistics and collection tools.", "decksofkeyforge"},
 	{"draZscore", "https://www.drazscore.com/", "Community deck ratings, set stats and top cut decks.", "drazscore"},
-	{"r/KeyforgeGame", "https://www.reddit.com/r/KeyforgeGame/", "The KeyForge subreddit: news, deck stories and questions.", "reddit"},
+	{"r/KeyforgeGame", "https://www.reddit.com/r/KeyforgeGame/", "The KeyForge subreddit.", "reddit"},
 }
 
 // siteIcon returns the URL of the icon of another site in the public
@@ -208,4 +204,27 @@ templ community() {
 			}
 		</ul>
 	</section>
+}
+
+// localTile is the Local groups tile of the Learn group: the map of the
+// Crucible from the public bucket (keyforge-data assets/art/map). It links
+// to the local groups page of Learn. The map is a real image with its own
+// colors, so it has no mask.
+templ localTile(first bool) {
+	<li>
+		<a class="app" href={ templ.SafeURL(localGroupsURL) } data-app="local">
+			<span class="preview">
+				if first {
+					<img class="preview-art preview-map" src={ mapImage } width="480" height="351" alt="" decoding="async" fetchpriority="high"/>
+				} else {
+					<img class="preview-art preview-map" src={ mapImage } width="480" height="351" alt="" decoding="async" loading="lazy"/>
+				}
+				<span class="preview-title" aria-hidden="true">Local groups</span>
+			</span>
+			<span class="app-text">
+				<span class="app-name">Local groups</span>
+				<span class="app-desc">Find a group or a store near you to play KeyForge with.</span>
+			</span>
+		</a>
+	</li>
 }
