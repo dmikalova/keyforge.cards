@@ -535,7 +535,7 @@ func TestCommunityIcons(t *testing.T) {
 
 	for _, n := range []string{
 		"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore", "reddit",
-		"sloppylabwork", "keychain", "netherforgelions", "kfstats", "primordialdawn",
+		"sloppylabwork", "keychain", "netherforgelions", "kfstats", "primordialdawn", "gamefound",
 	} {
 		img := `<img class="site-icon" src="https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/site/` +
 			n + `.webp" width="48" height="48" alt=""`

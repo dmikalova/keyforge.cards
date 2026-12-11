@@ -692,8 +692,8 @@ type communityLink struct {
 var communityLinks = []communityLink{
 	{"KeyForge", "https://keyforging.com/", "The official site of KeyForge, by Ghost Galaxy.", "keyforging"},
 	{"Primordial Dawn", "https://keyforging.com/welcome-to-primordial-dawn/", "The special event of early 2027 at local stores.", "primordialdawn"},
-	{"KeyForge: Shattered Reality", "https://gamefound.com/en/projects/ghost-galaxy-games/keyforge-shattered-reality", "The Gamefound campaign by Ghost Galaxy.", "keyforging"},
-	{"KeyForge Online", "https://gamefound.com/en/projects/yellow-king/keyforge-online", "The Gamefound campaign by Yellow King.", "keyforging"},
+	{"KeyForge: Shattered Reality", "https://gamefound.com/en/projects/ghost-galaxy-games/keyforge-shattered-reality", "The Gamefound campaign by Ghost Galaxy.", "gamefound"},
+	{"KeyForge Online", "https://gamefound.com/en/projects/yellow-king/keyforge-online", "The Gamefound campaign by Yellow King.", "gamefound"},
 	{"Archon Arcana", "https://archonarcana.com/", "The community wiki: cards, rules, sets and local groups.", "archonarcana"},
 	{"The Crucible Online", "https://thecrucible.online/", "Play KeyForge online in the browser.", "thecrucible"},
 	{"Decks of KeyForge", "https://decksofkeyforge.com/", "Deck ratings, statistics and collection tools.", "decksofkeyforge"},
