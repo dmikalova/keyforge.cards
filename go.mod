@@ -2,6 +2,8 @@ module github.com/dmikalova/keyforge.cards
 
 go 1.27.4
 
+toolchain go1.27.5
+
 tool github.com/a-h/templ/cmd/templ
 
 require (
