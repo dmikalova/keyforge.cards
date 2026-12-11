@@ -17,15 +17,14 @@ import (
 // to it.
 const liveDomain = "keyforge.cards"
 
-// signedOut is the answer of the login service to a reader without a
-// session.
-var signedOut = stub{status: 401, typ: "application/json", body: []byte(`{"error":"signed_out"}`)}
+// meURL is the account API of the login service. A page without the
+// sign-in hint cookie must not ask it, so it has no stub: the guard blocks
+// it, and the check fails.
+const meURL = "https://login." + liveDomain + "/api/me"
 
-// accountStubs answer the account calls of the mklv-ui frame as the login
-// service answers a signed-out reader. Each page asks /api/me, and the page
-// view counter posts to /api/view.
+// accountStubs answer the account calls of the mklv-ui frame for a
+// signed-out reader. The page view counter posts to /api/view.
 var accountStubs = map[string]stub{
-	"https://login." + liveDomain + "/api/me":   signedOut,
 	"https://login." + liveDomain + "/api/view": {status: 204},
 }
 

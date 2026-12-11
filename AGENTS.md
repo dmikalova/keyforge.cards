@@ -14,9 +14,11 @@ Chrome. Look at the screenshots in `tmp/ui`. After a deploy, run
 
 A local `mage ui:check` sends no request to a live site. Chrome sends each
 request to a keyforge.cards host to the guard in `uicheck/liveguard.go`. The
-guard answers a stub URL, such as `/api/me` of login for a signed-out reader,
-and blocks every other live request. A blocked request fails the check. Add a
-stub in `uicheck/stubs.go` for a new live URL of a page.
+guard answers a stub URL, such as `/api/view` of login, and blocks every
+other live request. A blocked request fails the check. Add a stub in
+`uicheck/stubs.go` for a new live URL of a page. Do not add a stub for
+`/api/me` of login: a signed-out page has no sign-in hint cookie, so it must
+not ask it. The check fails on a request to it, local or live.
 
 ## Package layout
 

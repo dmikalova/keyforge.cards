@@ -106,8 +106,10 @@ type page struct {
 
 // checker runs the checks of one page at one width.
 type checker struct {
-	ctx    context.Context
-	errs   *[]string
+	ctx  context.Context
+	errs *[]string
+	// asks are the requests of the page to the account API of login.
+	asks   *[]string
 	out    string
 	local  bool
 	guard  *liveGuard
@@ -201,6 +203,7 @@ func (c *checker) browser() func() {
 	ctx, cancelTime := context.WithTimeout(ctx, timeout)
 
 	errs := &[]string{}
+	asks := &[]string{}
 
 	chromedp.ListenTarget(ctx, func(ev any) {
 		switch e := ev.(type) {
@@ -210,6 +213,10 @@ func (c *checker) browser() func() {
 			if e.Type == runtime.APITypeError {
 				*errs = append(*errs, "console.error")
 			}
+		case *network.EventRequestWillBeSent:
+			if strings.HasPrefix(e.Request.URL, meURL) {
+				*asks = append(*asks, e.Request.Method+" "+e.Request.URL)
+			}
 		case *log.EventEntryAdded:
 			// The 404 check loads a missing page on purpose.
 			if e.Entry.Level == log.LevelError && !strings.Contains(e.Entry.URL, "/no-such-page") {
@@ -218,7 +225,7 @@ func (c *checker) browser() func() {
 		}
 	})
 
-	c.ctx, c.errs = ctx, errs
+	c.ctx, c.errs, c.asks = ctx, errs, asks
 
 	return func() { cancelTime(); cancelTab(); cancelAlloc() }
 }
@@ -228,6 +235,7 @@ func (c *checker) run() {
 
 	err := chromedp.Run(c.ctx,
 		log.Enable(),
+		network.Enable(),
 		chromedp.EmulateViewport(c.w.w, c.w.h, func(p *emulation.SetDeviceMetricsOverrideParams,
 			t *emulation.SetTouchEmulationEnabledParams,
 		) {
@@ -271,6 +279,8 @@ func (c *checker) run() {
 		c.legalPages()
 	}
 
+	// The check clears the cookies, so the reader has no sign-in hint.
+	c.expect("no request to /api/me while signed out", len(*c.asks) == 0, *c.asks)
 	c.expect("no console errors", len(*c.errs) == 0, *c.errs)
 
 	if c.guard != nil {
