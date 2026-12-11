@@ -535,7 +535,7 @@ func TestCommunityIcons(t *testing.T) {
 
 	for _, n := range []string{
 		"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore", "reddit",
-		"sloppylabwork", "keychain", "netherforgelions",
+		"sloppylabwork", "keychain", "netherforgelions", "kfstats", "primordialdawn",
 	} {
 		img := `<img class="site-icon" src="https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/site/` +
 			n + `.webp" width="48" height="48" alt=""`
@@ -562,6 +562,10 @@ func TestCommunityOneList(t *testing.T) {
 		"https://sloppylabwork.com/",
 		"https://keychain.sloppylabwork.com/",
 		"https://netherforgelions.nl/",
+		"https://kfstats.com/",
+		"https://keyforging.com/welcome-to-primordial-dawn/",
+		"https://gamefound.com/en/projects/ghost-galaxy-games/keyforge-shattered-reality",
+		"https://gamefound.com/en/projects/yellow-king/keyforge-online",
 	} {
 		if !strings.Contains(page, `<a class="community-link" href="`+u+`">`) {
 			t.Errorf("the landing page has no link to %s", u)

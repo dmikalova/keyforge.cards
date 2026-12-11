@@ -301,7 +301,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 9 0",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 13 0",
 		got,
 	)
 
@@ -355,7 +355,7 @@ func landingContent(c *checker) {
 			const done = () => { const r = i.getBoundingClientRect(); res(i.naturalWidth > 0 && Math.abs(r.width - r.height) < 1 && r.width >= 32 && getComputedStyle(i).borderRadius === '28%' ? 'ok' : i.src + ': ' + i.naturalWidth + ' ' + r.width); };
 			if (i.complete) done(); else { i.addEventListener('load', done); i.addEventListener('error', done); } }))).then(a => a.filter(s => s !== 'ok').join(' | ') || 'ok ' + a.length);
 	})()`)
-	c.expect("each community link has its site icon in a squircle", icons == "ok 9", icons)
+	c.expect("each community link has its site icon in a squircle", icons == "ok 13", icons)
 
 	// Each community description fits in two lines.
 	lines := c.eval(`(() => [...document.querySelectorAll('.community .app-desc')]
