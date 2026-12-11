@@ -272,8 +272,8 @@ func landingContent(c *checker) {
 		return groups + ' / ' + apps + ' / ' + descs + ' / ' + community + ' ' + local;
 	})()`)
 	c.expect(
-		"has the groups, the apps, their lines, the community links and the local groups link",
-		got == "Learn|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 7 / 5 1",
+		"has the groups, the apps with Local groups, their lines and the community links",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 7 0",
 		got,
 	)
 
@@ -281,14 +281,15 @@ func landingContent(c *checker) {
 		const ps = [...document.querySelectorAll('a.app .preview')];
 		const tile = img => img && (img.src.includes('/static/kfui/previews/') || /\/og\/tile\.jpg(\?s=\d+&v=\d+)?$/.test(img.src)) && img.alt === '' && /-tile\.png|\/og\/tile\.png/.test(getComputedStyle(img).maskImage);
 		const deck = img => img && /^https:\/\/decks\.keyforge\.cards\/random\/decklist\.webp\?s=\d+$/.test(img.src) && img.alt === '' && getComputedStyle(img).maskImage === 'none';
+		const map = img => img && img.src.startsWith('https://storage.googleapis.com/') && img.src.endsWith('/images/art/map/kf-map.webp') && img.alt === '' && getComputedStyle(img).maskImage === 'none';
 		const fan = p => { const cs = [...p.querySelectorAll('.fan img.fan-card')]; return cs.length === 5 && cs.every(i => i.src.startsWith('https://storage.googleapis.com/') && i.alt === '') };
-		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const t = p.querySelector('.preview-title'); return !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(tile(p.querySelector('img.preview-art')) || deck(p.querySelector('img.preview-art')) || fan(p)) || getComputedStyle(p).overflow !== 'visible' || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
+		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const t = p.querySelector('.preview-title'); return !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(tile(p.querySelector('img.preview-art')) || deck(p.querySelector('img.preview-art')) || map(p.querySelector('img.preview-art')) || fan(p)) || getComputedStyle(p).overflow !== 'visible' || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
 		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;
 		return ps.length + ' ' + (bad.length + loaded);
 	})()`)
 	c.expect(
 		"each app has a square tile that does not clip, and the first one loaded",
-		square == "7 0",
+		square == "8 0",
 		square,
 	)
 
@@ -318,15 +319,17 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect("the Decks image loads in its square with a small corner radius", deck == "ok", deck)
 
-	// Each community link has the icon of its site, loaded, in a squircle.
+	// Each community link has the icon of its site, loaded, in a squircle. The
+	// check opens More community sites, so its icons load too.
 	icons := c.eval(`(() => {
+		document.querySelectorAll('.group-community details.community-more').forEach(d => { d.open = true });
 		const ls = [...document.querySelectorAll('.community a.community-link')];
 		ls.at(-1)?.scrollIntoView({block: 'center'});
 		return Promise.all(ls.map(l => new Promise(res => { const i = l.querySelector('img.site-icon'); if (!i) return res(l.textContent.trim() + ': no icon');
 			const done = () => { const r = i.getBoundingClientRect(); res(i.naturalWidth > 0 && Math.abs(r.width - r.height) < 1 && r.width >= 32 && getComputedStyle(i).borderRadius === '28%' ? 'ok' : i.src + ': ' + i.naturalWidth + ' ' + r.width); };
 			if (i.complete) done(); else { i.addEventListener('load', done); i.addEventListener('error', done); } }))).then(a => a.filter(s => s !== 'ok').join(' | ') || 'ok ' + a.length);
 	})()`)
-	c.expect("each community link has its site icon in a squircle", icons == "ok 5", icons)
+	c.expect("each community link has its site icon in a squircle", icons == "ok 7", icons)
 
 	// At rest the fan of the Cards tile is in the square. The tile has a
 	// fan if the gallery serves the card pool.
@@ -375,7 +378,8 @@ func (c *checker) header() {
 		const parts = [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed' : 'not themed',
-			logo && logo.textContent === 'KeyForge' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
+			// On the landing page the name is the logo text, so the brand shows it once.
+			logo ? (logo.textContent === 'keyforge.cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo') : 'no logo text',
 			h.querySelector('.mk-brand .mk-name')?.textContent.trim(),
 			h.querySelector('.mk-middle') ? 'middle' : 'empty',
 			h.querySelector('#mk-menu-button') ? 'menu' : 'no menu',
@@ -383,8 +387,13 @@ func (c *checker) header() {
 		];
 		return parts.join(' ');
 	})()`)
+	logo := "logo"
+	if c.p.title == "keyforge.cards" {
+		logo = "no logo text"
+	}
+
 	c.expect("header is key, logo, name, empty middle, menu",
-		got == "mark themed logo "+c.p.title+" empty menu sticky", got)
+		got == "mark themed "+logo+" "+c.p.title+" empty menu sticky", got)
 
 	foot := c.eval(`String(document.querySelectorAll('footer').length)`)
 	c.expect("the page has no footer", foot == "0", foot)
@@ -415,8 +424,8 @@ func (c *checker) menu() {
 	got := c.eval(
 		`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
 	)
-	c.expect("the menu button opens the menu",
-		got == "true About|Theme|Help" || got == "true Feedback|About|Theme|Help", got)
+	c.expect("the menu button opens the menu with Sign in first",
+		got == "true Sign in|About|Theme" || got == "true Sign in|Feedback|About|Theme", got)
 
 	if c.w.mobile {
 		c.shot("menu")
@@ -437,7 +446,7 @@ func (c *checker) about() {
 		const d = document.getElementById('mk-about');
 		if (!d.open) return 'closed';
 		const t = d.innerText;
-		const miss = ['Ghost Galaxy does not endorse', 'kf-theme-mode', 'does not track', 'Source code'].filter(w => !t.includes(w));
+		const miss = ['Ghost Galaxy does not endorse', 'Privacy policy', 'Terms of use', 'Source code'].filter(w => !t.includes(w));
 		const legal = ['https://keyforge.cards/privacy', 'https://keyforge.cards/terms'].filter(u => !d.querySelector('a[href="' + u + '"]'));
 		miss.push(...legal);
 		const src = [...d.querySelectorAll('a')].find(a => a.textContent === 'Source code')?.href;
