@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -157,5 +158,46 @@ func TestRun(t *testing.T) {
 	var nilPool *tilecards.Pool
 	if nilPool.Pick(0) != nil {
 		t.Error("a nil pool picks images")
+	}
+}
+
+// TestURL checks that $TILE_CARDS_URL takes the place of the gallery pool.
+func TestURL(t *testing.T) {
+	t.Parallel()
+
+	env := map[string]string{}
+	getenv := func(k string) string { return env[k] }
+
+	if got := tilecards.URL(getenv); got != kfui.TileCardsURL() {
+		t.Errorf("no override: %s, want %s", got, kfui.TileCardsURL())
+	}
+
+	env[tilecards.URLEnv] = "http://localhost:1/tile-cards.json"
+	if got := tilecards.URL(getenv); got != env[tilecards.URLEnv] {
+		t.Errorf("override: %s", got)
+	}
+}
+
+// TestFixture checks that the fixture pool of `mage ui:check` fills a fan.
+func TestFixture(t *testing.T) {
+	t.Parallel()
+
+	body, err := os.ReadFile("testdata/tile-cards.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+
+	p := tilecards.New(srv.URL, nil, nil)
+	if err := p.Fetch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := p.Pick(1); len(got) != kfui.TileFanCards {
+		t.Errorf("the fixture fills %d cards of a fan, want %d", len(got), kfui.TileFanCards)
 	}
 }

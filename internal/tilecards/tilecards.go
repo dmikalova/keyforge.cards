@@ -32,6 +32,20 @@ const (
 	maxImages = 2000
 )
 
+// URLEnv names a pool URL that takes the place of the gallery pool, such as
+// the local fixture that `mage ui:check` serves. Production does not set it.
+const URLEnv = "TILE_CARDS_URL"
+
+// URL returns the pool URL: $TILE_CARDS_URL if set, else the pool of the
+// gallery (kfui.TileCardsURL).
+func URL(getenv func(string) string) string {
+	if u := getenv(URLEnv); u != "" {
+		return u
+	}
+
+	return kfui.TileCardsURL()
+}
+
 // imagePrefix is the start of each image URL that the pool keeps: the
 // public bucket. The page shows the images, so the pool drops other URLs.
 const imagePrefix = "https://storage.googleapis.com/"

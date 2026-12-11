@@ -11,10 +11,13 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/magefile/mage/mg"
 	"github.com/magefile/mage/sh"
+
+	"github.com/dmikalova/keyforge.cards/internal/tilecards"
 )
 
 // UI holds the browser checks of the pages.
@@ -23,7 +26,8 @@ type UI mg.Namespace
 // Check builds the site, starts it on a free port, and runs the uicheck
 // module in headless Chrome at a desk width and a phone width. Chrome maps
 // keyforge.cards and amasser.keyforge.cards to the local server, so the
-// host routing is checked too. The screenshots go to tmp/ui. It needs
+// host routing is checked too. The Cards tile reads a fixture card pool, not
+// the pool of the live gallery. The screenshots go to tmp/ui. It needs
 // Chrome, so it is not part of ci:check.
 func (UI) Check() error {
 	bin := "tmp/ui/keyforge-cards"
@@ -36,8 +40,17 @@ func (UI) Check() error {
 		return err
 	}
 
+	// The Cards tile reads the fixture pool, so the local site never reads
+	// the pool of the live gallery.
+	fixture, err := servePool("internal/tilecards/testdata/tile-cards.json")
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = fixture.Close() }()
+
 	srv := exec.Command(bin)
-	srv.Env = append(os.Environ(), "PORT="+strconv.Itoa(port))
+	srv.Env = append(os.Environ(), "PORT="+strconv.Itoa(port), tilecards.URLEnv+"="+fixture.URL)
 	srv.Stderr = os.Stderr
 
 	if err := srv.Start(); err != nil {
@@ -56,13 +69,18 @@ func (UI) Check() error {
 		return err
 	}
 
-	return sh.RunV(
+	check := sh.RunV(
 		"go", "-C", "uicheck", "run", ".",
 		"-keyforge", "http://keyforge.cards:"+p,
 		"-amasser", "http://amasser.keyforge.cards:"+p,
 		"-local",
 		"-out", out+"/tmp/ui",
 	)
+	if fixture.reads.Load() == 0 {
+		return errors.Join(check, errors.New("the site did not read the fixture card pool"))
+	}
+
+	return check
 }
 
 // Live runs the same browser checks against the deployed sites.
@@ -112,4 +130,40 @@ func waitUp(u string) error {
 	}
 
 	return fmt.Errorf("the site did not start: %s", u)
+}
+
+// pool is the local server of a fixture card pool.
+type pool struct {
+	URL   string
+	srv   *http.Server
+	reads atomic.Int32
+}
+
+func (p *pool) Close() error { return p.srv.Close() }
+
+// servePool serves the card pool file on a free local port.
+func servePool(file string) (*pool, error) {
+	body, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+
+	l, err := net.Listen("tcp", "localhost:0")
+	if err != nil {
+		return nil, err
+	}
+
+	p := &pool{URL: "http://" + l.Addr().String() + "/tile-cards.json"}
+	p.srv = &http.Server{
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			p.reads.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(body)
+		}),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() { _ = p.srv.Serve(l) }()
+
+	return p, nil
 }

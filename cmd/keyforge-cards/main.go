@@ -13,7 +13,6 @@ import (
 	"syscall"
 	"time"
 
-	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/feedback"
 
 	"github.com/dmikalova/keyforge.cards/internal/server"
@@ -55,8 +54,8 @@ func run() error {
 
 	// The Cards tile fans out cards of the pool of the gallery. The pool
 	// loads in the background. Until it loads, the tile is the random tile
-	// picture of the gallery.
-	cards := tilecards.New(kfui.TileCardsURL(), nil, log)
+	// picture of the gallery. A local check reads a fixture pool instead.
+	cards := tilecards.New(tilecards.URL(os.Getenv), nil, log)
 	go cards.Run(ctx, tilecards.Interval)
 
 	srv := &http.Server{
