@@ -533,7 +533,10 @@ func TestLandingCardFan(t *testing.T) {
 func TestCommunityIcons(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
 
-	for _, n := range []string{"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore", "reddit"} {
+	for _, n := range []string{
+		"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore", "reddit",
+		"sloppylabwork", "keychain", "netherforgelions",
+	} {
 		img := `<img class="site-icon" src="https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/site/` +
 			n + `.webp" width="48" height="48" alt=""`
 		if !strings.Contains(page, img) {
@@ -542,21 +545,26 @@ func TestCommunityIcons(t *testing.T) {
 	}
 }
 
-// TestMoreCommunitySites checks that the other community sites are in a
-// closed list after the main list, with their icons.
-func TestMoreCommunitySites(t *testing.T) {
+// TestCommunityOneList checks that every community site is in the one open
+// list: the page has no closed list of more sites.
+func TestCommunityOneList(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
 
-	more := strings.Index(
-		page,
-		`<details class="community-more"><summary>More community sites</summary>`,
-	)
-	lions := strings.Index(page, `<a class="community-link" href="https://netherforgelions.nl/">`)
-	if more < 0 || lions < more {
-		t.Fatalf("NetherForge Lions is not under More community sites (at %d and %d)", more, lions)
+	if strings.Contains(page, "<details") {
+		t.Error("the landing page has a closed list")
 	}
 
-	if !strings.Contains(page, `images/icons/site/netherforgelions.webp"`) {
-		t.Error("NetherForge Lions has no icon")
+	if n := strings.Count(page, `<ul class="community">`); n != 1 {
+		t.Errorf("the landing page has %d community lists, want 1", n)
+	}
+
+	for _, u := range []string{
+		"https://sloppylabwork.com/",
+		"https://keychain.sloppylabwork.com/",
+		"https://netherforgelions.nl/",
+	} {
+		if !strings.Contains(page, `<a class="community-link" href="`+u+`">`) {
+			t.Errorf("the landing page has no link to %s", u)
+		}
 	}
 }

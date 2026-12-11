@@ -344,6 +344,15 @@
   min-width: 0;
 }
 
+/* Keep each box to two lines of description, so the rows stay even. */
+.community-text .app-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
 /* The legal pages: the privacy policy and the terms of use. One column of
    text at a width that reads well. A wide table scrolls in its box on a
    phone, so the page does not scroll to the side. */
@@ -422,21 +431,4 @@ main.legal {
   margin-top: 2.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--outline-variant);
-}
-
-/* The closed list of the other community sites, under the main list. */
-.community-more {
-  margin-top: 1rem;
-}
-
-.community-more > summary {
-  cursor: pointer;
-  width: fit-content;
-  margin-bottom: 0.75rem;
-  color: var(--on-surface-variant);
-  font-weight: 600;
-}
-
-.community-more > summary:hover {
-  color: var(--primary);
 }

@@ -301,7 +301,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 7 0",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 9 0",
 		got,
 	)
 
@@ -347,17 +347,21 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect("the Decks image loads in its square with a small corner radius", deck == "ok", deck)
 
-	// Each community link has the icon of its site, loaded, in a squircle. The
-	// check opens More community sites, so its icons load too.
+	// Each community link has the icon of its site, loaded, in a squircle.
 	icons := c.eval(`(() => {
-		document.querySelectorAll('.group-community details.community-more').forEach(d => { d.open = true });
 		const ls = [...document.querySelectorAll('.community a.community-link')];
 		ls.at(-1)?.scrollIntoView({block: 'center'});
 		return Promise.all(ls.map(l => new Promise(res => { const i = l.querySelector('img.site-icon'); if (!i) return res(l.textContent.trim() + ': no icon');
 			const done = () => { const r = i.getBoundingClientRect(); res(i.naturalWidth > 0 && Math.abs(r.width - r.height) < 1 && r.width >= 32 && getComputedStyle(i).borderRadius === '28%' ? 'ok' : i.src + ': ' + i.naturalWidth + ' ' + r.width); };
 			if (i.complete) done(); else { i.addEventListener('load', done); i.addEventListener('error', done); } }))).then(a => a.filter(s => s !== 'ok').join(' | ') || 'ok ' + a.length);
 	})()`)
-	c.expect("each community link has its site icon in a squircle", icons == "ok 7", icons)
+	c.expect("each community link has its site icon in a squircle", icons == "ok 9", icons)
+
+	// Each community description fits in two lines.
+	lines := c.eval(`(() => [...document.querySelectorAll('.community .app-desc')]
+		.filter(d => d.scrollHeight > d.clientHeight + 1)
+		.map(d => d.textContent).join(' | ') || 'ok')()`)
+	c.expect("each community description fits in two lines", lines == "ok", lines)
 
 	// At rest the fan of the Cards tile is in the square. The tile has a
 	// fan if the gallery serves the card pool.

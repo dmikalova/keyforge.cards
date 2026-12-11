@@ -174,12 +174,9 @@ var communityLinks = []communityLink{
 	{"Decks of KeyForge", "https://decksofkeyforge.com/", "Deck ratings, statistics and collection tools.", "decksofkeyforge"},
 	{"draZscore", "https://www.drazscore.com/", "Community deck ratings, set stats and top cut decks.", "drazscore"},
 	{"r/KeyforgeGame", "https://www.reddit.com/r/KeyforgeGame/", "The KeyForge subreddit.", "reddit"},
-}
-
-// moreCommunityLinks are the community sites under "More community sites":
-// teams and tools that fewer players use.
-var moreCommunityLinks = []communityLink{
-	{"NetherForge Lions", "https://netherforgelions.nl/", "A Dutch KeyForge team: decks, tournaments, blog, custom art and a Community card deck.", "netherforgelions"},
+	{"Sloppy Labwork", "https://sloppylabwork.com/", "Event tools, gizmos and the Bottom of the Beaker podcast.", "sloppylabwork"},
+	{"KeyChain", "https://keychain.sloppylabwork.com/", "Organized play leaderboards, results and awards.", "keychain"},
+	{"NetherForge Lions", "https://netherforgelions.nl/", "A Dutch team: decks, tournaments and custom art.", "netherforgelions"},
 }
 
 // siteIcon returns the URL of the icon of another site in the public
@@ -192,33 +189,24 @@ func siteIcon(name string) string {
 // community is the section of the community sites. They are other sites,
 // so they have no preview tile. Each one has its site icon, clipped to a
 // squircle as on the deck page. The name is the text of the link, so the
-// icon has an empty alt. The other sites are under a closed "More
-// community sites", so the main list stays short.
+// icon has an empty alt.
 templ community() {
 	<section class="group group-community" aria-labelledby="community">
 		<h2 id="community">Community resources</h2>
-		@communityList(communityLinks)
-		<details class="community-more">
-			<summary>More community sites</summary>
-			@communityList(moreCommunityLinks)
-		</details>
+		<ul class="community">
+			for _, l := range communityLinks {
+				<li>
+					<a class="community-link" href={ templ.SafeURL(l.URL) }>
+						<img class="site-icon" src={ siteIcon(l.Icon) } width="48" height="48" alt="" decoding="async" loading="lazy"/>
+						<span class="community-text">
+							<span class="app-name">{ l.Name }</span>
+							<span class="app-desc">{ l.Description }</span>
+						</span>
+					</a>
+				</li>
+			}
+		</ul>
 	</section>
-}
-
-templ communityList(links []communityLink) {
-	<ul class="community">
-		for _, l := range links {
-			<li>
-				<a class="community-link" href={ templ.SafeURL(l.URL) }>
-					<img class="site-icon" src={ siteIcon(l.Icon) } width="48" height="48" alt="" decoding="async" loading="lazy"/>
-					<span class="community-text">
-						<span class="app-name">{ l.Name }</span>
-						<span class="app-desc">{ l.Description }</span>
-					</span>
-				</a>
-			</li>
-		}
-	</ul>
 }
 
 // localTile is the Local groups tile of the Learn group: the map of the
