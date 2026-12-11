@@ -62,6 +62,10 @@ func main() {
 			},
 		} {
 			c := &checker{out: *out, local: *local, w: w, p: p}
+			if *local {
+				c.guard = newLiveGuard([]string{*keyforge, *amasser}, localStubs())
+			}
+
 			c.run()
 
 			if c.failed {
@@ -106,6 +110,7 @@ type checker struct {
 	errs   *[]string
 	out    string
 	local  bool
+	guard  *liveGuard
 	w      width
 	p      page
 	failed bool
@@ -237,6 +242,14 @@ func (c *checker) run() {
 		return
 	}
 
+	if c.guard != nil {
+		if err := c.guard.start(c.ctx); err != nil {
+			c.expect("starts", false, err)
+
+			return
+		}
+	}
+
 	c.scheme("dark")
 	c.clearCookies()
 
@@ -259,6 +272,11 @@ func (c *checker) run() {
 	}
 
 	c.expect("no console errors", len(*c.errs) == 0, *c.errs)
+
+	if c.guard != nil {
+		hits := c.guard.blocked()
+		c.expect("no request to a live "+liveDomain+" host", len(hits) == 0, hits)
+	}
 }
 
 // landingContent checks the groups, the apps and the square previews.

@@ -1,0 +1,37 @@
+package main
+
+import (
+	"bytes"
+	"image"
+	"image/png"
+	"maps"
+)
+
+// localStubs are the answers of a local run to the live hosts: the account
+// calls of the frame, and the images of the landing page that the other
+// sites serve.
+func localStubs() map[string]stub {
+	s := maps.Clone(accountStubs)
+	s["https://decks."+liveDomain+"/random/decklist.webp"] = pngStub(1200, 860)
+
+	for _, app := range []string{"chains", "bingo"} {
+		s["https://"+app+"."+liveDomain+"/og/tile.jpg"] = pngStub(600, 600)
+		s["https://"+app+"."+liveDomain+"/og/tile.png"] = pngStub(600, 600)
+	}
+
+	return s
+}
+
+// pngStub is a gray image of a size. Chrome reads the image type from the
+// bytes, so it also stands in for a JPEG or a WebP URL.
+func pngStub(w, h int) stub {
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	for i := range img.Pix {
+		img.Pix[i] = 128
+	}
+
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+
+	return stub{status: 200, typ: "image/png", body: b.Bytes()}
+}
