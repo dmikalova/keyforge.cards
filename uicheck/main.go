@@ -536,18 +536,19 @@ func (c *checker) oldURLs() {
 	c.expect("the old URLs answer", got == "all", got)
 }
 
-// notFound checks the 404 page: the shell, the header and a way home.
+// notFound checks the 404 page: the page of the site with the notice at the
+// top, at the same URL.
 func (c *checker) notFound() {
 	if !c.open("/no-such-page") {
 		return
 	}
 
 	got := c.eval(
-		`[document.querySelector('.mk-not-found h1')?.textContent, document.querySelector('.mk-not-found a')?.textContent.trim()].join(' / ')`,
+		`[location.pathname, document.querySelector('.mk-not-found-note')?.textContent, document.querySelector('main h1') !== null].join(' / ')`,
 	)
 	c.expect(
-		"the 404 page has the text and a way home",
-		got == "Page not found / Go to "+c.p.title,
+		"the 404 page is the page of the site with the notice",
+		got == "/no-such-page / Page not found / true",
 		got,
 	)
 	c.shot("404")

@@ -315,19 +315,22 @@ func TestStaticFiles(t *testing.T) {
 	}
 }
 
-// A missing page gets the 404 page of its site in the page shell.
+// A missing page gets the page of its site with the "Page not found"
+// notice, the status 404 and a noindex, at the same URL.
 func TestNotFound(t *testing.T) {
-	for host, name := range map[string]string{
-		"keyforge.cards":         "keyforge.cards",
-		"amasser.keyforge.cards": "Amasser",
+	for host, h1 := range map[string]string{
+		"keyforge.cards":         "<h1>KeyForge tools, mini games and a rules guide</h1>",
+		"amasser.keyforge.cards": "<h1>Amasser</h1>",
 	} {
 		w := get(t, host, "/nope")
 		page := w.Body.String()
 
 		if w.Code != http.StatusNotFound ||
 			!strings.Contains(page, `id="mk-header"`) ||
-			!strings.Contains(page, "Page not found") ||
-			!strings.Contains(page, "Go to "+name) {
+			!strings.Contains(page, `<p class="mk-not-found-note">Page not found</p>`) ||
+			!strings.Contains(page, `<meta name="robots" content="noindex">`) ||
+			!strings.Contains(page, h1) ||
+			strings.Contains(page, `rel="canonical"`) {
 			t.Errorf("%s/nope: %d", host, w.Code)
 		}
 	}

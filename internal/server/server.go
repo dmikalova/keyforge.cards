@@ -29,14 +29,13 @@ import (
 // host. Each site has its own frame, page, link preview, robots.txt and
 // sitemap.
 type site struct {
-	host     string
-	frame    *layout.Site
-	page     func(s *layout.Site, p layout.Page) templ.Component
-	meta     func(path string) layout.Page
-	og       http.Handler
-	robots   http.Handler
-	sitemap  http.Handler
-	notFound http.Handler
+	host    string
+	frame   *layout.Site
+	page    func(s *layout.Site, p layout.Page) templ.Component
+	meta    func(path string) layout.Page
+	og      http.Handler
+	robots  http.Handler
+	sitemap http.Handler
 }
 
 // newSite returns the site of a production host. The crawler policy is the
@@ -60,8 +59,7 @@ func newSite(
 			robots.Extra("Allow: /og.jpg"),
 			robots.Sitemap("https://"+host+sitemap.Path),
 		),
-		sitemap:  sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
-		notFound: layout.NotFoundHandler(frame),
+		sitemap: sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
 	}
 }
 
@@ -171,10 +169,8 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 
-	// Every other path gets the 404 page of the site in the page shell.
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		s.siteOf(r).notFound.ServeHTTP(w, r)
-	})
+	// Every other path gets the 404 page: the page of the site with a notice.
+	mux.Handle("GET /", s.notFound())
 
 	// Headers is the outer wrap, so the redirects get the headers too.
 	h := httpx.Headers(httpx.TrimSlash(mux), httpx.WithFunc("X-Robots-Tag", robotsTag))
@@ -220,7 +216,7 @@ func (s *Server) legal(
 	return func(w http.ResponseWriter, r *http.Request) {
 		site := s.siteOf(r)
 		if site.host != web.LandingHost {
-			site.notFound.ServeHTTP(w, r)
+			s.notFound().ServeHTTP(w, r)
 
 			return
 		}
@@ -264,3 +260,7 @@ func previewFile(id string) string {
 
 	return a.PreviewFile()
 }
+
+// notFound serves the 404 page: the page of the request host with the "Page
+// not found" notice, at the path that the reader asked for.
+func (s *Server) notFound() http.Handler { return layout.NotFoundView(http.HandlerFunc(s.page)) }
