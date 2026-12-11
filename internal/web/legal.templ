@@ -58,6 +58,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li><strong>Learn:</strong> the guide chapters that you finished. If you ask for the groups near you, your location stays in your browser. The page sorts the groups there and sends nothing.</li>
 				<li><strong>Cards:</strong> the card size that you chose.</li>
 				<li><strong>Cards and Decks:</strong> the order of the values in the search filters.</li>
+				<li><strong>All sites, after you sign in:</strong> the last known sign-in state in <code>mk-account</code>: your display name, the address of your avatar image, whether you are an admin, and whether you have an email or a Discord sign-in. The header uses it to show your avatar at once. Sign out clears it, and so does a visit after your session ends.</li>
 				<li><strong>KeyFordle, Chains and Bingo:</strong> a mark for the day in the session storage, so that the page loads again only once when your day changes.</li>
 			</ul>
 			<p>KeyFordle and Chains send your guesses to the server to check them. KeyFordle also sends your past results to show your stats. The server does not keep them.</p>
@@ -75,13 +76,14 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<h2>Accounts</h2>
 			<p>
 				Accounts are for people 13 and older. An account is private.
-				Nobody else sees your profile. We use your account data only to
+				Nobody else sees your profile, except what you share on Decks.
+				We use your account data only to
 				give you the account that you asked for (GDPR Art. 6(1)(b), the
 				contract).
 			</p>
 			<p>For an account, we keep:</p>
 			<ul>
-				<li>Your display name and your card art avatar.</li>
+				<li>Your display name, your user name if you set one, and your card art avatar. A user name is unique, in any case.</li>
 				<li>Each sign-in method: Google, Discord or email. For each method: the user ID at the provider, the email address and whether the provider verified it, and the name that the provider gave.</li>
 				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use. We keep an ended session for 30 days more, to find a stolen token.</li>
 				<li>Sign-in links and session tokens, only as one-way hashes.</li>
@@ -102,7 +104,28 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				account. A delete removes your personal data at once and signs
 				you out everywhere.
 			</p>
-			<p>Your game progress stays in your browser on each site. It is not in your account yet.</p>
+			<p>
+				The download also has your deck data from Decks, and the delete
+				also deletes it. If a site does not confirm the delete at once,
+				the account database keeps the user ID of the deleted account,
+				and no other data, in a list of pending deletes. It tries again
+				until each site confirms the delete, and then removes the ID.
+			</p>
+			<h3>Decks</h3>
+			<p>When you are signed in, Decks keeps, with your user ID:</p>
+			<ul>
+				<li>The decks that you claim as yours, and where each claim comes from.</li>
+				<li>Your notes and your tags on decks. Only you see them.</li>
+				<li>Your sharing setting, and your display name and user name as they were at your last change.</li>
+			</ul>
+			<p>
+				Sharing is off until you turn it on, and it needs a user name.
+				With sharing on, anyone can see your user name, your display
+				name and your claimed decks, on your profile page and on the
+				pages of these decks. Your notes and your tags stay private.
+				The deck data is in Postgres at Supabase.
+			</p>
+			<p>The progress of KeyFordle, Chains, Bingo and Learn stays in your browser on each site. It is not in your account.</p>
 			<h2>Amasser</h2>
 			<p>
 				The Amasser browser extension keeps its deck data and its sign-in
