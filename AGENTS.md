@@ -33,6 +33,11 @@ not ask it. The check fails on a request to it, local or live.
 
 - **The host picks the site.** `amasser.keyforge.cards` gets the Amasser
   page. Every other host gets the landing page.
+- **The Amasser settings page keeps nothing.** `/settings` on the Amasser
+  host talks to the extension through the window messages of its content
+  script (`static/js/amasser.js`). The page never sees a token: the
+  extension gets its keyforge.cards token itself. The page has a noindex
+  and is not in the sitemap. `mage ui:check` checks it with a fake bridge.
 - **The legal pages cover every keyforge.cards site.** `/privacy` and
   `/terms` are on the apex host only. Keep the privacy policy true: change
   it in the same change as a new cookie, storage key or server data on any

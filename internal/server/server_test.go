@@ -224,6 +224,49 @@ func TestAmasserPage(t *testing.T) {
 	}
 }
 
+func TestAmasserSettingsPage(t *testing.T) {
+	page := get(t, "amasser.keyforge.cards", "/").Body.String()
+	if !strings.Contains(
+		page,
+		`<a href="/settings" class="button" id="amasser-settings-link" hidden>`,
+	) ||
+		!strings.Contains(page, "js/amasser.js") {
+		t.Error("the Amasser page has no hidden settings link or no script")
+	}
+
+	w := get(t, "amasser.keyforge.cards", "/settings")
+	page = w.Body.String()
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("settings: %d", w.Code)
+	}
+
+	for _, want := range []string{
+		"<title>Amasser settings · keyforge.cards</title>",
+		`<meta name="robots" content="noindex`,
+		`<link rel="canonical" href="https://amasser.keyforge.cards/settings">`,
+		`id="amasser-form" class="settings" hidden`,
+		"Looking for the Amasser extension",
+		`name="notes.winner" value="dok"`,
+		"js/amasser.js",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the settings page has no %q", want)
+		}
+	}
+
+	if w := get(t, "keyforge.cards", "/settings"); w.Code != http.StatusNotFound {
+		t.Errorf("settings on the landing host: %d", w.Code)
+	}
+
+	if bytes.Contains(
+		get(t, "amasser.keyforge.cards", "/sitemap.xml").Body.Bytes(),
+		[]byte("/settings"),
+	) {
+		t.Error("the sitemap lists the settings page")
+	}
+}
+
 // Each host serves its own link preview image from keyforge-ui, at the old
 // /og.jpg and at the versioned URL that its page points at.
 func TestLinkPreviews(t *testing.T) {

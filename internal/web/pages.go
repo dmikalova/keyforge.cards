@@ -51,6 +51,17 @@ func AmasserPage(path string) layout.Page {
 	}
 }
 
+// AmasserSettingsPage is what the Amasser settings page adds to the frame.
+// The page works only with the extension, so search engines leave it out.
+func AmasserSettingsPage(path string) layout.Page {
+	return layout.Page{
+		FullTitle: "Amasser settings · keyforge.cards",
+		Path:      path,
+		OG:        appOG(kfui.Amasser, "Amasser settings"),
+		NoIndex:   true,
+	}
+}
+
 // appOG returns the link preview of an app with a title: the preview image
 // of keyforge-ui, at its versioned URL on the host of the app.
 func appOG(id, title string) layout.OG {

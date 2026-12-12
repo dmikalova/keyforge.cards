@@ -22,6 +22,7 @@ import (
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/log"
 	"github.com/chromedp/cdproto/network"
+	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
@@ -391,13 +392,125 @@ func landingContent(c *checker) {
 // features.
 func amasserContent(c *checker) {
 	got := c.eval(`(() => {
-		const b = [...document.querySelectorAll('.buttons a.button')].map(a => a.textContent.trim()).join('|');
+		const b = [...document.querySelectorAll('.buttons a.button:not([hidden])')].map(a => a.textContent.trim()).join('|');
 		const src = document.querySelector('.buttons a.secondary')?.href;
 		const f = document.querySelectorAll('.features li').length;
 		return b + ' ' + src + ' ' + f;
 	})()`)
 	c.expect("has the store buttons, the source link and the features", got ==
-		"Chrome Web Store|Firefox Add-ons|Source https://github.com/dmikalova/keyforge-amasser 4", got)
+		"Chrome Web Store|Firefox Add-ons|Source https://github.com/dmikalova/keyforge-amasser 5", got)
+
+	c.amasserSettings()
+}
+
+// fakeAmasser is a bridge that answers as the Amasser extension does, with
+// two Master Vault accounts, a Decks of KeyForge account that must sign in
+// again, and a keyforge.cards account.
+const fakeAmasser = `(() => {
+	// The script runs before the html element exists.
+	const mark = () => document.documentElement && (document.documentElement.dataset.amasser = '2.0.0');
+	if (!mark()) new MutationObserver((_, o) => { if (mark()) o.disconnect(); }).observe(document, {childList: true});
+	const st = {
+		version: '2.0.0',
+		settings: {targets: {dok: true, tco: false, kfc: true}, auto: true, links: {dok: true, kfc: false},
+			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, mapping: {}, updatedAt: 1},
+		accounts: [
+			{site: 'mv', id: 'm1', username: 'ada', signedOut: false},
+			{site: 'mv', id: 'm2', username: 'bob', signedOut: false},
+			{site: 'dok', id: 'd1', username: 'ada-dok', signedOut: true},
+			{site: 'kfc', id: 'k1', username: 'ada', signedOut: false},
+		],
+		status: {state: 'idle', stage: '', started: 0, heartbeat: 0, finished: 1765500000000, error: '', decks: 1234},
+	};
+	window.amasserSent = [];
+	addEventListener('message', (e) => {
+		const d = e.data;
+		if (!d || d.source !== 'amasser-page') return;
+		window.amasserSent.push(d.request.type);
+		if (d.request.type === 'SET_SETTINGS') st.settings = d.request.settings;
+		postMessage({source: 'amasser-ext', id: d.id, result: st}, location.origin);
+	});
+})()`
+
+// amasserSettings checks the settings page without the extension and with
+// the fake bridge, and the Settings link of the Amasser page. It ends on
+// the Amasser page.
+func (c *checker) amasserSettings() {
+	if !c.open("/settings") {
+		return
+	}
+
+	got := c.eval(`new Promise(r => setTimeout(() => r([
+		document.getElementById('amasser-install').hidden ? 'no install' : 'install',
+		document.getElementById('amasser-form').hidden ? 'no form' : 'form',
+	].join(' ')), 2000))`)
+	c.expect("settings without the extension show the store links", got == "install no form", got)
+	c.shot("settings-missing")
+
+	var id cdppage.ScriptIdentifier
+
+	err := chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+		var err error
+		id, err = cdppage.AddScriptToEvaluateOnNewDocument(fakeAmasser).Do(ctx)
+
+		return err
+	}))
+	if err != nil {
+		c.expect("adds the fake extension", false, err)
+
+		return
+	}
+
+	defer func() {
+		_ = chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+			return cdppage.RemoveScriptToEvaluateOnNewDocument(id).Do(ctx)
+		}))
+		c.open("/")
+	}()
+
+	if !c.open("/") {
+		return
+	}
+
+	got = c.eval(
+		`new Promise(r => setTimeout(() => r(String(document.getElementById('amasser-settings-link').hidden)), 300))`,
+	)
+	c.expect("the Amasser page shows Settings with the extension", got == "false", got)
+
+	if !c.open("/settings") {
+		return
+	}
+
+	got = c.eval(`new Promise(r => setTimeout(() => {
+		const f = document.getElementById('amasser-form');
+		const on = (n) => f.querySelector('[name="' + n + '"]').checked ? n : '-';
+		r([
+			f.hidden ? 'no form' : 'form',
+			on('auto'), on('targets.dok'), on('targets.tco'), on('targets.kfc'), on('notes.sync'),
+			f.querySelector('[name="notes.winner"]:checked')?.value,
+			document.querySelectorAll('#amasser-accounts li').length,
+			document.querySelector('#amasser-accounts a')?.textContent,
+			document.getElementById('amasser-kfc').textContent,
+			document.getElementById('amasser-mapping-section').hidden ? 'no mapping' : 'mapping',
+			document.querySelectorAll('#amasser-mapping input').length,
+		].join(' | '));
+	}, 500))`)
+	want := "form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | 3 | Sign in again | " +
+		"Connected as ada. | mapping | 4"
+	c.expect("settings with the extension show its state", got == want, got)
+	c.shot("settings")
+
+	got = c.eval(`new Promise(r => {
+		document.querySelector('#amasser-mapping input').click();
+		setTimeout(() => r(window.amasserSent.join(' ')), 300);
+	})`)
+	c.expect("a change sends the settings", strings.HasSuffix(got, "SET_SETTINGS GET_STATE") ||
+		strings.Contains(got, "SET_SETTINGS"), got)
+
+	if c.w.mobile {
+		over := c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
+		c.expect("settings have no horizontal scroll", over == "false", over)
+	}
 }
 
 // header checks the parts of the header, left to right.
@@ -609,7 +722,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-10 | /privacy /terms / | " + mode
+			want := l.h1 + " | 2026-12-12 | /privacy /terms / | " + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {

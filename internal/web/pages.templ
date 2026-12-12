@@ -118,10 +118,11 @@ templ Amasser(s *layout.Site, p layout.Page) {
 			<h1>Amasser</h1>
 			<p class="tagline">
 				An unofficial browser extension that collects KeyForge decks from your
-				Master Vault account and syncs them to your Decks of KeyForge or The
-				Crucible Online accounts.
+				Master Vault accounts and syncs them to your Decks of KeyForge, The
+				Crucible Online and keyforge.cards accounts.
 			</p>
 			<div class="buttons">
+				<a href="/settings" class="button" id="amasser-settings-link" hidden>Settings</a>
 				<a href="https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl" class="button">
 					Chrome Web Store
 				</a>
@@ -145,8 +146,112 @@ templ Amasser(s *layout.Site, p layout.Page) {
 					Optionally syncs daily while the browser is open and on each visit or
 					deck scan in Master Vault.
 				</li>
-				<li>Option to add Decks of KeyForge links to Master Vault.</li>
+				<li>Option to add Decks of KeyForge and Decks links to Master Vault.</li>
+				<li>
+					Copies your notes and tags between Decks of KeyForge and Decks, and keeps
+					its settings on your keyforge.cards account.
+				</li>
 			</ul>
+		</main>
+	}
+}
+
+// AmasserSettings is the settings page of the Amasser extension. The page
+// talks to the extension through the bridge of its content script
+// (amasser.js). Without the extension, it shows the store links.
+templ AmasserSettings(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="amasser amasser-settings">
+			<h1>Amasser settings</h1>
+			<div id="amasser-missing" class="notice" role="status">
+				<p id="amasser-looking">Looking for the Amasser extension…</p>
+				<div id="amasser-install" hidden>
+					<p>Amasser is not installed in this browser. Install it, then open this page again.</p>
+					<div class="buttons">
+						<a href="https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl" class="button">
+							Chrome Web Store
+						</a>
+						<a href="https://addons.mozilla.org/en-US/firefox/addon/keyforge-amasser/" class="button">
+							Firefox Add-ons
+						</a>
+					</div>
+				</div>
+			</div>
+			<form id="amasser-form" class="settings" hidden>
+				<section aria-labelledby="amasser-h-sync">
+					<h2 id="amasser-h-sync">Sync</h2>
+					<p id="amasser-status" role="status"></p>
+					<div class="row">
+						<button type="button" id="amasser-sync" class="button">Sync now</button>
+						<button type="button" id="amasser-cancel" class="button secondary" hidden>Cancel</button>
+					</div>
+					<label class="check">
+						<input type="checkbox" name="auto"/>
+						Sync on each deck scan, each day, and on each Master Vault visit
+					</label>
+				</section>
+				<section aria-labelledby="amasser-h-accounts">
+					<h2 id="amasser-h-accounts">Accounts</h2>
+					<p class="hint">
+						Amasser signs in to a site when you visit it while you are signed in
+						there: Master Vault, Decks of KeyForge or The Crucible Online.
+					</p>
+					<ul id="amasser-accounts" class="accounts"></ul>
+				</section>
+				<section aria-labelledby="amasser-h-kfc">
+					<h2 id="amasser-h-kfc">keyforge.cards</h2>
+					<p class="hint">
+						Connect your keyforge.cards account to keep these settings on your
+						account and to add your decks to Decks. Amasser works without it.
+					</p>
+					<p id="amasser-kfc"></p>
+					<div class="row">
+						<button type="button" id="amasser-connect" class="button">Connect</button>
+						<button type="button" id="amasser-disconnect" class="button secondary" hidden>Disconnect</button>
+					</div>
+				</section>
+				<fieldset>
+					<legend>Copy the Master Vault decks to</legend>
+					<label class="check"><input type="checkbox" name="targets.dok"/> Decks of KeyForge</label>
+					<label class="check"><input type="checkbox" name="targets.tco"/> The Crucible Online</label>
+					<label class="check"><input type="checkbox" name="targets.kfc"/> Decks on keyforge.cards</label>
+				</fieldset>
+				<fieldset>
+					<legend>Remove decks</legend>
+					<p class="hint">
+						When a deck leaves your Master Vault accounts, Amasser can remove it
+						from the other sites too. A removal on Decks removes only the marks of
+						Amasser.
+					</p>
+					<label class="check"><input type="checkbox" name="remove.dok"/> Remove from Decks of KeyForge</label>
+					<label class="check"><input type="checkbox" name="remove.tco"/> Remove from The Crucible Online</label>
+					<label class="check"><input type="checkbox" name="remove.kfc"/> Remove from Decks on keyforge.cards</label>
+				</fieldset>
+				<fieldset>
+					<legend>Notes and tags</legend>
+					<label class="check">
+						<input type="checkbox" name="notes.sync"/>
+						Copy the notes and tags between Decks of KeyForge and Decks
+					</label>
+					<p class="hint">
+						Tags on Decks of KeyForge need its Patreon tier. When both sites
+						changed the note of a deck since the last sync, keep the note of:
+					</p>
+					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> Decks on keyforge.cards</label>
+					<label class="check"><input type="radio" name="notes.winner" value="dok"/> Decks of KeyForge</label>
+				</fieldset>
+				<fieldset>
+					<legend>Links on Master Vault</legend>
+					<label class="check"><input type="checkbox" name="links.dok"/> Add a Decks of KeyForge link to each deck page</label>
+					<label class="check"><input type="checkbox" name="links.kfc"/> Add a Decks link to each deck page</label>
+				</fieldset>
+				<section id="amasser-mapping-section" aria-labelledby="amasser-h-mapping" hidden>
+					<h2 id="amasser-h-mapping">Which decks go where</h2>
+					<p class="hint">Pick the Master Vault accounts whose decks each account gets.</p>
+					<div id="amasser-mapping"></div>
+				</section>
+				<p id="amasser-error" class="error" role="alert" hidden></p>
+			</form>
 		</main>
 	}
 }

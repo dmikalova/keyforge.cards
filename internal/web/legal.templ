@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-10"
+const legalDate = "2026-12-12"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "10 December 2026"
+const legalDateText = "12 December 2026"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -86,7 +86,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<ul>
 				<li>Your display name, your user name if you set one, and your card art avatar. A user name is unique, in any case.</li>
 				<li>Each sign-in method: Google, Discord or email. For each method: the user ID at the provider, the email address and whether the provider verified it, and the name that the provider gave.</li>
-				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use. We keep an ended session for 30 days more, to find a stolen token.</li>
+				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use. We keep an ended session for 30 days more, to find a stolen token. A connection of the Amasser extension is a session too: your account page lists it, and you can end it there.</li>
 				<li>Sign-in links and session tokens, only as one-way hashes.</li>
 				<li>For an email sign-in link: the email address, for one day after the link ends, to limit the emails to each address.</li>
 				<li>A log of security events and admin actions, with the user ID and no email address. It stays after you delete your account.</li>
@@ -115,9 +115,10 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<h3>Decks</h3>
 			<p>When you are signed in, Decks keeps, with your user ID:</p>
 			<ul>
-				<li>The decks that you claim as yours, and where each claim comes from.</li>
+				<li>The decks that you claim as yours, and where each claim comes from: the Mine button or the Amasser extension.</li>
 				<li>Your notes and your tags on decks. Only you see them.</li>
 				<li>Your sharing setting, and your display name and user name as they were at your last change.</li>
+				<li>If you connect the Amasser extension: the settings of the extension.</li>
 			</ul>
 			<p>
 				Sharing is off until you turn it on, and it needs a user name.
@@ -130,10 +131,19 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<h2>Amasser</h2>
 			<p>
 				The Amasser browser extension keeps its deck data and its sign-in
-				data in your browser. It sends deck data only to Decks of KeyForge
-				or The Crucible Online, as your sync settings say. Google or
-				Mozilla sync the settings of the extension between your browsers.
-				The extension sends nothing to keyforge.cards.
+				data in your browser. Its sign-in tokens never leave your browser,
+				except to the site that each token is for. It sends deck data only
+				to the sites that your sync settings name: Decks of KeyForge, The
+				Crucible Online or Decks on keyforge.cards. The settings page at
+				amasser.keyforge.cards talks to the extension in your browser and
+				keeps nothing.
+			</p>
+			<p>
+				If you connect your keyforge.cards account, the extension keeps
+				its settings on Decks, so they follow your account to each browser.
+				It also adds your Master Vault decks to Decks, and copies your notes
+				and tags between Decks of KeyForge and Decks, if you turn these on.
+				Disconnect ends the connection and its session.
 			</p>
 			<h2>Other companies</h2>
 			<p>

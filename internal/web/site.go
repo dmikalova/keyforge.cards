@@ -45,6 +45,7 @@ var (
 		Description: amasserDescription,
 		Intro:       amasserAbout(),
 		Styles:      []string{"css/base.css", "css/amasser.css"},
+		Scripts:     []string{"js/amasser.js"},
 	})
 )
 
