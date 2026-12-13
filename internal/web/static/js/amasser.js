@@ -103,9 +103,21 @@
     return n;
   };
 
+  // showError shows an error in a toast (mklv-ui), and closes the last
+  // one. A null error only closes it.
+  let closeError = () => {};
   const showError = (err) => {
-    $("amasser-error").textContent = err ? String(err.message || err) : "";
-    $("amasser-error").hidden = !err;
+    closeError();
+    closeError = () => {};
+    if (!err) {
+      return;
+    }
+    const message = err instanceof Node ? err : String(err.message || err);
+    if (globalThis.mklvUI && globalThis.mklvUI.toast) {
+      closeError = globalThis.mklvUI.toast(message, { kind: "error" });
+    } else {
+      console.error(message);
+    }
   };
 
   const when = (ms) => (ms ? new Date(ms).toLocaleString() : "never");
@@ -143,10 +155,14 @@
         remove.addEventListener("click", () =>
           change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
         );
+        const src = list.dataset[`icon${a.site[0].toUpperCase()}${a.site.slice(1)}`];
+        const mark = src
+          ? el("img", { className: "site-mark", src, width: 20, height: 20, alt: "" })
+          : "";
         return el(
           "li",
           {},
-          el("span", { className: "site", textContent: names[a.site] }),
+          el("span", { className: "site" }, mark, names[a.site]),
           el("span", { className: "user", textContent: a.username || a.id }),
           status,
           remove,
@@ -284,15 +300,18 @@
       (err) => {
         if (err.message === "signed_out") {
           const back = encodeURIComponent(location.href);
-          $("amasser-error").replaceChildren(
-            "Sign in to keyforge.cards first: ",
-            el("a", {
-              href: `https://login.keyforge.cards/?return=${back}`,
-              textContent: "sign in",
-            }),
-            ".",
+          showError(
+            el(
+              "span",
+              {},
+              "Sign in to keyforge.cards first: ",
+              el("a", {
+                href: `https://login.keyforge.cards/?return=${back}`,
+                textContent: "sign in",
+              }),
+              ".",
+            ),
           );
-          $("amasser-error").hidden = false;
           return;
         }
         showError(err);

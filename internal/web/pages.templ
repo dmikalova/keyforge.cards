@@ -196,10 +196,15 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 						Amasser signs in to a site when you visit it while you are signed in
 						there: Master Vault, Decks of KeyForge or The Crucible Online.
 					</p>
-					<ul id="amasser-accounts" class="accounts"></ul>
+					<ul
+						id="amasser-accounts"
+						class="accounts"
+						data-icon-dok={ siteIcon("decksofkeyforge") }
+						data-icon-tco={ siteIcon("thecrucible") }
+					></ul>
 				</section>
 				<section aria-labelledby="amasser-h-kfc">
-					<h2 id="amasser-h-kfc">keyforge.cards</h2>
+					<h2 id="amasser-h-kfc">@siteMark("/favicon.svg") keyforge.cards</h2>
 					<p class="hint">
 						Connect your keyforge.cards account to keep these settings on your
 						account and to add your decks to Decks. Amasser works without it.
@@ -212,48 +217,56 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				</section>
 				<fieldset>
 					<legend>Copy the Master Vault decks to</legend>
-					<label class="check"><input type="checkbox" name="targets.dok"/> Decks of KeyForge</label>
-					<label class="check"><input type="checkbox" name="targets.tco"/> The Crucible Online</label>
-					<label class="check"><input type="checkbox" name="targets.kfc"/> Decks on keyforge.cards</label>
+					<label class="check"><input type="checkbox" name="targets.dok"/> @siteMark(siteIcon("decksofkeyforge")) Decks of KeyForge</label>
+					<label class="check"><input type="checkbox" name="targets.tco"/> @siteMark(siteIcon("thecrucible")) The Crucible Online</label>
+					<label class="check"><input type="checkbox" name="targets.kfc"/> @siteMark("/favicon.svg") Decks on keyforge.cards</label>
 				</fieldset>
 				<fieldset>
 					<legend>Remove decks</legend>
 					<p class="hint">
 						When a deck leaves your Master Vault accounts, Amasser can remove it
-						from the other sites too. A removal on Decks also removes a mark that
-						you made with the Mine button.
+						from the other sites too.
 					</p>
-					<label class="check"><input type="checkbox" name="remove.dok"/> Remove from Decks of KeyForge</label>
-					<label class="check"><input type="checkbox" name="remove.tco"/> Remove from The Crucible Online</label>
-					<label class="check"><input type="checkbox" name="remove.kfc"/> Remove from Decks on keyforge.cards</label>
+					<label class="check"><input type="checkbox" name="remove.dok"/> @siteMark(siteIcon("decksofkeyforge")) Remove from Decks of KeyForge</label>
+					<label class="check"><input type="checkbox" name="remove.tco"/> @siteMark(siteIcon("thecrucible")) Remove from The Crucible Online</label>
+					<label class="check"><input type="checkbox" name="remove.kfc"/> @siteMark("/favicon.svg") Remove from Decks on keyforge.cards</label>
 				</fieldset>
 				<fieldset>
 					<legend>Notes and tags</legend>
 					<label class="check">
 						<input type="checkbox" name="notes.sync"/>
-						Copy the notes and tags between Decks of KeyForge and Decks
+						Copy the notes between Decks of KeyForge and Decks
+					</label>
+					<label class="check">
+						<input type="checkbox" name="notes.tags"/>
+						Copy the tags between Decks of KeyForge and Decks
 					</label>
 					<p class="hint">
 						Tags on Decks of KeyForge need its Patreon tier. When both sites
 						changed the note of a deck since the last sync, keep the note of:
 					</p>
-					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> Decks on keyforge.cards</label>
-					<label class="check"><input type="radio" name="notes.winner" value="dok"/> Decks of KeyForge</label>
+					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> @siteMark("/favicon.svg") Decks on keyforge.cards</label>
+					<label class="check"><input type="radio" name="notes.winner" value="dok"/> @siteMark(siteIcon("decksofkeyforge")) Decks of KeyForge</label>
 				</fieldset>
 				<fieldset>
 					<legend>Links on Master Vault</legend>
-					<label class="check"><input type="checkbox" name="links.dok"/> Add a Decks of KeyForge link to each deck page</label>
-					<label class="check"><input type="checkbox" name="links.kfc"/> Add a Decks link to each deck page</label>
+					<label class="check"><input type="checkbox" name="links.dok"/> @siteMark(siteIcon("decksofkeyforge")) Add a Decks of KeyForge link to each deck page</label>
+					<label class="check"><input type="checkbox" name="links.kfc"/> @siteMark("/favicon.svg") Add a Decks link to each deck page</label>
 				</fieldset>
 				<section id="amasser-mapping-section" aria-labelledby="amasser-h-mapping" hidden>
 					<h2 id="amasser-h-mapping">Which decks go where</h2>
 					<p class="hint">Pick the Master Vault accounts whose decks each account gets.</p>
 					<div id="amasser-mapping"></div>
 				</section>
-				<p id="amasser-error" class="error" role="alert" hidden></p>
 			</form>
 		</main>
 	}
+}
+
+// siteMark is the small icon of a site before its name on the settings
+// page. It is decoration: the name follows it.
+templ siteMark(src string) {
+	<img class="site-mark" src={ src } width="20" height="20" alt="" decoding="async"/>
 }
 
 // amasserAbout is the first part of the About dialog of the Amasser page.

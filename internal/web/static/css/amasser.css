@@ -171,10 +171,16 @@
   cursor: pointer;
 }
 
-.amasser-settings .error {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  background: var(--error-container);
-  color: var(--on-error-container);
+.site-mark {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0.4rem;
+  border-radius: 22%;
+  object-fit: contain;
+  vertical-align: -0.25rem;
+}
+
+.check .site-mark {
+  margin: 0 -0.1rem 0 0;
 }
