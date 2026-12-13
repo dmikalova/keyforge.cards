@@ -249,9 +249,10 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<label class="check"><input type="radio" name="notes.winner" value="dok"/> @siteMark(siteIcon("decksofkeyforge")) Decks of KeyForge</label>
 				</fieldset>
 				<fieldset>
-					<legend>Links on Master Vault</legend>
-					<label class="check"><input type="checkbox" name="links.dok"/> @siteMark(siteIcon("decksofkeyforge")) Add a Decks of KeyForge link to each deck page</label>
-					<label class="check"><input type="checkbox" name="links.kfc"/> @siteMark("/favicon.svg") Add a Decks link to each deck page</label>
+					<legend>Links</legend>
+					<label class="check"><input type="checkbox" name="links.dok"/> @siteMark(siteIcon("decksofkeyforge")) Add a Decks of KeyForge link to each Master Vault deck page</label>
+					<label class="check"><input type="checkbox" name="links.kfc"/> @siteMark("/favicon.svg") Add a Decks link to each Master Vault deck page</label>
+					<label class="check"><input type="checkbox" name="links.dokKfc"/> @siteMark("/favicon.svg") Add a Decks link to each Decks of KeyForge deck page</label>
 				</fieldset>
 				<section id="amasser-mapping-section" aria-labelledby="amasser-h-mapping" hidden>
 					<h2 id="amasser-h-mapping">Which decks go where</h2>
