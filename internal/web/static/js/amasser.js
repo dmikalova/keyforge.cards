@@ -155,20 +155,26 @@
         remove.addEventListener("click", () =>
           change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
         );
-        const src = list.dataset[`icon${a.site[0].toUpperCase()}${a.site.slice(1)}`];
-        const mark = src
-          ? el("img", { className: "site-mark", src, width: 20, height: 20, alt: "" })
-          : "";
         return el(
           "li",
           {},
-          el("span", { className: "site" }, mark, names[a.site]),
+          el("span", { className: "site" }, siteName(a.site)),
           el("span", { className: "user", textContent: a.username || a.id }),
           status,
           remove,
         );
       });
     list.replaceChildren(...(rows.length ? rows : [el("li", { textContent: "No accounts yet." })]));
+  };
+
+  // siteName is the name of a site with its icon, as on the page (site in
+  // pages.templ). The icons are on the account list.
+  const siteName = (key) => {
+    const src = $("amasser-accounts").dataset[`icon${key[0].toUpperCase()}${key.slice(1)}`];
+    const mark = src
+      ? el("img", { className: "site-mark", src, width: 20, height: 20, alt: "" })
+      : "";
+    return el("span", { className: "site-name" }, mark, names[key]);
   };
 
   const renderKfc = (accounts) => {
@@ -181,6 +187,7 @@
     }
     $("amasser-kfc").textContent = text;
     $("amasser-connect").textContent = k ? "Connect again" : "Connect";
+    $("amasser-connect").hidden = Boolean(k && !k.signedOut);
     $("amasser-disconnect").hidden = !k;
   };
 
@@ -205,7 +212,7 @@
         return el(
           "fieldset",
           {},
-          el("legend", { textContent: `${names[t.site]}: ${t.username || t.id}` }),
+          el("legend", {}, siteName(t.site), `: ${t.username || t.id}`),
           ...boxes,
         );
       }),
