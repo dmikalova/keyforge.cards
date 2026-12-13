@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-12"
+const legalDate = "2026-12-13"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "12 December 2026"
+const legalDateText = "13 December 2026"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -87,6 +87,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li>Your display name, your user name if you set one, and your card art avatar. A user name is unique, in any case.</li>
 				<li>Each sign-in method: Google, Discord or email. For each method: the user ID at the provider, the email address and whether the provider verified it, and the name that the provider gave.</li>
 				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use. We keep an ended session for 30 days more, to find a stolen token. A connection of the Amasser extension is a session too: your account page lists it, and you can end it there.</li>
+				<li>Your site roles, if an admin gave you one, such as rulings judge. The session token holds them too, so a site can check them.</li>
 				<li>Sign-in links and session tokens, only as one-way hashes.</li>
 				<li>For an email sign-in link: the email address, for one day after the link ends, to limit the emails to each address.</li>
 				<li>A log of security events and admin actions, with the user ID and no email address. It stays after you delete your account.</li>
@@ -144,6 +145,19 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				It also adds your Master Vault decks to Decks, and copies your notes
 				and tags between Decks of KeyForge and Decks, if you turn these on.
 				Disconnect ends the connection and its session.
+			</p>
+			<h2>KF Cards Discord bot</h2>
+			<p>
+				In a Discord server that adds the KF Cards bot, the bot reads the
+				messages in the channels that it can see, to find card names in
+				square brackets. It does not keep the messages. It answers with the
+				cards and mentions nobody. Discord sends each slash command to our
+				server, and the bot does not keep it either.
+			</p>
+			<p>
+				For each server, the bot keeps the server ID, whether the bracket
+				lookup is on, the card language, and the time of the last change, in
+				Postgres at Supabase. To remove the settings of a server, contact us.
 			</p>
 			<h2>Other companies</h2>
 			<p>
