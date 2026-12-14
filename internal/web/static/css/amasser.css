@@ -136,39 +136,42 @@
 }
 
 .accounts {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  width: 100%;
   margin: 0.5rem 0 0;
-  padding: 0;
+  border-collapse: collapse;
 }
 
-.accounts li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
+.accounts td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--outline-variant);
+  vertical-align: middle;
 }
 
 .accounts .site {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .accounts .user {
+  width: 100%;
   color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
-.accounts .link {
-  margin-left: auto;
+.accounts .actions {
+  padding-right: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.accounts .actions .button + .button {
+  margin-left: 0.5rem;
+}
+
+.button.small {
   min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.875rem;
 }
 
 .site-name {

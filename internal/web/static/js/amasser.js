@@ -138,33 +138,59 @@
     $("amasser-cancel").hidden = !running;
   };
 
+  // order is the order of the sites in the account table.
+  const order = ["mv", "kfc", "dok", "tco"];
+
+  // accountButton is a small button of a row of the account table.
+  const accountButton = (text, secondary, onClick) => {
+    const b = el("button", {
+      type: "button",
+      className: secondary ? "button small secondary" : "button small",
+      textContent: text,
+    });
+    b.addEventListener("click", onClick);
+    return b;
+  };
+
+  // signInAgain opens the site of an account in a new tab, or connects
+  // keyforge.cards again.
+  const signInAgain = (a) =>
+    a.site === "kfc"
+      ? $("amasser-connect").click()
+      : window.open(signIn[a.site], "_blank", "noopener");
+
   const renderAccounts = (accounts) => {
-    const list = $("amasser-accounts");
+    const body = $("amasser-accounts").tBodies[0];
     const rows = accounts
-      .filter((a) => a.site !== "kfc")
+      .filter((a) => order.includes(a.site))
+      .sort((a, b) => order.indexOf(a.site) - order.indexOf(b.site))
       .map((a) => {
-        const status = a.signedOut
-          ? el("a", {
-              href: signIn[a.site],
-              target: "_blank",
-              rel: "noopener",
-              textContent: "Sign in again",
-            })
-          : el("span", { textContent: "Signed in" });
-        const remove = el("button", { type: "button", className: "link", textContent: "Remove" });
-        remove.addEventListener("click", () =>
-          change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
+        const actions = el("td", { className: "actions" });
+        if (a.signedOut) {
+          actions.append(accountButton("Sign in again", false, () => signInAgain(a)));
+        }
+        actions.append(
+          accountButton("Remove", true, () =>
+            a.site === "kfc"
+              ? $("amasser-disconnect").click()
+              : change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
+          ),
         );
         return el(
-          "li",
+          "tr",
           {},
-          el("span", { className: "site" }, siteName(a.site)),
-          el("span", { className: "user", textContent: a.username || a.id }),
-          status,
-          remove,
+          el("td", { className: "site" }, siteName(a.site)),
+          el("td", {
+            className: "user",
+            textContent: a.username || a.id,
+          }),
+          actions,
         );
       });
-    list.replaceChildren(...(rows.length ? rows : [el("li", { textContent: "No accounts yet." })]));
+    if (rows.length === 0) {
+      rows.push(el("tr", {}, el("td", { colSpan: 3, textContent: "No accounts yet." })));
+    }
+    body.replaceChildren(...rows);
   };
 
   // siteName is the name of a site with its icon, as on the page (site in

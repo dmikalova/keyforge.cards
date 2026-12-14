@@ -194,19 +194,19 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				</section>
 				<section aria-labelledby="amasser-h-accounts">
 					<h2 id="amasser-h-accounts">Accounts</h2>
-					<p class="hint">
-						Amasser signs in to @site("mv"), @site("dok") and @site("tco") when
-						you visit them while you are signed in there. When it has no
-						sign-in for @site("dok") or @site("tco"), it opens the site in a
-						background tab for a moment before a sync.
-					</p>
-					<ul
+					<table
 						id="amasser-accounts"
 						class="accounts"
 						data-icon-mv={ siteIcon("keyforging") }
+						data-icon-kfc={ amasserSites["kfc"].Icon }
 						data-icon-dok={ siteIcon("decksofkeyforge") }
 						data-icon-tco={ siteIcon("thecrucible") }
-					></ul>
+					>
+						<thead class="mk-sr">
+							<tr><th scope="col">Site</th><th scope="col">Account</th><th scope="col">Actions</th></tr>
+						</thead>
+						<tbody></tbody>
+					</table>
 				</section>
 				<section aria-labelledby="amasser-h-kfc">
 					<h2 id="amasser-h-kfc">@site("kfc")</h2>

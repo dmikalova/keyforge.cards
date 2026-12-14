@@ -488,15 +488,16 @@ func (c *checker) amasserSettings() {
 			f.hidden ? 'no form' : 'form',
 			on('auto'), on('targets.dok'), on('targets.tco'), on('targets.kfc'), on('notes.sync'),
 			f.querySelector('[name="notes.winner"]:checked')?.value,
-			document.querySelectorAll('#amasser-accounts li').length,
-			document.querySelector('#amasser-accounts a')?.textContent,
+			[...document.querySelectorAll('#amasser-accounts tbody tr')].map(tr =>
+				tr.querySelector('.site').textContent + ':' + [...tr.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
 			document.getElementById('amasser-kfc').textContent,
 			document.getElementById('amasser-mapping-section').hidden ? 'no mapping' : 'mapping',
 			document.querySelectorAll('#amasser-mapping input').length,
 		].join(' | '));
 	}, 500))`)
-	want := "form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | 3 | Sign in again | " +
-		"Connected as ada. | mapping | 4"
+	want := "form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
+		"Master Vault:Remove,Master Vault:Remove,keyforge.cards:Remove," +
+		"Decks of KeyForge:Sign in again+Remove | Connected as ada. | mapping | 4"
 	c.expect("settings with the extension show its state", got == want, got)
 	c.shot("settings")
 
