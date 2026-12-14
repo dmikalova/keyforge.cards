@@ -158,13 +158,20 @@ templ Amasser(s *layout.Site, p layout.Page) {
 	}
 }
 
-// AmasserSettings is the settings page of the Amasser extension. The page
-// talks to the extension through the bridge of its content script
-// (amasser.js). Without the extension, it shows the store links.
-templ AmasserSettings(s *layout.Site, p layout.Page) {
+// AmasserSettings is the page of the Amasser extension, with two tabs: Sync
+// (/sync), which the toolbar button of the extension opens, and Settings
+// (/settings). The page talks to the extension through the bridge of its
+// content script (amasser.js). Without the extension, it shows the store
+// links.
+templ AmasserSettings(s *layout.Site, p layout.Page, tab string) {
 	@layout.Shell(s, p) {
 		<main class="amasser amasser-settings">
-			<h1>Amasser settings</h1>
+			<div class="amasser-glow" aria-hidden="true"></div>
+			<h1>Amasser</h1>
+			<nav class="amasser-tabs" aria-label="Amasser">
+				@amasserTab(tab, "sync", "Sync")
+				@amasserTab(tab, "settings", "Settings")
+			</nav>
 			<div id="amasser-missing" class="notice" role="status">
 				<p id="amasser-looking">Looking for the Amasser extension…</p>
 				<div id="amasser-install" hidden>
@@ -180,92 +187,112 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				</div>
 			</div>
 			<form id="amasser-form" class="settings" hidden>
-				<section aria-labelledby="amasser-h-sync">
-					<h2 id="amasser-h-sync">Sync</h2>
-					<p id="amasser-status" role="status"></p>
-					<div class="row">
-						<button type="button" id="amasser-sync" class="button">Sync now</button>
-						<button type="button" id="amasser-cancel" class="button secondary" hidden>Cancel</button>
-					</div>
-					<label class="check">
-						<input type="checkbox" name="auto"/>
-						<span>Sync on each deck scan, each day, and on each @site("mv") visit</span>
-					</label>
-				</section>
-				<section aria-labelledby="amasser-h-accounts">
-					<h2 id="amasser-h-accounts">Accounts</h2>
-					<table
-						id="amasser-accounts"
-						class="accounts"
-						data-icon-mv={ siteIcon("keyforging") }
-						data-icon-kfc={ amasserSites["kfc"].Icon }
-						data-icon-dok={ siteIcon("decksofkeyforge") }
-						data-icon-tco={ siteIcon("thecrucible") }
-					>
-						<thead class="mk-sr">
-							<tr><th scope="col">Site</th><th scope="col">Account</th><th scope="col">Actions</th></tr>
-						</thead>
-						<tbody></tbody>
-					</table>
-				</section>
-				<section aria-labelledby="amasser-h-kfc">
-					<h2 id="amasser-h-kfc">@site("kfc")</h2>
-					<p class="hint">
-						Connect your @site("kfc") account to add your decks to @site("decks")
-						and to keep these settings on your account. Amasser works without it.
-					</p>
-					<p id="amasser-kfc"></p>
-					<div class="row">
-						<button type="button" id="amasser-connect" class="button">Connect</button>
-						<button type="button" id="amasser-disconnect" class="button secondary" hidden>Disconnect</button>
-					</div>
-				</section>
-				<fieldset>
-					<legend>Copy the @site("mv") decks to</legend>
-					<label class="check"><input type="checkbox" name="targets.dok"/> <span>@site("dok")</span></label>
-					<label class="check"><input type="checkbox" name="targets.tco"/> <span>@site("tco")</span></label>
-					<label class="check"><input type="checkbox" name="targets.kfc"/> <span>@site("kfcdecks")</span></label>
-				</fieldset>
-				<fieldset>
-					<legend>Remove decks</legend>
-					<p class="hint">
-						When a deck leaves your @site("mv") accounts, Amasser can remove it
-						from the other sites too.
-					</p>
-					<label class="check"><input type="checkbox" name="remove.dok"/> <span>Remove from @site("dok")</span></label>
-					<label class="check"><input type="checkbox" name="remove.tco"/> <span>Remove from @site("tco")</span></label>
-					<label class="check"><input type="checkbox" name="remove.kfc"/> <span>Remove from @site("kfcdecks")</span></label>
-				</fieldset>
-				<fieldset>
-					<legend>Notes and tags</legend>
-					<label class="check">
-						<input type="checkbox" name="notes.sync"/>
-						<span>Copy the notes between @site("dok") and @site("decks")</span>
-					</label>
-					<label class="check">
-						<input type="checkbox" name="notes.tags"/>
-						<span>Copy the tags between @site("dok") and @site("decks")</span>
-					</label>
-					<p class="hint">
-						Tags on @site("dok") need its Patreon tier. When both sites
-						changed the note of a deck since the last sync, keep the note of:
-					</p>
-					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> <span>@site("kfcdecks")</span></label>
-					<label class="check"><input type="radio" name="notes.winner" value="dok"/> <span>@site("dok")</span></label>
-				</fieldset>
-				<fieldset>
-					<legend>Links</legend>
-					<label class="check"><input type="checkbox" name="links.dok"/> <span>Add a @site("dok") link to each @site("mv") deck page</span></label>
-					<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("decks") link to each @site("mv") deck page</span></label>
-					<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("decks") link to each @site("dok") deck page</span></label>
-				</fieldset>
-				<section id="amasser-mapping-section" aria-labelledby="amasser-h-mapping" hidden>
-					<h2 id="amasser-h-mapping">Which decks go where</h2>
-					<p class="hint">Pick the @site("mv") accounts whose decks each account gets.</p>
-					<div id="amasser-mapping"></div>
-				</section>
+				<div id="amasser-tab-sync" class="amasser-panel" hidden?={ tab != "sync" }>
+					<section aria-labelledby="amasser-h-sync">
+						<h2 id="amasser-h-sync">Sync</h2>
+						<p id="amasser-status" role="status"></p>
+						<div class="row">
+							<button type="button" id="amasser-sync" class="button">Sync now</button>
+							<button type="button" id="amasser-cancel" class="button secondary" hidden>Cancel</button>
+						</div>
+						<label class="check">
+							<input type="checkbox" name="auto"/>
+							<span>Sync on each deck scan, each day, and on each @site("mv") visit</span>
+						</label>
+					</section>
+					<section aria-labelledby="amasser-h-accounts">
+						<h2 id="amasser-h-accounts">Accounts</h2>
+						<table
+							id="amasser-accounts"
+							class="accounts"
+							data-icon-mv={ siteIcon("keyforging") }
+							data-icon-kfc={ amasserSites["kfc"].Icon }
+							data-icon-dok={ siteIcon("decksofkeyforge") }
+							data-icon-tco={ siteIcon("thecrucible") }
+						>
+							<thead class="mk-sr">
+								<tr>
+									<th scope="col">Sync</th>
+									<th scope="col">Site</th>
+									<th scope="col">Account</th>
+									<th scope="col">Actions</th>
+								</tr>
+							</thead>
+							<tbody></tbody>
+						</table>
+					</section>
+				</div>
+				<div id="amasser-tab-settings" class="amasser-panel" hidden?={ tab != "settings" }>
+					<section aria-labelledby="amasser-h-kfc">
+						<h2 id="amasser-h-kfc">@site("kfc")</h2>
+						<p class="hint">
+							Connect your @site("kfc") account to add your decks to @site("decks")
+							and to keep these settings on your account. Amasser works without it.
+						</p>
+						<p id="amasser-kfc"></p>
+						<div class="row">
+							<button type="button" id="amasser-connect" class="button">Connect</button>
+							<button type="button" id="amasser-disconnect" class="button secondary" hidden>Disconnect</button>
+						</div>
+					</section>
+					<fieldset>
+						<legend>Copy the @site("mv") decks to</legend>
+						<label class="check"><input type="checkbox" name="targets.dok"/> <span>@site("dok")</span></label>
+						<label class="check"><input type="checkbox" name="targets.tco"/> <span>@site("tco")</span></label>
+						<label class="check"><input type="checkbox" name="targets.kfc"/> <span>@site("kfcdecks")</span></label>
+					</fieldset>
+					<fieldset>
+						<legend>Remove decks</legend>
+						<p class="hint">
+							When a deck leaves your @site("mv") accounts, Amasser can remove it
+							from the other sites too.
+						</p>
+						<label class="check"><input type="checkbox" name="remove.dok"/> <span>Remove from @site("dok")</span></label>
+						<label class="check"><input type="checkbox" name="remove.tco"/> <span>Remove from @site("tco")</span></label>
+						<label class="check"><input type="checkbox" name="remove.kfc"/> <span>Remove from @site("kfcdecks")</span></label>
+					</fieldset>
+					<fieldset>
+						<legend>Notes and tags</legend>
+						<label class="check">
+							<input type="checkbox" name="notes.sync"/>
+							<span>Copy the notes between @site("dok") and @site("decks")</span>
+						</label>
+						<label class="check">
+							<input type="checkbox" name="notes.tags"/>
+							<span>Copy the tags between @site("dok") and @site("decks")</span>
+						</label>
+						<p class="hint">
+							Tags on @site("dok") need its Patreon tier. When both sites
+							changed the note of a deck since the last sync, keep the note of:
+						</p>
+						<label class="check"><input type="radio" name="notes.winner" value="kfc"/> <span>@site("kfcdecks")</span></label>
+						<label class="check"><input type="radio" name="notes.winner" value="dok"/> <span>@site("dok")</span></label>
+					</fieldset>
+					<fieldset>
+						<legend>Links</legend>
+						<label class="check"><input type="checkbox" name="links.dok"/> <span>Add a @site("dok") link to each @site("mv") deck page</span></label>
+						<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("decks") link to each @site("mv") deck page</span></label>
+						<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("decks") link to each @site("dok") deck page</span></label>
+					</fieldset>
+					<section id="amasser-mapping-section" aria-labelledby="amasser-h-mapping" hidden>
+						<h2 id="amasser-h-mapping">Which decks go where</h2>
+						<p class="hint">
+							Each row is a @site("mv") account. Tick the accounts that get its decks.
+						</p>
+						<div id="amasser-mapping" class="mapping"></div>
+					</section>
+				</div>
 			</form>
 		</main>
+	}
+}
+
+// amasserTab is a link of the tab bar of the Amasser page.
+templ amasserTab(current, tab, name string) {
+	if current == tab {
+		<a href={ templ.SafeURL("/" + tab) } aria-current="page">{ name }</a>
+	} else {
+		<a href={ templ.SafeURL("/" + tab) }>{ name }</a>
 	}
 }
 

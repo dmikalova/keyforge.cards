@@ -255,6 +255,30 @@ func TestAmasserSettingsPage(t *testing.T) {
 		}
 	}
 
+	if strings.Contains(page, `id="amasser-tab-settings" class="amasser-panel" hidden`) ||
+		!strings.Contains(page, `id="amasser-tab-sync" class="amasser-panel" hidden`) ||
+		!strings.Contains(page, `<a href="/settings" aria-current="page">Settings</a>`) {
+		t.Error("the settings page does not show the Settings tab")
+	}
+
+	w = get(t, "amasser.keyforge.cards", "/sync")
+	page = w.Body.String()
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("sync: %d", w.Code)
+	}
+
+	for _, want := range []string{
+		"<title>Amasser sync · keyforge.cards</title>",
+		`<a href="/sync" aria-current="page">Sync</a>`,
+		`id="amasser-tab-settings" class="amasser-panel" hidden`,
+		`id="amasser-tab-sync" class="amasser-panel">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the sync page has no %q", want)
+		}
+	}
+
 	if w := get(t, "keyforge.cards", "/settings"); w.Code != http.StatusNotFound {
 		t.Errorf("settings on the landing host: %d", w.Code)
 	}

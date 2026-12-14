@@ -51,15 +51,30 @@ func AmasserPage(path string) layout.Page {
 	}
 }
 
-// AmasserSettingsPage is what the Amasser settings page adds to the frame.
-// The page works only with the extension, so search engines leave it out.
+// AmasserSettingsPage is what the Amasser page adds to the frame, for its
+// Sync tab (/sync) or its Settings tab (/settings). The page works only with
+// the extension, so search engines leave it out.
 func AmasserSettingsPage(path string) layout.Page {
+	title := "Amasser settings"
+	if path == "/sync" {
+		title = "Amasser sync"
+	}
+
 	return layout.Page{
-		FullTitle: "Amasser settings · keyforge.cards",
+		FullTitle: title + " · keyforge.cards",
 		Path:      path,
-		OG:        appOG(kfui.Amasser, "Amasser settings"),
+		OG:        appOG(kfui.Amasser, title),
 		NoIndex:   true,
 	}
+}
+
+// AmasserTab returns the tab of the Amasser page at path: "sync" or "settings".
+func AmasserTab(path string) string {
+	if path == "/sync" {
+		return "sync"
+	}
+
+	return "settings"
 }
 
 // appOG returns the link preview of an app with a title: the preview image

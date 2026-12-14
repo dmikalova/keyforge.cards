@@ -512,6 +512,43 @@ func (c *checker) amasserSettings() {
 		over := c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
 		c.expect("settings have no horizontal scroll", over == "false", over)
 	}
+
+	amasserSync(c)
+}
+
+// amasserSync checks the Sync tab: the tabs, a switch for each target
+// account that saves the account as off, and the glow while a sync runs.
+func amasserSync(c *checker) {
+	if !c.open("/sync") {
+		return
+	}
+
+	got := c.eval(`new Promise(r => setTimeout(() => r([
+		document.querySelector('.amasser-tabs [aria-current]')?.textContent,
+		document.getElementById('amasser-tab-sync').hidden ? 'sync hidden' : 'sync',
+		document.getElementById('amasser-tab-settings').hidden ? 'no settings' : 'settings',
+		document.querySelectorAll('#amasser-accounts input[data-off]').length,
+		getComputedStyle(document.querySelector('.amasser-glow')).opacity,
+	].join(' | ')), 500))`)
+	c.expect(
+		"the Sync tab shows the sync and the account switches",
+		got == "Sync | sync | no settings | 2 | 0",
+		got,
+	)
+	c.shot("sync")
+
+	got = c.eval(`new Promise(r => {
+		document.querySelector('#amasser-accounts input[data-off="dok:d1"]').click();
+		setTimeout(() => r(String(document.querySelector('#amasser-accounts input[data-off="dok:d1"]').checked)), 500);
+	})`)
+	c.expect("an account switch turns the account off", got == "false", got)
+
+	got = c.eval(`new Promise(r => {
+		document.documentElement.classList.add('amasser-syncing');
+		setTimeout(() => r(getComputedStyle(document.querySelector('.amasser-glow')).opacity), 1200);
+	})`)
+	c.expect("the glow shows while a sync runs", got == "1", got)
+	c.shot("sync-glow")
 }
 
 // header checks the parts of the header, left to right.

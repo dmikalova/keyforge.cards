@@ -134,6 +134,7 @@
       parts.push(`Problem: ${s.error}`);
     }
     $("amasser-status").textContent = parts.join(" · ");
+    document.documentElement.classList.toggle("amasser-syncing", running);
     $("amasser-sync").disabled = running;
     $("amasser-cancel").hidden = !running;
   };
@@ -165,6 +166,16 @@
       .filter((a) => order.includes(a.site))
       .sort((a, b) => order.indexOf(a.site) - order.indexOf(b.site))
       .map((a) => {
+        const on = el("td", { className: "on" });
+        if (targets.includes(a.site)) {
+          const box = el("input", {
+            type: "checkbox",
+            checked: !(state && (state.settings.off || []).includes(`${a.site}:${a.id}`)),
+          });
+          box.dataset.off = `${a.site}:${a.id}`;
+          box.setAttribute("aria-label", `Sync ${names[a.site]} ${a.username || a.id}`);
+          on.append(box);
+        }
         const actions = el("td", { className: "actions" });
         if (a.signedOut) {
           actions.append(accountButton("Sign in again", false, () => signInAgain(a)));
@@ -179,6 +190,7 @@
         return el(
           "tr",
           {},
+          on,
           el("td", { className: "site" }, siteName(a.site)),
           el("td", {
             className: "user",
@@ -188,7 +200,7 @@
         );
       });
     if (rows.length === 0) {
-      rows.push(el("tr", {}, el("td", { colSpan: 3, textContent: "No accounts yet." })));
+      rows.push(el("tr", {}, el("td", { colSpan: 4, textContent: "No accounts yet." })));
     }
     body.replaceChildren(...rows);
   };
@@ -217,31 +229,47 @@
     $("amasser-disconnect").hidden = !k;
   };
 
+  // renderMapping draws the grid of the accounts: a row for each Master
+  // Vault account and a column for each target account. A ticked cell sends
+  // the decks of the row to the column.
   const renderMapping = (st) => {
     const mv = st.accounts.filter((a) => a.site === "mv");
-    const outs = st.accounts.filter((a) => targets.includes(a.site));
-    const box = $("amasser-mapping");
+    const outs = st.accounts
+      .filter((a) => targets.includes(a.site))
+      .sort((a, b) => order.indexOf(a.site) - order.indexOf(b.site));
     $("amasser-mapping-section").hidden = mv.length < 2 || outs.length === 0;
-    box.replaceChildren(
-      ...outs.map((t) => {
-        const key = `${t.site}:${t.id}`;
-        const picked = st.settings.mapping[key];
-        const boxes = mv.map((m) => {
+    const head = el(
+      "tr",
+      {},
+      el("th", { scope: "col" }, siteName("mv")),
+      ...outs.map((t) =>
+        el("th", { scope: "col" }, siteName(t.site), el("br"), t.username || t.id),
+      ),
+    );
+    const rows = mv.map((m) =>
+      el(
+        "tr",
+        {},
+        el("th", { scope: "row", textContent: m.username || m.id }),
+        ...outs.map((t) => {
+          const key = `${t.site}:${t.id}`;
+          const picked = st.settings.mapping[key];
           const input = el("input", {
             type: "checkbox",
             checked: !picked || picked.includes(m.id),
           });
+          input.setAttribute(
+            "aria-label",
+            `${names[t.site]} ${t.username || t.id} gets the decks of ${m.username || m.id}`,
+          );
           input.dataset.target = key;
           input.dataset.mv = m.id;
-          return el("label", { className: "check" }, input, ` ${m.username || m.id}`);
-        });
-        return el(
-          "fieldset",
-          {},
-          el("legend", {}, siteName(t.site), `: ${t.username || t.id}`),
-          ...boxes,
-        );
-      }),
+          return el("td", {}, input);
+        }),
+      ),
+    );
+    $("amasser-mapping").replaceChildren(
+      el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows)),
     );
   };
 
@@ -304,6 +332,9 @@
     for (const input of $("amasser-mapping").querySelectorAll("input[data-target]")) {
       (mapping[input.dataset.target] ||= []).push(...(input.checked ? [input.dataset.mv] : []));
     }
+    s.off = [...$("amasser-accounts").querySelectorAll("input[data-off]")]
+      .filter((input) => !input.checked)
+      .map((input) => input.dataset.off);
     const mvCount = state.accounts.filter((a) => a.site === "mv").length;
     s.mapping = Object.fromEntries(
       Object.entries(mapping).filter(([, ids]) => ids.length < mvCount),

@@ -147,6 +147,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /settings", s.amasserSettings)
+	mux.HandleFunc("GET /sync", s.amasserSettings)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
 	mux.HandleFunc("GET /og.jpg", s.og)
@@ -244,7 +245,7 @@ func (s *Server) amasserSettings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 
-	if err := web.AmasserSettings(site.frame, web.AmasserSettingsPage(r.URL.Path)).
+	if err := web.AmasserSettings(site.frame, web.AmasserSettingsPage(r.URL.Path), web.AmasserTab(r.URL.Path)).
 		Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
 	}
