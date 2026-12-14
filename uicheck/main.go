@@ -293,16 +293,19 @@ func (c *checker) run() {
 // landingContent checks the groups, the apps and the square previews.
 func landingContent(c *checker) {
 	got := c.eval(`(() => {
-		const groups = [...document.querySelectorAll('.group h2')].map(h => h.textContent).join('|');
-		const apps = [...document.querySelectorAll('a.app .app-name')].map(e => e.textContent).join('|');
-		const descs = [...document.querySelectorAll('a.app .app-desc')].filter(e => e.textContent.length > 10).length;
-		const community = document.querySelectorAll('.community a.community-link').length;
+		// The internal sites stay hidden from a reader who is not signed in.
+		const shown = '.group:not([hidden]) ';
+		const groups = [...document.querySelectorAll(shown + 'h2')].map(h => h.textContent).join('|');
+		const apps = [...document.querySelectorAll(shown + 'a.app .app-name')].map(e => e.textContent).join('|');
+		const descs = [...document.querySelectorAll(shown + 'a.app .app-desc')].filter(e => e.textContent.length > 10).length;
+		const community = document.querySelectorAll(shown + '.community a.community-link').length;
 		const local = document.querySelector('.group-learn .group-more a') ? 1 : 0;
-		return groups + ' / ' + apps + ' / ' + descs + ' / ' + community + ' ' + local;
+		const internal = document.querySelector('.group-internal')?.hidden ? 'internal hidden' : 'internal shown';
+		return groups + ' / ' + apps + ' / ' + descs + ' / ' + community + ' ' + local + ' / ' + internal;
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 13 0",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 13 0 / internal hidden",
 		got,
 	)
 
@@ -350,7 +353,8 @@ func landingContent(c *checker) {
 
 	// Each community link has the icon of its site, loaded, in a squircle.
 	icons := c.eval(`(() => {
-		const ls = [...document.querySelectorAll('.community a.community-link')];
+		// A lazy icon in the hidden internal section never loads.
+		const ls = [...document.querySelectorAll('.group:not([hidden]) .community a.community-link')];
 		ls.at(-1)?.scrollIntoView({block: 'center'});
 		return Promise.all(ls.map(l => new Promise(res => { const i = l.querySelector('img.site-icon'); if (!i) return res(l.textContent.trim() + ': no icon');
 			const done = () => { const r = i.getBoundingClientRect(); res(i.naturalWidth > 0 && Math.abs(r.width - r.height) < 1 && r.width >= 32 && getComputedStyle(i).borderRadius === '28%' ? 'ok' : i.src + ': ' + i.naturalWidth + ' ' + r.width); };
@@ -359,9 +363,11 @@ func landingContent(c *checker) {
 	c.expect("each community link has its site icon in a squircle", icons == "ok 13", icons)
 
 	// Each community description fits in two lines.
-	lines := c.eval(`(() => [...document.querySelectorAll('.community .app-desc')]
+	lines := c.eval(
+		`(() => [...document.querySelectorAll('.group:not([hidden]) .community .app-desc')]
 		.filter(d => d.scrollHeight > d.clientHeight + 1)
-		.map(d => d.textContent).join(' | ') || 'ok')()`)
+		.map(d => d.textContent).join(' | ') || 'ok')()`,
+	)
 	c.expect("each community description fits in two lines", lines == "ok", lines)
 
 	// At rest the fan of the Cards tile is in the square. The tile has a
@@ -411,16 +417,17 @@ const fakeAmasser = `(() => {
 	const mark = () => document.documentElement && (document.documentElement.dataset.amasser = '2.0.0');
 	if (!mark()) new MutationObserver((_, o) => { if (mark()) o.disconnect(); }).observe(document, {childList: true});
 	const st = {
-		version: '2.0.0',
+		version: '2.1.0',
+		build: '',
 		settings: {targets: {dok: true, tco: false, kfc: true}, auto: true, links: {dok: true, kfc: false},
 			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, mapping: {}, updatedAt: 1},
 		accounts: [
 			{site: 'mv', id: 'm1', username: 'ada', signedOut: false, synced: 1200},
 			{site: 'mv', id: 'm2', username: 'bob', signedOut: false, synced: 34},
-			{site: 'dok', id: 'd1', username: 'ada-dok', signedOut: true, synced: 1234},
-			{site: 'kfc', id: 'k1', username: 'ada', signedOut: false},
+			{site: 'dok', id: 'd1', username: 'ada-dok', signedOut: true, synced: 1200, expected: 1234},
+			{site: 'kfc', id: 'k1', username: 'ada', signedOut: false, synced: 1234, expected: 1234},
 		],
-		status: {state: 'idle', stage: '', started: 0, heartbeat: 0, finished: 1765500000000, error: '', decks: 1234},
+		status: {state: 'idle', stage: '', started: 0, heartbeat: 0, finished: 1765500000000, error: '', decks: 1234, account: ''},
 		log: [{at: 1765500000000, text: 'dok: 500 from /api/decks?[hidden]'}],
 	};
 	window.amasserSent = [];
@@ -430,6 +437,8 @@ const fakeAmasser = `(() => {
 		window.amasserSent.push(d.request.type);
 		if (d.request.type === 'SET_SETTINGS') st.settings = d.request.settings;
 		if (d.request.type === 'CLEAR_LOG') st.log = [];
+		if (d.request.type === 'SYNC_START') Object.assign(st.status, {state: 'running', account: 'dok:d1'});
+		if (d.request.type === 'SYNC_CANCEL') Object.assign(st.status, {state: 'idle', account: ''});
 		postMessage({source: 'amasser-ext', id: d.id, result: st}, location.origin);
 	});
 })()`
@@ -491,17 +500,19 @@ func (c *checker) amasserSettings() {
 			f.hidden ? 'no form' : 'form',
 			on('auto'), on('targets.dok'), on('targets.tco'), on('targets.kfc'), on('notes.sync'),
 			f.querySelector('[name="notes.winner"]:checked')?.value,
-			[...document.querySelectorAll('#amasser-accounts tbody tr')].map(tr =>
-				tr.querySelector('.site').textContent + ':' + tr.querySelector('.count').textContent + ':' +
-				[...tr.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
+			[...document.querySelectorAll('#amasser-accounts .account')].map(li =>
+				li.querySelector('.site').textContent + ':' + li.querySelector('.count').textContent + ':' +
+				[...li.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
 			document.getElementById('amasser-kfc').textContent,
 			document.getElementById('amasser-mapping-section').hidden ? 'no mapping' : 'mapping',
 			document.querySelectorAll('#amasser-mapping input').length,
 		].join(' | '));
 	}, 500))`)
 	want := "/sync | form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
-		"Master Vault:1,200 decks:Remove,Master Vault:34 decks:Remove,keyforge.cards::Remove," +
-		"Decks of KeyForge:1,234 decks:Sign in again+Remove | Connected as ada. | mapping | 4"
+		"Master Vault:1,200 decks:Remove,Master Vault:34 decks:Remove," +
+		"keyforge.cards:1,234 / 1,234 decks synced:Remove," +
+		"Decks of KeyForge:Signed out · 1,200 / 1,234 decks synced:Sign in again+Remove | " +
+		"Connected as ada. | mapping | 4"
 	c.expect("/settings goes to the sync page, which shows the state", got == want, got)
 	c.shot("settings")
 
@@ -564,6 +575,32 @@ func amasserSync(c *checker) {
 		setTimeout(() => r(document.getElementById('amasser-errors').hidden ? 'cleared' : 'still there'), 500);
 	})`)
 	c.expect("Clear empties the error log", got == "cleared", got)
+
+	got = c.eval(`new Promise(r => {
+		document.getElementById('amasser-sync').click();
+		setTimeout(() => {
+			const b = document.getElementById('amasser-sync');
+			const busy = document.querySelector('#amasser-accounts .account.busy');
+			r([
+				b.textContent.trim(), b.disabled ? 'disabled' : 'enabled',
+				getComputedStyle(b.querySelector('.spinner')).display === 'none' ? 'no spinner' : 'spinner',
+				document.getElementById('amasser-status').hidden ? 'no line' : 'line',
+				busy ? busy.dataset.account + (getComputedStyle(busy.querySelector('.spinner')).display === 'none' ? ' no spinner' : ' spinner') : 'none',
+			].join(' | '));
+		}, 600);
+	})`)
+	c.expect(
+		"a running sync shows Syncing with a spinner on the button and the account",
+		got == "Syncing | disabled | spinner | no line | dok:d1 spinner",
+		got,
+	)
+	c.shot("sync-running")
+
+	got = c.eval(`new Promise(r => {
+		document.getElementById('amasser-cancel').click();
+		setTimeout(() => r(document.getElementById('amasser-sync').textContent.trim()), 600);
+	})`)
+	c.expect("a cancel shows Sync now again", got == "Sync now", got)
 
 	got = c.eval(`new Promise(r => {
 		document.documentElement.classList.add('amasser-syncing');

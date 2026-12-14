@@ -249,7 +249,9 @@ func TestAmasserSettingsPage(t *testing.T) {
 		`id="amasser-form" class="settings" hidden`,
 		"Looking for the Amasser extension",
 		`<section id="amasser-errors" aria-labelledby="amasser-h-errors" hidden>`,
-		`<th scope="col">Decks</th>`,
+		`<ul id="amasser-accounts" class="accounts"`,
+		`<button type="button" id="amasser-full" class="button secondary">Full resync</button>`,
+		`<button type="button" id="amasser-reset" class="button secondary">Clear all Amasser data</button>`,
 		`name="notes.winner" value="dok"`,
 		"js/amasser.js",
 	} {
@@ -264,7 +266,7 @@ func TestAmasserSettingsPage(t *testing.T) {
 	for _, id := range []string{
 		"amasser-h-sync", "amasser-errors", "amasser-h-accounts", "amasser-h-kfc",
 		`name="targets.dok"`, "amasser-mapping-section", `name="remove.dok"`,
-		`name="notes.sync"`, `name="links.dok"`,
+		`name="notes.sync"`, `name="links.dok"`, "amasser-h-data",
 	} {
 		i := strings.Index(page, id)
 		if i < last {

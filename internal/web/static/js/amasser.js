@@ -122,24 +122,22 @@
 
   const when = (ms) => (ms ? new Date(ms).toLocaleString() : "never");
 
+  // The sync line says when the last sync ended. While a sync runs, the
+  // button says so and the account cards show which account it works on.
   const renderStatus = (s) => {
     const running = s.state === "running";
-    const parts = [
-      running ? `Syncing: ${s.stage || "starting"}` : `Last sync: ${when(s.finished)}`,
-    ];
-    if (s.decks) {
-      parts.push(`${s.decks.toLocaleString()} Master Vault decks`);
-    }
-    if (!running && s.error) {
-      parts.push(`Problem: ${s.error}`);
-    }
-    $("amasser-status").textContent = parts.join(" · ");
+    $("amasser-status").textContent = running ? "" : `Last sync: ${when(s.finished)}`;
+    $("amasser-status").hidden = running;
     document.documentElement.classList.toggle("amasser-syncing", running);
-    $("amasser-sync").disabled = running;
+    const button = $("amasser-sync");
+    button.disabled = running;
+    button.classList.toggle("busy", running);
+    button.querySelector(".label").textContent = running ? "Syncing" : "Sync now";
+    $("amasser-full").disabled = running;
     $("amasser-cancel").hidden = !running;
   };
 
-  // order is the order of the sites in the account table.
+  // order is the order of the sites in the account list.
   const order = ["mv", "kfc", "dok", "tco"];
 
   // accountButton is a small button of a row of the account table.
@@ -160,23 +158,45 @@
       ? $("amasser-connect").click()
       : window.open(signIn[a.site], "_blank", "noopener");
 
+  // count is the deck line of an account card: the decks read from a
+  // Master Vault account, or the decks that a target account has of the
+  // decks that it gets.
+  const count = (a) => {
+    if (a.synced === undefined) {
+      return "";
+    }
+    if (a.expected === undefined) {
+      return `${a.synced.toLocaleString()} decks`;
+    }
+    return `${a.synced.toLocaleString()} / ${a.expected.toLocaleString()} decks synced`;
+  };
+
+  // renderAccounts draws a card for each account: the switch, the site and
+  // the user name, the buttons, and a line with the deck counts and a
+  // spinner while the sync works on the account.
   const renderAccounts = (accounts) => {
-    const body = $("amasser-accounts").tBodies[0];
+    const status = state ? state.status : {};
     const rows = accounts
       .filter((a) => order.includes(a.site))
       .sort((a, b) => order.indexOf(a.site) - order.indexOf(b.site))
       .map((a) => {
-        const on = el("td", { className: "on" });
+        const key = `${a.site}:${a.id}`;
+        const head = el("div", { className: "head" });
         if (targets.includes(a.site)) {
           const box = el("input", {
             type: "checkbox",
-            checked: !(state && (state.settings.off || []).includes(`${a.site}:${a.id}`)),
+            className: "on",
+            checked: !(state && (state.settings.off || []).includes(key)),
           });
-          box.dataset.off = `${a.site}:${a.id}`;
+          box.dataset.off = key;
           box.setAttribute("aria-label", `Sync ${names[a.site]} ${a.username || a.id}`);
-          on.append(box);
+          head.append(box);
         }
-        const actions = el("td", { className: "actions" });
+        head.append(
+          el("span", { className: "site" }, siteName(a.site)),
+          el("span", { className: "user", textContent: a.username || a.id }),
+        );
+        const actions = el("span", { className: "actions" });
         if (a.signedOut) {
           actions.append(accountButton("Sign in again", false, () => signInAgain(a)));
         }
@@ -187,26 +207,27 @@
               : change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
           ),
         );
-        return el(
-          "tr",
-          {},
-          on,
-          el("td", { className: "site" }, siteName(a.site)),
-          el("td", {
-            className: "user",
-            textContent: a.username || a.id,
-          }),
-          el("td", {
+        head.append(actions);
+        const busy = status.state === "running" && status.account === key;
+        const line = el(
+          "div",
+          { className: "line" },
+          el("span", { className: busy ? "spinner" : "spinner off", ariaHidden: "true" }),
+          el("span", {
             className: "count",
-            textContent: a.synced === undefined ? "" : `${a.synced.toLocaleString()} decks`,
+            textContent: [a.signedOut ? "Signed out" : "", busy ? "Syncing" : "", count(a)]
+              .filter(Boolean)
+              .join(" · "),
           }),
-          actions,
         );
+        const card = el("li", { className: busy ? "account busy" : "account" }, head, line);
+        card.dataset.account = key;
+        return card;
       });
     if (rows.length === 0) {
-      rows.push(el("tr", {}, el("td", { colSpan: 5, textContent: "No accounts yet." })));
+      rows.push(el("li", { className: "account", textContent: "No accounts yet." }));
     }
-    body.replaceChildren(...rows);
+    $("amasser-accounts").replaceChildren(...rows);
   };
 
   // siteName is the name of a site with its icon, as on the page (site in
@@ -303,8 +324,64 @@
     }
   };
 
+  // minVersion is the oldest extension that has all that this page uses.
+  // An older one still works; the page asks for the update.
+  const minVersion = "2.1.0";
+
+  const older = (a, b) => {
+    const pa = a.split(".").map(Number);
+    const pb = b.split(".").map(Number);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) {
+        return (pa[i] || 0) < (pb[i] || 0);
+      }
+    }
+    return false;
+  };
+
+  // checkVersion shows a notice when the extension is older than the page,
+  // or when a local build is behind main of the Amasser repository. It
+  // never blocks the page.
+  let checked = false;
+  const checkVersion = (st) => {
+    if (checked) {
+      return;
+    }
+    checked = true;
+    const notice = $("amasser-update");
+    const show = (text) => {
+      notice.textContent = text;
+      notice.hidden = false;
+    };
+    if (older(st.version || "0", minVersion)) {
+      show(
+        `This page works best with Amasser ${minVersion} or newer, and this browser has ` +
+          `${st.version}. The browser updates extensions on its own within a day.`,
+      );
+      return;
+    }
+    if (!st.build) {
+      return;
+    }
+    const commit = st.build.replace(/-dirty$/, "");
+    fetch("https://api.github.com/repos/dmikalova/keyforge-amasser/commits/main", {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => {
+        if (c && typeof c.sha === "string" && !c.sha.startsWith(commit)) {
+          show(
+            `This local Amasser build (${commit.slice(0, 7)}) is not main ` +
+              `(${c.sha.slice(0, 7)}). Pull, run node scripts/build.ts, and reload the extension.`,
+          );
+        }
+      })
+      .catch(() => {});
+  };
+
   const render = (st) => {
     state = st;
+    checkVersion(st);
     renderStatus(st.status);
     renderAccounts(st.accounts);
     renderKfc(st.accounts);
@@ -367,6 +444,18 @@
 
   $("amasser-sync").addEventListener("click", () => {
     ask({ type: "SYNC_START", reason: "button" }).then(refresh, showError);
+  });
+  $("amasser-full").addEventListener("click", () => {
+    ask({ type: "SYNC_START", reason: "button", full: true }).then(refresh, showError);
+  });
+  $("amasser-reset").addEventListener("click", () => {
+    const sure = confirm(
+      "Clear all Amasser data in this browser? Amasser forgets your accounts, " +
+        "its settings and the record of the decks it copied.",
+    );
+    if (sure) {
+      change({ type: "RESET" });
+    }
   });
   $("amasser-cancel").addEventListener("click", () => {
     ask({ type: "SYNC_CANCEL" }).then(refresh, showError);
