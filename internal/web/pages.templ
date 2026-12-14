@@ -46,6 +46,7 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 				</section>
 			}
 			@community()
+			@internal()
 		</main>
 	}
 }
@@ -367,4 +368,41 @@ templ localTile(first bool) {
 			</span>
 		</a>
 	</li>
+}
+
+// internalLink is one internal page of keyforge.cards: a page for the
+// admins and the rulings team, not for the players.
+type internalLink struct {
+	Name, URL, Description string
+}
+
+// internalLinks are the internal pages at the end of the landing page.
+var internalLinks = []internalLink{
+	{"Rulings review", "https://learn.keyforge.cards/rulings/review", "The rulings and their history, for the judges and the editors."},
+	{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback."},
+	{"Traffic", kfui.AdminURL + "/traffic", "The page views of each site, by day."},
+	{"Roles", kfui.AdminURL + "/roles", "Give a user a site role, such as rulings judge."},
+}
+
+// internal is the section of the internal pages. The landing page is
+// cached for every reader, so the section starts hidden. The account
+// script of mklv-ui shows each [data-mk-admin] element to an admin. Each
+// page checks the sign-in itself: the section only saves a search.
+templ internal() {
+	<section class="group group-internal" aria-labelledby="internal" data-mk-admin hidden>
+		<h2 id="internal">Internal sites</h2>
+		<ul class="community community-internal">
+			for _, l := range internalLinks {
+				<li>
+					<a class="community-link" href={ templ.SafeURL(l.URL) }>
+						<img class="site-icon" src="/favicon.svg" width="48" height="48" alt="" decoding="async" loading="lazy"/>
+						<span class="community-text">
+							<span class="app-name">{ l.Name }</span>
+							<span class="app-desc">{ l.Description }</span>
+						</span>
+					</a>
+				</li>
+			}
+		</ul>
+	</section>
 }
