@@ -248,7 +248,7 @@ func TestAmasserSettingsPage(t *testing.T) {
 		`<h1 class="mk-sr">Amasser</h1>`,
 		`id="amasser-form" class="settings" hidden`,
 		"Looking for the Amasser extension",
-		`<section id="amasser-errors" aria-labelledby="amasser-h-errors">`,
+		`<details id="amasser-errors" class="sync-log">`,
 		`<ul id="amasser-accounts" class="accounts"`,
 		`<button type="button" id="amasser-reset" class="button danger">Clear all Amasser data</button>`,
 		`<dialog id="amasser-reset-dialog" class="mk-dialog" aria-labelledby="amasser-reset-title">`,

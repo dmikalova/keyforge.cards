@@ -9,7 +9,7 @@
     mv: "Master Vault",
     dok: "Decks of KeyForge",
     tco: "The Crucible Online",
-    kfc: "keyforge.cards",
+    kfc: "KF Cards",
   };
   const signIn = {
     mv: "https://www.keyforgegame.com/my-decks",
@@ -314,11 +314,14 @@
 
   // renderLog shows the log and its count of errors. It leaves the text as
   // it is when nothing changed, so a reader keeps the scroll place.
+  const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
   const renderLog = (log) => {
     const entries = log || [];
     const errors = entries.filter((e) => e.error).length;
     $("amasser-h-errors").textContent =
-      `Sync log (${entries.length} lines` + (errors ? `, ${errors} errors)` : ")");
+      `Sync log (${plural(entries.length, "line")}` +
+      (errors ? `, ${plural(errors, "error")})` : ")");
     const text = entries.length ? logText(entries) : "Nothing yet. Start a sync.";
     if ($("amasser-log").textContent !== text) {
       $("amasser-log").textContent = text;
@@ -499,7 +502,7 @@
             el(
               "span",
               {},
-              "Sign in to keyforge.cards first: ",
+              "Sign in to KF Cards first: ",
               el("a", {
                 href: `https://login.keyforge.cards/?return=${back}`,
                 textContent: "sign in",

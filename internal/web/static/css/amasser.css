@@ -270,7 +270,18 @@
   cursor: pointer;
 }
 
-.settings summary h2 {
+.sync-log {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.settings summary h3 {
+  font-size: 1rem;
+}
+
+.settings summary h2,
+.settings summary h3 {
   display: inline;
   margin: 0;
 }

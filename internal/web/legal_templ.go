@@ -212,7 +212,7 @@ func legalLinks() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"legal-links\"><a href=\"/privacy\">Privacy</a> <a href=\"/terms\">Terms of use</a> <a href=\"/\">All keyforge.cards sites</a></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"legal-links\"><a href=\"/privacy\">Privacy</a> <a href=\"/terms\">Terms of use</a> <a href=\"/\">All KF Cards sites</a></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

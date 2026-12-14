@@ -513,7 +513,7 @@ func (c *checker) amasserSettings() {
 	}, 500))`)
 	want := "/sync | form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
 		"Master Vault:1,200 decks:Resync+Remove,Master Vault:34 decks:Resync+Remove," +
-		"keyforge.cards:1,234 / 1,234 decks synced:Resync+Remove," +
+		"KF Cards:1,234 / 1,234 decks synced:Resync+Remove," +
 		"Decks of KeyForge:Signed out · 1,200 / 1,234 decks synced:Sign in again+Remove | " +
 		"Connected as ada. | mapping | 4"
 	c.expect("/settings goes to the sync page, which shows the state", got == want, got)
@@ -553,7 +553,7 @@ func amasserSync(c *checker) {
 	].join(' | ')), 500))`)
 	c.expect(
 		"the sync page has no tabs, a hidden heading, the switches and the errors",
-		got == "0 | absolute | 2 | log | Sync log (2 lines, 1 errors) | "+
+		got == "0 | absolute | 2 | log | Sync log (2 lines, 1 error) | "+
 			"2025-12-12T00:40:00.000Z ERROR dok: 500 from /api/decks?[hidden]\n"+
 			"2025-12-12T00:39:50.000Z GET decksofkeyforge.com/api/decks: 500 in 120 ms | 0",
 		got,
@@ -565,7 +565,7 @@ func amasserSync(c *checker) {
 	})()`)
 	c.expect("an account name takes one line", got == "true" || c.w.mobile, got)
 
-	c.eval(`document.querySelector('#amasser-errors details').open = true`)
+	c.eval(`document.getElementById('amasser-errors').open = true`)
 	c.shot("sync")
 
 	got = c.eval(`new Promise(r => {

@@ -106,7 +106,7 @@ templ cardFan(a kfui.App, first bool, images []string) {
 // landingAbout is the first part of the About dialog of the landing page.
 templ landingAbout() {
 	<p>
-		keyforge.cards is a set of free, fan-made sites for KeyForge players.
+		KF Cards is a set of free, fan-made sites for KeyForge players.
 		Each site is small and does one thing. The theme that you pick here is
 		the theme of every site.
 	</p>
@@ -121,7 +121,7 @@ templ Amasser(s *layout.Site, p layout.Page) {
 			<p class="tagline">
 				An unofficial browser extension that collects KeyForge decks from your
 				Master Vault accounts and syncs them to your Decks of KeyForge, The
-				Crucible Online and keyforge.cards accounts.
+				Crucible Online and KF Cards accounts.
 			</p>
 			<div class="buttons">
 				<a href="/sync" class="button" id="amasser-settings-link" hidden>Sync and settings</a>
@@ -151,7 +151,7 @@ templ Amasser(s *layout.Site, p layout.Page) {
 				<li>Option to add Decks of KeyForge and Decks links to Master Vault.</li>
 				<li>
 					Copies your notes and tags between Decks of KeyForge and Decks, and keeps
-					its settings on your keyforge.cards account.
+					its settings on your KF Cards account.
 				</li>
 			</ul>
 		</main>
@@ -197,10 +197,8 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 						<input type="checkbox" name="auto"/>
 						<span>Sync on each deck scan, each day, and on each @site("mv") visit</span>
 					</label>
-				</section>
-				<section id="amasser-errors" aria-labelledby="amasser-h-errors">
-					<details>
-						<summary><h2 id="amasser-h-errors">Sync log</h2></summary>
+					<details id="amasser-errors" class="sync-log">
+						<summary><h3 id="amasser-h-errors">Sync log</h3></summary>
 						<pre id="amasser-log" class="log"></pre>
 						<div class="row">
 							<button type="button" id="amasser-copy-log" class="button small">Copy</button>
@@ -314,9 +312,9 @@ var amasserSites = map[string]struct{ Name, Icon string }{
 	"mv":       {"Master Vault", siteIcon("keyforging")},
 	"dok":      {"Decks of KeyForge", siteIcon("decksofkeyforge")},
 	"tco":      {"The Crucible Online", siteIcon("thecrucible")},
-	"kfc":      {"keyforge.cards", "/favicon.svg"},
+	"kfc":      {"KF Cards", "/favicon.svg"},
 	"decks":    {"Decks", "/favicon.svg"},
-	"kfcdecks": {"Decks on keyforge.cards", "/favicon.svg"},
+	"kfcdecks": {"Decks on KF Cards", "/favicon.svg"},
 }
 
 // site is the name of a site with its small icon before it, on the settings
