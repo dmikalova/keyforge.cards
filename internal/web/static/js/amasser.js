@@ -133,7 +133,6 @@
     button.disabled = running;
     button.classList.toggle("busy", running);
     button.querySelector(".label").textContent = running ? "Syncing" : "Sync now";
-    $("amasser-full").disabled = running;
     $("amasser-cancel").hidden = !running;
   };
 
@@ -199,6 +198,14 @@
         const actions = el("span", { className: "actions" });
         if (a.signedOut) {
           actions.append(accountButton("Sign in again", false, () => signInAgain(a)));
+        } else {
+          const resync = accountButton("Resync", true, () =>
+            ask({ type: "SYNC_ACCOUNT", site: a.site, id: a.id }).then(refresh, showError),
+          );
+          resync.disabled = status.state === "running";
+          resync.title =
+            a.site === "mv" ? "Read all the decks again" : "Read the decks on the site again";
+          actions.append(resync);
         }
         actions.append(
           accountButton("Remove", true, () =>
@@ -326,7 +333,7 @@
 
   // minVersion is the oldest extension that has all that this page uses.
   // An older one still works; the page asks for the update.
-  const minVersion = "2.1.0";
+  const minVersion = "2.2.0";
 
   const older = (a, b) => {
     const pa = a.split(".").map(Number);
@@ -445,17 +452,15 @@
   $("amasser-sync").addEventListener("click", () => {
     ask({ type: "SYNC_START", reason: "button" }).then(refresh, showError);
   });
-  $("amasser-full").addEventListener("click", () => {
-    ask({ type: "SYNC_START", reason: "button", full: true }).then(refresh, showError);
-  });
+  // The reset asks first, in a dialog of mklv-ui.
   $("amasser-reset").addEventListener("click", () => {
-    const sure = confirm(
-      "Clear all Amasser data in this browser? Amasser forgets your accounts, " +
-        "its settings and the record of the decks it copied.",
-    );
-    if (sure) {
-      change({ type: "RESET" });
+    if (!(globalThis.mklvUI && globalThis.mklvUI.open("amasser-reset-dialog"))) {
+      $("amasser-reset-dialog").showModal();
     }
+  });
+  $("amasser-reset-yes").addEventListener("click", () => {
+    $("amasser-reset-dialog").close();
+    change({ type: "RESET" });
   });
   $("amasser-cancel").addEventListener("click", () => {
     ask({ type: "SYNC_CANCEL" }).then(refresh, showError);

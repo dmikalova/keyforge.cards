@@ -88,8 +88,16 @@
   font-weight: 600;
 }
 
+/* A legend floats into its box, so the heading of each section sits
+   inside it as the h2 of a section does. */
 .settings legend {
-  padding: 0 0.25rem;
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.settings legend + * {
+  clear: both;
 }
 
 .settings fieldset fieldset {
@@ -359,4 +367,38 @@ html.amasser-syncing .amasser-glow {
 
 .settings > .notice {
   margin: 0;
+}
+
+/* The reset clears all the data, so its buttons are in the error color. */
+.button.danger {
+  border-color: var(--error);
+  background: transparent;
+  color: var(--error);
+}
+
+.button.danger:hover {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+
+.button.danger-fill {
+  border-color: var(--error);
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+.button.danger-fill:hover {
+  background: color-mix(in srgb, var(--error-container) 85%, var(--error));
+}
+
+#amasser-reset-dialog .row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+#amasser-reset-dialog .button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }

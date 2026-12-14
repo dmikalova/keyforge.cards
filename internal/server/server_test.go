@@ -250,8 +250,8 @@ func TestAmasserSettingsPage(t *testing.T) {
 		"Looking for the Amasser extension",
 		`<section id="amasser-errors" aria-labelledby="amasser-h-errors" hidden>`,
 		`<ul id="amasser-accounts" class="accounts"`,
-		`<button type="button" id="amasser-full" class="button secondary">Full resync</button>`,
-		`<button type="button" id="amasser-reset" class="button secondary">Clear all Amasser data</button>`,
+		`<button type="button" id="amasser-reset" class="button danger">Clear all Amasser data</button>`,
+		`<dialog id="amasser-reset-dialog" class="mk-dialog" aria-labelledby="amasser-reset-title">`,
 		`name="notes.winner" value="dok"`,
 		"js/amasser.js",
 	} {
@@ -276,7 +276,7 @@ func TestAmasserSettingsPage(t *testing.T) {
 		last = i
 	}
 
-	if strings.Contains(page, "amasser-tab") {
+	if strings.Contains(page, "amasser-tab") || strings.Contains(page, "Full resync") {
 		t.Error("the sync page has tabs")
 	}
 
@@ -662,8 +662,17 @@ func TestInternalSitesByRole(t *testing.T) {
 	}
 
 	if !strings.Contains(page, `<li data-mk-role="rulings-judge rulings-editor admin" hidden>`) ||
-		strings.Count(page, `<li data-mk-role="admin" hidden>`) != 3 {
+		strings.Count(page, `<li data-mk-role="admin" hidden>`) != 1 {
 		t.Error("the internal links are not hidden by role")
+	}
+
+	// Admin comes first and holds the traffic and the roles pages.
+	admin := strings.Index(page, `href="https://admin.keyforge.cards"`)
+	rulings := strings.Index(page, `href="https://learn.keyforge.cards/rulings/review"`)
+
+	if admin < 0 || admin > rulings || strings.Contains(page, "admin.keyforge.cards/traffic") ||
+		strings.Contains(page, "admin.keyforge.cards/roles") {
+		t.Error("the internal links are not Admin, then the rulings review")
 	}
 
 	if !strings.Contains(page, `href="https://learn.keyforge.cards/rulings/review"`) {

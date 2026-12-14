@@ -191,14 +191,8 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 							<span class="spinner" aria-hidden="true"></span>
 							<span class="label">Sync now</span>
 						</button>
-						<button type="button" id="amasser-full" class="button secondary">Full resync</button>
 						<button type="button" id="amasser-cancel" class="button secondary" hidden>Cancel</button>
 					</div>
-					<p class="hint">
-						Full resync reads all your @site("mv") decks and your
-						@site("dok") and @site("tco") libraries again. Use it when a site has decks that Amasser
-						does not show.
-					</p>
 					<label class="check">
 						<input type="checkbox" name="auto"/>
 						<span>Sync on each deck scan, each day, and on each @site("mv") visit</span>
@@ -295,10 +289,25 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 						Your decks on the other sites stay.
 					</p>
 					<div class="row">
-						<button type="button" id="amasser-reset" class="button secondary">Clear all Amasser data</button>
+						<button type="button" id="amasser-reset" class="button danger">Clear all Amasser data</button>
 					</div>
 				</section>
 			</form>
+			<dialog id="amasser-reset-dialog" class="mk-dialog" aria-labelledby="amasser-reset-title">
+				<div class="mk-dialog-head">
+					<h2 id="amasser-reset-title">Clear all Amasser data?</h2>
+				</div>
+				<div class="mk-dialog-body">
+					<p>
+						Amasser forgets your accounts, its settings and the record of the decks
+						it copied, in this browser. Your decks on the other sites stay.
+					</p>
+					<div class="row">
+						<button type="button" class="button secondary" data-mk-close>Cancel</button>
+						<button type="button" id="amasser-reset-yes" class="button danger-fill">Clear all data</button>
+					</div>
+				</div>
+			</dialog>
 		</main>
 	}
 }
@@ -415,10 +424,8 @@ type internalLink struct {
 
 // internalLinks are the internal pages at the end of the landing page.
 var internalLinks = []internalLink{
-	{"Rulings review", "https://learn.keyforge.cards/rulings/review", "The rulings and their history, for the judges and the editors.", rulingsRoles},
 	{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "admin"},
-	{"Traffic", kfui.AdminURL + "/traffic", "The page views of each site, by day.", "admin"},
-	{"Roles", kfui.AdminURL + "/roles", "Give a user a site role, such as rulings judge.", "admin"},
+	{"Rulings review", "https://learn.keyforge.cards/rulings/review", "The rulings and their history, for the judges and the editors.", rulingsRoles},
 }
 
 // rulingsRoles see the rulings review. The section shows to each person who

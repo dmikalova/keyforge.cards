@@ -417,7 +417,7 @@ const fakeAmasser = `(() => {
 	const mark = () => document.documentElement && (document.documentElement.dataset.amasser = '2.0.0');
 	if (!mark()) new MutationObserver((_, o) => { if (mark()) o.disconnect(); }).observe(document, {childList: true});
 	const st = {
-		version: '2.1.0',
+		version: '2.2.0',
 		build: '',
 		settings: {targets: {dok: true, tco: false, kfc: true}, auto: true, links: {dok: true, kfc: false},
 			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, mapping: {}, updatedAt: 1},
@@ -438,6 +438,8 @@ const fakeAmasser = `(() => {
 		if (d.request.type === 'SET_SETTINGS') st.settings = d.request.settings;
 		if (d.request.type === 'CLEAR_LOG') st.log = [];
 		if (d.request.type === 'SYNC_START') Object.assign(st.status, {state: 'running', account: 'dok:d1'});
+		if (d.request.type === 'SYNC_ACCOUNT') Object.assign(st.status, {state: 'running', account: d.request.site + ':' + d.request.id});
+		if (d.request.type === 'RESET') st.accounts = [];
 		if (d.request.type === 'SYNC_CANCEL') Object.assign(st.status, {state: 'idle', account: ''});
 		postMessage({source: 'amasser-ext', id: d.id, result: st}, location.origin);
 	});
@@ -509,8 +511,8 @@ func (c *checker) amasserSettings() {
 		].join(' | '));
 	}, 500))`)
 	want := "/sync | form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
-		"Master Vault:1,200 decks:Remove,Master Vault:34 decks:Remove," +
-		"keyforge.cards:1,234 / 1,234 decks synced:Remove," +
+		"Master Vault:1,200 decks:Resync+Remove,Master Vault:34 decks:Resync+Remove," +
+		"keyforge.cards:1,234 / 1,234 decks synced:Resync+Remove," +
 		"Decks of KeyForge:Signed out · 1,200 / 1,234 decks synced:Sign in again+Remove | " +
 		"Connected as ada. | mapping | 4"
 	c.expect("/settings goes to the sync page, which shows the state", got == want, got)
@@ -601,6 +603,50 @@ func amasserSync(c *checker) {
 		setTimeout(() => r(document.getElementById('amasser-sync').textContent.trim()), 600);
 	})`)
 	c.expect("a cancel shows Sync now again", got == "Sync now", got)
+
+	got = c.eval(`new Promise(r => {
+		const card = document.querySelector('#amasser-accounts .account[data-account="mv:m2"]');
+		[...card.querySelectorAll('button')].find(b => b.textContent === 'Resync').click();
+		setTimeout(() => {
+			const busy = document.querySelector('#amasser-accounts .account.busy');
+			r([window.amasserSent.at(-2), busy?.dataset.account,
+				busy && getComputedStyle(busy.querySelector('.spinner')).display !== 'none' ? 'spinner' : 'no spinner',
+				[...document.querySelectorAll('#amasser-accounts button')].filter(b => b.textContent === 'Resync' && !b.disabled).length,
+			].join(' | '));
+		}, 600);
+	})`)
+	c.expect(
+		"Resync on a card syncs that account only, with its spinner",
+		got == "SYNC_ACCOUNT | mv:m2 | spinner | 0",
+		got,
+	)
+	c.eval(`document.getElementById('amasser-cancel').click()`)
+
+	got = c.eval(`(() => {
+		const outside = [...document.querySelectorAll('#amasser-form legend')].filter(l =>
+			l.getBoundingClientRect().top < l.parentElement.getBoundingClientRect().top + 4).map(l => l.textContent.trim());
+		return outside.join(' | ') || 'inside';
+	})()`)
+	c.expect("each section heading sits inside its box", got == "inside", got)
+
+	got = c.eval(`new Promise(r => {
+		const b = document.getElementById('amasser-reset');
+		const red = getComputedStyle(b).borderTopColor === getComputedStyle(b).color;
+		b.click();
+		setTimeout(() => {
+			const d = document.getElementById('amasser-reset-dialog');
+			const open = d.open && d.matches(':modal');
+			document.getElementById('amasser-reset-yes').click();
+			setTimeout(() => r([red ? 'red' : 'not red', open ? 'modal' : 'no modal', d.open ? 'open' : 'closed',
+				window.amasserSent.slice(-3).includes('RESET') ? 'RESET' : window.amasserSent.join(' ')].join(' | ')), 600);
+		}, 300);
+	})`)
+	c.expect(
+		"Clear all Amasser data is red and asks in a modal",
+		got == "red | modal | closed | RESET",
+		got,
+	)
+	c.shot("sync-reset")
 
 	got = c.eval(`new Promise(r => {
 		document.documentElement.classList.add('amasser-syncing');
