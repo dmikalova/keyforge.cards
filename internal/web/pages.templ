@@ -2,6 +2,7 @@ package web
 
 import (
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -374,26 +375,35 @@ templ localTile(first bool) {
 // admins and the rulings team, not for the players.
 type internalLink struct {
 	Name, URL, Description string
+	// Roles are the roles that see the link, for mklv-ui data-mk-role.
+	Roles string
 }
 
 // internalLinks are the internal pages at the end of the landing page.
 var internalLinks = []internalLink{
-	{"Rulings review", "https://learn.keyforge.cards/rulings/review", "The rulings and their history, for the judges and the editors."},
-	{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback."},
-	{"Traffic", kfui.AdminURL + "/traffic", "The page views of each site, by day."},
-	{"Roles", kfui.AdminURL + "/roles", "Give a user a site role, such as rulings judge."},
+	{"Rulings review", "https://learn.keyforge.cards/rulings/review", "The rulings and their history, for the judges and the editors.", rulingsRoles},
+	{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "admin"},
+	{"Traffic", kfui.AdminURL + "/traffic", "The page views of each site, by day.", "admin"},
+	{"Roles", kfui.AdminURL + "/roles", "Give a user a site role, such as rulings judge.", "admin"},
 }
 
+// rulingsRoles see the rulings review. The section shows to each person who
+// sees one of its links.
+const (
+	rulingsRoles  = client.RoleRulingsJudge + " " + client.RoleRulingsEditor + " admin"
+	internalRoles = rulingsRoles
+)
+
 // internal is the section of the internal pages. The landing page is
-// cached for every reader, so the section starts hidden. The account
-// script of mklv-ui shows each [data-mk-admin] element to an admin. Each
-// page checks the sign-in itself: the section only saves a search.
+// cached for every reader, so the section and each link start hidden. The
+// account script of mklv-ui shows each [data-mk-role] element to a person
+// with one of its roles. Each page checks the sign-in itself.
 templ internal() {
-	<section class="group group-internal" aria-labelledby="internal" data-mk-admin hidden>
+	<section class="group group-internal" aria-labelledby="internal" data-mk-role={ internalRoles } hidden>
 		<h2 id="internal">Internal sites</h2>
 		<ul class="community community-internal">
 			for _, l := range internalLinks {
-				<li>
+				<li data-mk-role={ l.Roles } hidden>
 					<a class="community-link" href={ templ.SafeURL(l.URL) }>
 						<img class="site-icon" src="/favicon.svg" width="48" height="48" alt="" decoding="async" loading="lazy"/>
 						<span class="community-text">

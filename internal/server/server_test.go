@@ -616,16 +616,22 @@ func TestCommunityOneList(t *testing.T) {
 	}
 }
 
-// TestInternalSitesForAdmins checks that the internal section starts hidden
-// and that the account script of mklv-ui can show it to an admin.
-func TestInternalSitesForAdmins(t *testing.T) {
+// TestInternalSitesByRole checks that the internal section and its links
+// start hidden, and that the account script of mklv-ui can show them by role.
+func TestInternalSitesByRole(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
 
 	if !strings.Contains(
 		page,
-		`<section class="group group-internal" aria-labelledby="internal" data-mk-admin hidden>`,
+		`<section class="group group-internal" aria-labelledby="internal" `+
+			`data-mk-role="rulings-judge rulings-editor admin" hidden>`,
 	) {
-		t.Error("the internal section is not hidden for admins only")
+		t.Error("the internal section is not hidden for the rulings roles and the admins")
+	}
+
+	if !strings.Contains(page, `<li data-mk-role="rulings-judge rulings-editor admin" hidden>`) ||
+		strings.Count(page, `<li data-mk-role="admin" hidden>`) != 3 {
+		t.Error("the internal links are not hidden by role")
 	}
 
 	if !strings.Contains(page, `href="https://learn.keyforge.cards/rulings/review"`) {
