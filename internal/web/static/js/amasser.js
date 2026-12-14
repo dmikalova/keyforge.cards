@@ -196,11 +196,15 @@
             className: "user",
             textContent: a.username || a.id,
           }),
+          el("td", {
+            className: "count",
+            textContent: a.synced === undefined ? "" : `${a.synced.toLocaleString()} decks`,
+          }),
           actions,
         );
       });
     if (rows.length === 0) {
-      rows.push(el("tr", {}, el("td", { colSpan: 4, textContent: "No accounts yet." })));
+      rows.push(el("tr", {}, el("td", { colSpan: 5, textContent: "No accounts yet." })));
     }
     body.replaceChildren(...rows);
   };
@@ -273,6 +277,17 @@
     );
   };
 
+  // logText is the error log as plain text, one error a line, the newest
+  // first. The extension hides the tokens before it keeps an error.
+  const logText = (log) => log.map((e) => `${new Date(e.at).toISOString()} ${e.text}`).join("\n");
+
+  const renderLog = (log) => {
+    const entries = log || [];
+    $("amasser-errors").hidden = entries.length === 0;
+    $("amasser-h-errors").textContent = `Errors (${entries.length})`;
+    $("amasser-log").textContent = logText(entries);
+  };
+
   const fields = () => form.querySelectorAll("input[name]");
 
   const read = (o, path) => path.split(".").reduce((v, k) => (v ? v[k] : undefined), o);
@@ -295,6 +310,7 @@
     renderKfc(st.accounts);
     renderSettings(st.settings);
     renderMapping(st);
+    renderLog(st.log);
     clearTimeout(poll);
     if (st.status.state === "running") {
       poll = setTimeout(refresh, 2000);
@@ -354,6 +370,18 @@
   });
   $("amasser-cancel").addEventListener("click", () => {
     ask({ type: "SYNC_CANCEL" }).then(refresh, showError);
+  });
+  $("amasser-copy-log").addEventListener("click", (e) => {
+    const button = e.currentTarget;
+    navigator.clipboard.writeText(logText((state && state.log) || [])).then(() => {
+      button.textContent = "Copied";
+      setTimeout(() => {
+        button.textContent = "Copy";
+      }, 2000);
+    }, showError);
+  });
+  $("amasser-clear-log").addEventListener("click", () => {
+    change({ type: "CLEAR_LOG" });
   });
   $("amasser-connect").addEventListener("click", () => {
     ask({ type: "CONNECT_KFC" }).then(

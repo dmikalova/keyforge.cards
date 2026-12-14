@@ -4,6 +4,10 @@
   max-width: 36rem;
 }
 
+.amasser-settings {
+  max-width: 52rem;
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -68,13 +72,8 @@
   margin-top: 1.5rem;
 }
 
-/* A tab panel adds no box: its sections are the items of the form. */
-.amasser-panel:not([hidden]) {
-  display: contents;
-}
-
-.settings section,
-.amasser-panel > fieldset {
+.settings > section,
+.settings > fieldset {
   margin: 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--outline-variant);
@@ -163,6 +162,13 @@
   overflow-wrap: anywhere;
 }
 
+.accounts .count {
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .accounts .actions {
   padding-right: 0;
   white-space: nowrap;
@@ -192,35 +198,27 @@
   vertical-align: -0.2em;
 }
 
-/* The tabs of the Amasser page, as on the admin pages. */
-.amasser-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0 0 1.25rem;
+/* The error log: a closed section, so it takes little room. */
+.settings summary {
+  cursor: pointer;
 }
 
-.amasser-tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.25rem;
-  padding: 0.35rem 0.85rem;
+.settings summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+.log {
+  max-height: 20rem;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  overflow: auto;
   border: 1px solid var(--outline-variant);
-  border-radius: 999px;
-  background: var(--surface-container);
-  color: var(--on-surface);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.amasser-tabs a:hover {
-  border-color: var(--primary);
-}
-
-.amasser-tabs a[aria-current] {
-  border-color: var(--primary);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  border-radius: 8px;
+  background: var(--surface-container-lowest);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .accounts .on {
@@ -265,12 +263,17 @@
 .amasser-glow {
   position: fixed;
   inset: 0;
+  /* A light band between the colors keeps them apart: two theme colors that
+     blend meet as a gray. */
   background: conic-gradient(
     from var(--amasser-angle),
-    color-mix(in srgb, var(--primary) 28%, transparent),
-    color-mix(in srgb, var(--tertiary) 28%, transparent),
-    color-mix(in srgb, var(--secondary) 28%, transparent),
-    color-mix(in srgb, var(--primary) 28%, transparent)
+    color-mix(in srgb, var(--primary) 30%, transparent),
+    color-mix(in srgb, white 22%, transparent),
+    color-mix(in srgb, var(--tertiary) 30%, transparent),
+    color-mix(in srgb, white 22%, transparent),
+    color-mix(in srgb, var(--secondary) 30%, transparent),
+    color-mix(in srgb, white 22%, transparent),
+    color-mix(in srgb, var(--primary) 30%, transparent)
   );
   opacity: 0;
   pointer-events: none;
@@ -279,7 +282,7 @@
 
 /* The glow comes first in the page, and the content is positioned after it,
    so the content paints over the glow. */
-.amasser-settings > :not(.amasser-glow) {
+.amasser-settings > :not(.amasser-glow, .mk-sr) {
   position: relative;
 }
 

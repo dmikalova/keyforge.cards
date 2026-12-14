@@ -52,7 +52,7 @@ func main() {
 		for _, p := range []page{
 			{
 				name: "landing", url: strings.TrimSuffix(*keyforge, "/") + "/",
-				title: "keyforge.cards", source: "https://github.com/dmikalova/keyforge.cards",
+				title: "KF Cards", source: "https://github.com/dmikalova/keyforge.cards",
 				content: landingContent,
 				legal:   true,
 			},
@@ -415,12 +415,13 @@ const fakeAmasser = `(() => {
 		settings: {targets: {dok: true, tco: false, kfc: true}, auto: true, links: {dok: true, kfc: false},
 			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, mapping: {}, updatedAt: 1},
 		accounts: [
-			{site: 'mv', id: 'm1', username: 'ada', signedOut: false},
-			{site: 'mv', id: 'm2', username: 'bob', signedOut: false},
-			{site: 'dok', id: 'd1', username: 'ada-dok', signedOut: true},
+			{site: 'mv', id: 'm1', username: 'ada', signedOut: false, synced: 1200},
+			{site: 'mv', id: 'm2', username: 'bob', signedOut: false, synced: 34},
+			{site: 'dok', id: 'd1', username: 'ada-dok', signedOut: true, synced: 1234},
 			{site: 'kfc', id: 'k1', username: 'ada', signedOut: false},
 		],
 		status: {state: 'idle', stage: '', started: 0, heartbeat: 0, finished: 1765500000000, error: '', decks: 1234},
+		log: [{at: 1765500000000, text: 'dok: 500 from /api/decks?[hidden]'}],
 	};
 	window.amasserSent = [];
 	addEventListener('message', (e) => {
@@ -428,15 +429,16 @@ const fakeAmasser = `(() => {
 		if (!d || d.source !== 'amasser-page') return;
 		window.amasserSent.push(d.request.type);
 		if (d.request.type === 'SET_SETTINGS') st.settings = d.request.settings;
+		if (d.request.type === 'CLEAR_LOG') st.log = [];
 		postMessage({source: 'amasser-ext', id: d.id, result: st}, location.origin);
 	});
 })()`
 
-// amasserSettings checks the settings page without the extension and with
-// the fake bridge, and the Settings link of the Amasser page. It ends on
-// the Amasser page.
+// amasserSettings checks the sync page without the extension and with the
+// fake bridge, and the sync link of the Amasser page. It ends on the Amasser
+// page.
 func (c *checker) amasserSettings() {
-	if !c.open("/settings") {
+	if !c.open("/sync") {
 		return
 	}
 
@@ -475,7 +477,7 @@ func (c *checker) amasserSettings() {
 	got = c.eval(
 		`new Promise(r => setTimeout(() => r(String(document.getElementById('amasser-settings-link').hidden)), 300))`,
 	)
-	c.expect("the Amasser page shows Settings with the extension", got == "false", got)
+	c.expect("the Amasser page shows the sync link with the extension", got == "false", got)
 
 	if !c.open("/settings") {
 		return
@@ -485,20 +487,22 @@ func (c *checker) amasserSettings() {
 		const f = document.getElementById('amasser-form');
 		const on = (n) => f.querySelector('[name="' + n + '"]').checked ? n : '-';
 		r([
+			location.pathname,
 			f.hidden ? 'no form' : 'form',
 			on('auto'), on('targets.dok'), on('targets.tco'), on('targets.kfc'), on('notes.sync'),
 			f.querySelector('[name="notes.winner"]:checked')?.value,
 			[...document.querySelectorAll('#amasser-accounts tbody tr')].map(tr =>
-				tr.querySelector('.site').textContent + ':' + [...tr.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
+				tr.querySelector('.site').textContent + ':' + tr.querySelector('.count').textContent + ':' +
+				[...tr.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
 			document.getElementById('amasser-kfc').textContent,
 			document.getElementById('amasser-mapping-section').hidden ? 'no mapping' : 'mapping',
 			document.querySelectorAll('#amasser-mapping input').length,
 		].join(' | '));
 	}, 500))`)
-	want := "form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
-		"Master Vault:Remove,Master Vault:Remove,keyforge.cards:Remove," +
-		"Decks of KeyForge:Sign in again+Remove | Connected as ada. | mapping | 4"
-	c.expect("settings with the extension show its state", got == want, got)
+	want := "/sync | form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
+		"Master Vault:1,200 decks:Remove,Master Vault:34 decks:Remove,keyforge.cards::Remove," +
+		"Decks of KeyForge:1,234 decks:Sign in again+Remove | Connected as ada. | mapping | 4"
+	c.expect("/settings goes to the sync page, which shows the state", got == want, got)
 	c.shot("settings")
 
 	got = c.eval(`new Promise(r => {
@@ -516,25 +520,37 @@ func (c *checker) amasserSettings() {
 	amasserSync(c)
 }
 
-// amasserSync checks the Sync tab: the tabs, a switch for each target
-// account that saves the account as off, and the glow while a sync runs.
+// amasserSync checks the parts of the sync page: a switch for each target
+// account that saves the account as off, the error log, and the glow while
+// a sync runs.
 func amasserSync(c *checker) {
 	if !c.open("/sync") {
 		return
 	}
 
 	got := c.eval(`new Promise(r => setTimeout(() => r([
-		document.querySelector('.amasser-tabs [aria-current]')?.textContent,
-		document.getElementById('amasser-tab-sync').hidden ? 'sync hidden' : 'sync',
-		document.getElementById('amasser-tab-settings').hidden ? 'no settings' : 'settings',
+		document.querySelectorAll('.amasser-tabs').length,
+		getComputedStyle(document.querySelector('h1')).position,
 		document.querySelectorAll('#amasser-accounts input[data-off]').length,
+		document.getElementById('amasser-errors').hidden ? 'no errors' : 'errors',
+		document.getElementById('amasser-h-errors').textContent,
+		document.getElementById('amasser-log').textContent,
 		getComputedStyle(document.querySelector('.amasser-glow')).opacity,
 	].join(' | ')), 500))`)
 	c.expect(
-		"the Sync tab shows the sync and the account switches",
-		got == "Sync | sync | no settings | 2 | 0",
+		"the sync page has no tabs, a hidden heading, the switches and the errors",
+		got == "0 | absolute | 2 | errors | Errors (1) | "+
+			"2025-12-12T00:40:00.000Z dok: 500 from /api/decks?[hidden] | 0",
 		got,
 	)
+
+	got = c.eval(`(() => {
+		const user = document.querySelector('#amasser-accounts .user');
+		return String(user.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(user).lineHeight));
+	})()`)
+	c.expect("an account name takes one line", got == "true" || c.w.mobile, got)
+
+	c.eval(`document.querySelector('#amasser-errors details').open = true`)
 	c.shot("sync")
 
 	got = c.eval(`new Promise(r => {
@@ -542,6 +558,12 @@ func amasserSync(c *checker) {
 		setTimeout(() => r(String(document.querySelector('#amasser-accounts input[data-off="dok:d1"]').checked)), 500);
 	})`)
 	c.expect("an account switch turns the account off", got == "false", got)
+
+	got = c.eval(`new Promise(r => {
+		document.getElementById('amasser-clear-log').click();
+		setTimeout(() => r(document.getElementById('amasser-errors').hidden ? 'cleared' : 'still there'), 500);
+	})`)
+	c.expect("Clear empties the error log", got == "cleared", got)
 
 	got = c.eval(`new Promise(r => {
 		document.documentElement.classList.add('amasser-syncing');
@@ -562,7 +584,8 @@ func (c *checker) header() {
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed' : 'not themed',
 			// On the landing page the name is the logo text, so the brand shows it once.
-			logo ? (logo.textContent === 'keyforge.cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo') : 'no logo text',
+			logo ? (logo.textContent === 'KF Cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') &&
+				logo.nextElementSibling?.classList.contains('mk-brand-sep') ? 'logo' : 'no logo') : 'no logo text',
 			h.querySelector('.mk-brand .mk-name')?.textContent.trim(),
 			h.querySelector('.mk-middle') ? 'middle' : 'empty',
 			h.querySelector('#mk-menu-button') ? 'menu' : 'no menu',
@@ -571,7 +594,7 @@ func (c *checker) header() {
 		return parts.join(' ');
 	})()`)
 	logo := "logo"
-	if c.p.title == "keyforge.cards" {
+	if c.p.title == "KF Cards" {
 		logo = "no logo text"
 	}
 

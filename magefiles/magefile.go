@@ -73,6 +73,12 @@ func templCurrent(context.Context) error {
 			return fmt.Errorf("%s has no generated file (run mage templ): %w", src, err)
 		}
 
+		// Templ prints nothing when the committed file is byte for byte
+		// what it would generate.
+		if len(fresh) == 0 {
+			continue
+		}
+
 		same, err := sameCode(fresh, committed)
 		if err != nil {
 			return fmt.Errorf("compare %s: %w", target, err)

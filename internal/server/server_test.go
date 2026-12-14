@@ -81,7 +81,7 @@ func TestLandingPage(t *testing.T) {
 
 		want := append([]string{
 			"<title>keyforge.cards: KeyForge tools, mini games and a rules guide</title>",
-			`<span class="mk-name">keyforge.cards</span>`,
+			`<span class="mk-name">KF Cards</span>`,
 			`<h2 id="learn">Play KeyForge</h2>`,
 			`<a class="app" href="https://learn.keyforge.cards/local" data-app="local">`,
 			`images/art/map/kf-map.webp`,
@@ -228,40 +228,13 @@ func TestAmasserSettingsPage(t *testing.T) {
 	page := get(t, "amasser.keyforge.cards", "/").Body.String()
 	if !strings.Contains(
 		page,
-		`<a href="/settings" class="button" id="amasser-settings-link" hidden>`,
+		`<a href="/sync" class="button" id="amasser-settings-link" hidden>`,
 	) ||
 		!strings.Contains(page, "js/amasser.js") {
-		t.Error("the Amasser page has no hidden settings link or no script")
+		t.Error("the Amasser page has no hidden sync link or no script")
 	}
 
-	w := get(t, "amasser.keyforge.cards", "/settings")
-	page = w.Body.String()
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("settings: %d", w.Code)
-	}
-
-	for _, want := range []string{
-		"<title>Amasser settings · keyforge.cards</title>",
-		`<meta name="robots" content="noindex`,
-		`<link rel="canonical" href="https://amasser.keyforge.cards/settings">`,
-		`id="amasser-form" class="settings" hidden`,
-		"Looking for the Amasser extension",
-		`name="notes.winner" value="dok"`,
-		"js/amasser.js",
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the settings page has no %q", want)
-		}
-	}
-
-	if strings.Contains(page, `id="amasser-tab-settings" class="amasser-panel" hidden`) ||
-		!strings.Contains(page, `id="amasser-tab-sync" class="amasser-panel" hidden`) ||
-		!strings.Contains(page, `<a href="/settings" aria-current="page">Settings</a>`) {
-		t.Error("the settings page does not show the Settings tab")
-	}
-
-	w = get(t, "amasser.keyforge.cards", "/sync")
+	w := get(t, "amasser.keyforge.cards", "/sync")
 	page = w.Body.String()
 
 	if w.Code != http.StatusOK {
@@ -270,24 +243,57 @@ func TestAmasserSettingsPage(t *testing.T) {
 
 	for _, want := range []string{
 		"<title>Amasser sync · keyforge.cards</title>",
-		`<a href="/sync" aria-current="page">Sync</a>`,
-		`id="amasser-tab-settings" class="amasser-panel" hidden`,
-		`id="amasser-tab-sync" class="amasser-panel">`,
+		`<meta name="robots" content="noindex`,
+		`<link rel="canonical" href="https://amasser.keyforge.cards/sync">`,
+		`<h1 class="mk-sr">Amasser</h1>`,
+		`id="amasser-form" class="settings" hidden`,
+		"Looking for the Amasser extension",
+		`<section id="amasser-errors" aria-labelledby="amasser-h-errors" hidden>`,
+		`<th scope="col">Decks</th>`,
+		`name="notes.winner" value="dok"`,
+		"js/amasser.js",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the sync page has no %q", want)
 		}
 	}
 
-	if w := get(t, "keyforge.cards", "/settings"); w.Code != http.StatusNotFound {
-		t.Errorf("settings on the landing host: %d", w.Code)
+	// The sections come in the order of use: the sync, its errors and the
+	// accounts first, the options after them.
+	last := -1
+	for _, id := range []string{
+		"amasser-h-sync", "amasser-errors", "amasser-h-accounts", "amasser-h-kfc",
+		`name="targets.dok"`, "amasser-mapping-section", `name="remove.dok"`,
+		`name="notes.sync"`, `name="links.dok"`,
+	} {
+		i := strings.Index(page, id)
+		if i < last {
+			t.Errorf("%s is out of order", id)
+		}
+
+		last = i
+	}
+
+	if strings.Contains(page, "amasser-tab") {
+		t.Error("the sync page has tabs")
+	}
+
+	w = get(t, "amasser.keyforge.cards", "/settings")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/sync" {
+		t.Errorf("settings: %d to %q", w.Code, w.Header().Get("Location"))
+	}
+
+	for _, path := range []string{"/settings", "/sync"} {
+		if w := get(t, "keyforge.cards", path); w.Code != http.StatusNotFound {
+			t.Errorf("%s on the landing host: %d", path, w.Code)
+		}
 	}
 
 	if bytes.Contains(
 		get(t, "amasser.keyforge.cards", "/sitemap.xml").Body.Bytes(),
-		[]byte("/settings"),
+		[]byte("/sync"),
 	) {
-		t.Error("the sitemap lists the settings page")
+		t.Error("the sitemap lists the sync page")
 	}
 }
 
