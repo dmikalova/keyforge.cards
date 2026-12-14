@@ -305,15 +305,24 @@
     );
   };
 
-  // logText is the error log as plain text, one error a line, the newest
-  // first. The extension hides the tokens before it keeps an error.
-  const logText = (log) => log.map((e) => `${new Date(e.at).toISOString()} ${e.text}`).join("\n");
+  // logText is the sync log as plain text, one line a step, the newest
+  // first. The extension takes the credentials out before it keeps a line.
+  const logText = (log) =>
+    log
+      .map((e) => `${new Date(e.at).toISOString()} ${e.error ? "ERROR " : ""}${e.text}`)
+      .join("\n");
 
+  // renderLog shows the log and its count of errors. It leaves the text as
+  // it is when nothing changed, so a reader keeps the scroll place.
   const renderLog = (log) => {
     const entries = log || [];
-    $("amasser-errors").hidden = entries.length === 0;
-    $("amasser-h-errors").textContent = `Errors (${entries.length})`;
-    $("amasser-log").textContent = logText(entries);
+    const errors = entries.filter((e) => e.error).length;
+    $("amasser-h-errors").textContent =
+      `Sync log (${entries.length} lines` + (errors ? `, ${errors} errors)` : ")");
+    const text = entries.length ? logText(entries) : "Nothing yet. Start a sync.";
+    if ($("amasser-log").textContent !== text) {
+      $("amasser-log").textContent = text;
+    }
   };
 
   const fields = () => form.querySelectorAll("input[name]");
@@ -333,7 +342,7 @@
 
   // minVersion is the oldest extension that has all that this page uses.
   // An older one still works; the page asks for the update.
-  const minVersion = "2.2.0";
+  const minVersion = "2.3.0";
 
   const older = (a, b) => {
     const pa = a.split(".").map(Number);

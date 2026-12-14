@@ -198,13 +198,9 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 						<span>Sync on each deck scan, each day, and on each @site("mv") visit</span>
 					</label>
 				</section>
-				<section id="amasser-errors" aria-labelledby="amasser-h-errors" hidden>
+				<section id="amasser-errors" aria-labelledby="amasser-h-errors">
 					<details>
-						<summary><h2 id="amasser-h-errors">Errors</h2></summary>
-						<p class="hint">
-							The newest errors first. Amasser hides the tokens and the passwords
-							in them, so you can copy them into a bug report.
-						</p>
+						<summary><h2 id="amasser-h-errors">Sync log</h2></summary>
 						<pre id="amasser-log" class="log"></pre>
 						<div class="row">
 							<button type="button" id="amasser-copy-log" class="button small">Copy</button>

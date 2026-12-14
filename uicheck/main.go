@@ -417,7 +417,7 @@ const fakeAmasser = `(() => {
 	const mark = () => document.documentElement && (document.documentElement.dataset.amasser = '2.0.0');
 	if (!mark()) new MutationObserver((_, o) => { if (mark()) o.disconnect(); }).observe(document, {childList: true});
 	const st = {
-		version: '2.2.0',
+		version: '2.3.0',
 		build: '',
 		settings: {targets: {dok: true, tco: false, kfc: true}, auto: true, links: {dok: true, kfc: false},
 			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, mapping: {}, updatedAt: 1},
@@ -428,7 +428,8 @@ const fakeAmasser = `(() => {
 			{site: 'kfc', id: 'k1', username: 'ada', signedOut: false, synced: 1234, expected: 1234},
 		],
 		status: {state: 'idle', stage: '', started: 0, heartbeat: 0, finished: 1765500000000, error: '', decks: 1234, account: ''},
-		log: [{at: 1765500000000, text: 'dok: 500 from /api/decks?[hidden]'}],
+		log: [{at: 1765500000000, text: 'dok: 500 from /api/decks?[hidden]', error: true},
+			{at: 1765499990000, text: 'GET decksofkeyforge.com/api/decks: 500 in 120 ms'}],
 	};
 	window.amasserSent = [];
 	addEventListener('message', (e) => {
@@ -545,15 +546,16 @@ func amasserSync(c *checker) {
 		document.querySelectorAll('.amasser-tabs').length,
 		getComputedStyle(document.querySelector('h1')).position,
 		document.querySelectorAll('#amasser-accounts input[data-off]').length,
-		document.getElementById('amasser-errors').hidden ? 'no errors' : 'errors',
+		document.getElementById('amasser-errors').hidden ? 'no log' : 'log',
 		document.getElementById('amasser-h-errors').textContent,
 		document.getElementById('amasser-log').textContent,
 		getComputedStyle(document.querySelector('.amasser-glow')).opacity,
 	].join(' | ')), 500))`)
 	c.expect(
 		"the sync page has no tabs, a hidden heading, the switches and the errors",
-		got == "0 | absolute | 2 | errors | Errors (1) | "+
-			"2025-12-12T00:40:00.000Z dok: 500 from /api/decks?[hidden] | 0",
+		got == "0 | absolute | 2 | log | Sync log (2 lines, 1 errors) | "+
+			"2025-12-12T00:40:00.000Z ERROR dok: 500 from /api/decks?[hidden]\n"+
+			"2025-12-12T00:39:50.000Z GET decksofkeyforge.com/api/decks: 500 in 120 ms | 0",
 		got,
 	)
 
@@ -574,7 +576,8 @@ func amasserSync(c *checker) {
 
 	got = c.eval(`new Promise(r => {
 		document.getElementById('amasser-clear-log').click();
-		setTimeout(() => r(document.getElementById('amasser-errors').hidden ? 'cleared' : 'still there'), 500);
+		setTimeout(() => r(document.getElementById('amasser-log').textContent.startsWith('Nothing yet') &&
+			!document.getElementById('amasser-errors').hidden ? 'cleared' : 'still there'), 500);
 	})`)
 	c.expect("Clear empties the error log", got == "cleared", got)
 

@@ -315,27 +315,22 @@
   white-space: nowrap;
 }
 
-/* While a sync runs, a slow gradient in the theme colors fades in behind
-   the page. */
-@property --amasser-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
+/* While a sync runs, the theme colors fall from the top of the page like a
+   waterfall, in a loop. The gradient starts and ends with the same color
+   and is one tile tall, so the loop has no seam. The secondary color is a
+   gray in some themes, so it is not in the glow. */
 .amasser-glow {
   position: fixed;
   inset: 0;
-  /* Two theme colors with a light band between them. The secondary color is
-     a gray in some themes, so it is not in the glow. */
-  background: conic-gradient(
-    from var(--amasser-angle),
+  background-image: linear-gradient(
+    180deg,
     color-mix(in srgb, var(--primary) 30%, transparent),
     color-mix(in srgb, white 22%, transparent),
     color-mix(in srgb, var(--tertiary) 30%, transparent),
     color-mix(in srgb, white 22%, transparent),
     color-mix(in srgb, var(--primary) 30%, transparent)
   );
+  background-size: 100% 150vh;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.8s ease;
@@ -349,12 +344,15 @@
 
 html.amasser-syncing .amasser-glow {
   opacity: 1;
-  animation: amasser-turn 12s linear infinite;
+  animation: amasser-fall 8s linear infinite;
 }
 
-@keyframes amasser-turn {
+@keyframes amasser-fall {
+  from {
+    background-position: 0 0;
+  }
   to {
-    --amasser-angle: 360deg;
+    background-position: 0 150vh;
   }
 }
 
