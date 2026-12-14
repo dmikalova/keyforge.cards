@@ -6,10 +6,10 @@ package web
 
 //lint:file-ignore SA4006 This context is only used if a nested component is present.
 
-import "github.com/a-h/templ"
-import templruntime "github.com/a-h/templ/runtime"
-
 import (
+	"github.com/a-h/templ"
+	templruntime "github.com/a-h/templ/runtime"
+
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/layout"
