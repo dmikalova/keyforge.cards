@@ -15,8 +15,17 @@ func localStubs() map[string]stub {
 	s["https://decks."+liveDomain+"/random/decklist.webp"] = pngStub(1200, 860)
 
 	for _, app := range []string{"chains", "bingo"} {
-		s["https://"+app+"."+liveDomain+"/og/tile.jpg"] = pngStub(600, 600)
-		s["https://"+app+"."+liveDomain+"/og/tile.png"] = pngStub(600, 600)
+		s["https://"+app+"."+liveDomain+"/og/tile.webp"] = pngStub(600, 600)
+		s["https://"+app+"."+liveDomain+"/og/mask.webp"] = pngStub(600, 600)
+	}
+
+	// The account page of a signed-in reader asks login and decks.
+	s["https://login."+liveDomain+"/api/me"] = stub{
+		status: 200, typ: "application/json",
+		body: []byte(`{"user":{"name":"Test Reader","username":"tester"},"identities":[]}`),
+	}
+	s["https://decks."+liveDomain+"/api/sharing"] = stub{
+		status: 200, typ: "application/json", body: []byte(`{"share":true}`),
 	}
 
 	return s

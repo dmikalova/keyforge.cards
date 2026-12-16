@@ -149,6 +149,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /settings", s.amasserSettingsMoved)
 	mux.HandleFunc("GET /sync", s.amasserSettings)
+	mux.HandleFunc("GET "+web.AccountPath, s.account)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
 	mux.HandleFunc("GET /og.webp", s.og)
@@ -249,6 +250,24 @@ func (s *Server) amasserSettings(w http.ResponseWriter, r *http.Request) {
 
 	if err := web.AmasserSettings(site.frame, web.AmasserSettingsPage()).
 		Render(r.Context(), w); err != nil {
+		s.log.Warn("render the page", "error", err)
+	}
+}
+
+// account serves the account page on keyforge.cards. The Amasser host has
+// none.
+func (s *Server) account(w http.ResponseWriter, r *http.Request) {
+	site := s.siteOf(r)
+	if site.host != web.LandingHost {
+		s.notFound().ServeHTTP(w, r)
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+
+	if err := web.Account(site.frame, web.AccountPage()).Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
 	}
 }

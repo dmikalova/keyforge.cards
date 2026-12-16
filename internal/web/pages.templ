@@ -453,3 +453,85 @@ templ internal() {
 		</ul>
 	</section>
 }
+
+// Account is the account page of keyforge.cards. The script asks login for
+// the reader and each site for its settings, with the cookie of the
+// account, and fills the sections. A reader who is not signed in sees a
+// sign-in link.
+templ Account(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="account" data-login={ accountOrigin(kfui.Login) } data-decks={ accountOrigin(kfui.Decks) } data-back={ "https://" + LandingHost + AccountPath } data-hint={ kfui.SignedInCookie }>
+			<h1>keyforge.cards Account</h1>
+			<p id="account-status" role="status">Loading your account…</p>
+			<div id="account-signin" class="account-signin" hidden>
+				<p>Sign in to see your account and the settings of each site.</p>
+				<a id="account-signin-link" class="mk-button mk-primary" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/") }>Sign in</a>
+			</div>
+			<div id="account-body" hidden>
+				<section class="account-section" aria-labelledby="account-profile-head">
+					<h2 id="account-profile-head">Profile</h2>
+					<p id="account-name" class="account-name"></p>
+					<p id="account-username" class="account-muted"></p>
+					<form id="account-name-form" class="account-form">
+						<label for="account-name-input">Display name</label>
+						<div class="account-row">
+							<input id="account-name-input" class="account-input" name="name" maxlength="64" autocomplete="nickname"/>
+							<button type="submit" class="mk-button mk-primary">Save</button>
+						</div>
+					</form>
+					<p class="account-row">
+						<a id="account-login-link" class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account") }>
+							User name, picture and sign-in methods
+						</a>
+					</p>
+				</section>
+				<section class="account-section" aria-labelledby="account-look-head">
+					<h2 id="account-look-head">Appearance</h2>
+					<p>Your theme and language apply to every keyforge.cards site.</p>
+					<div class="account-row">
+						<button type="button" class="mk-button" data-mk-open="mk-theme">Theme</button>
+						<button type="button" class="mk-button" data-mk-open="mk-lang">Language</button>
+					</div>
+				</section>
+				<section class="account-section" aria-labelledby="account-share-head">
+					<h2 id="account-share-head">Sharing</h2>
+					<p>Sharing is off until you turn it on. Each site shares only what its line says.</p>
+					<ul class="account-shares">
+						<li>
+							<label class="account-share">
+								<input type="checkbox" id="account-share-all"/>
+								<span class="account-share-name">Share all</span>
+							</label>
+						</li>
+						<li>
+							<label class="account-share">
+								<input type="checkbox" data-share="decks"/>
+								<span class="account-share-name">Decks</span>
+								<span class="account-muted">
+									Your profile page shows the decks that you marked Mine, with your user name.
+									Notes, tags and details stay private.
+								</span>
+							</label>
+						</li>
+					</ul>
+				</section>
+				<section class="account-section" aria-labelledby="account-sites-head">
+					<h2 id="account-sites-head">Site settings</h2>
+					<div class="account-row">
+						<a class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Decks) + "/account") }>Decks tags and details</a>
+						<a class="mk-button" href={ templ.SafeURL(amasserSync()) }>Amasser sync</a>
+					</div>
+				</section>
+				<section class="account-section" aria-labelledby="account-data-head">
+					<h2 id="account-data-head">Your data</h2>
+					<p>The download has the data of every site in one file. To delete the account and its data on every site, sign in again on the account page of login.</p>
+					<div class="account-row">
+						<a class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account/export") }>Download my data</a>
+						<a class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account") }>Delete my account</a>
+					</div>
+				</section>
+			</div>
+		</main>
+		<script src={ accountScript(s) } defer></script>
+	}
+}

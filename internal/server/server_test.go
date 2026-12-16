@@ -225,6 +225,39 @@ func TestAmasserPage(t *testing.T) {
 	}
 }
 
+// TestAccountPage checks the account page of keyforge.cards: its sections,
+// its script, and no page on the Amasser host.
+func TestAccountPage(t *testing.T) {
+	w := get(t, "keyforge.cards", "/account")
+	if w.Code != http.StatusOK {
+		t.Fatalf("account: %d", w.Code)
+	}
+
+	page := w.Body.String()
+	for _, want := range []string{
+		"<title>Account · keyforge.cards</title>",
+		`<meta name="robots" content="noindex`,
+		"<h1>keyforge.cards Account</h1>",
+		`data-login="https://login.keyforge.cards"`,
+		`data-decks="https://decks.keyforge.cards"`,
+		`<label for="account-name-input">Display name</label>`,
+		`data-mk-open="mk-theme"`,
+		`data-mk-open="mk-lang"`,
+		`id="account-share-all"`,
+		`data-share="decks"`,
+		`href="https://login.keyforge.cards/account/export"`,
+		"js/account.js",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the account page has no %q", want)
+		}
+	}
+
+	if w := get(t, "amasser.keyforge.cards", "/account"); w.Code != http.StatusNotFound {
+		t.Errorf("amasser account: %d, want 404", w.Code)
+	}
+}
+
 func TestAmasserSettingsPage(t *testing.T) {
 	page := get(t, "amasser.keyforge.cards", "/").Body.String()
 	if !strings.Contains(

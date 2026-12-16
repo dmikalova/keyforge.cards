@@ -221,3 +221,31 @@ func groupHeading(g kfui.Group) string {
 
 	return string(g)
 }
+
+// AccountPath is the account page of keyforge.cards: one page for the
+// account and the settings of every site.
+const AccountPath = "/account"
+
+// AccountPage is what the account page adds to the frame.
+func AccountPage() layout.Page {
+	return layout.Page{
+		FullTitle: "Account · keyforge.cards",
+		Path:      AccountPath,
+		OG:        appOG(kfui.Landing, "Account · keyforge.cards"),
+		NoIndex:   true,
+	}
+}
+
+// accountOrigin returns the origin of an app that the account page script
+// calls, from the app list of keyforge-ui.
+func accountOrigin(id string) string {
+	a, _ := kfui.AppByID(id)
+
+	return a.Origin()
+}
+
+// accountScript is the URL of the script of the account page.
+func accountScript(s *layout.Site) string { return s.Files.Asset("js/account.js") }
+
+// amasserSync is the sync page of the Amasser extension.
+func amasserSync() string { return "https://" + AmasserHost + "/sync" }

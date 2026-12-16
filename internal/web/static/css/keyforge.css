@@ -434,3 +434,80 @@ main.legal {
   padding-top: 1rem;
   border-top: 1px solid var(--outline-variant);
 }
+
+/* The account page: one column of sections, each with its buttons in a row. */
+.account {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.account-section {
+  margin-block: 1.5rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--outline-variant);
+}
+
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 0.75rem;
+}
+
+.account-form {
+  margin-block-start: 1rem;
+}
+
+.account-form label {
+  font-weight: 600;
+}
+
+.account-form .account-row {
+  margin-block-start: 0.35rem;
+}
+
+.account-input {
+  flex: 1 1 14rem;
+  min-height: 2.5rem;
+  max-width: 24rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--mk-radius, 12px);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  font: inherit;
+}
+
+.account-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.account-muted {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+
+.account-shares {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-share {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.6rem;
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.account-share .account-muted {
+  grid-column: 2;
+}
+
+.account-share-name {
+  font-weight: 600;
+}

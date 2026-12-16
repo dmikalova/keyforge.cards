@@ -278,6 +278,7 @@ func (c *checker) run() {
 
 	if c.p.legal {
 		c.legalPages()
+		c.accountPage()
 	}
 
 	// The check clears the cookies, so the reader has no sign-in hint.
@@ -311,7 +312,7 @@ func landingContent(c *checker) {
 
 	square := c.eval(`(() => {
 		const ps = [...document.querySelectorAll('a.app .preview')];
-		const tile = img => img && (img.src.includes('/static/kfui/previews/') || /\/og\/tile\.jpg(\?s=\d+&v=\d+)?$/.test(img.src)) && img.alt === '' && /-mask\.webp|\/og\/tile\.png/.test(getComputedStyle(img).maskImage);
+		const tile = img => img && (img.src.includes('/static/kfui/previews/') || /\/og\/tile\.webp(\?s=\d+&v=\d+)?$/.test(img.src)) && img.alt === '' && /-mask\.webp|\/og\/mask\.webp/.test(getComputedStyle(img).maskImage);
 		const deck = img => img && /^https:\/\/decks\.keyforge\.cards\/random\/decklist\.webp\?s=\d+$/.test(img.src) && img.alt === '' && getComputedStyle(img).maskImage === 'none';
 		const map = img => img && img.src.startsWith('https://storage.googleapis.com/') && img.src.endsWith('/images/art/map/kf-map.webp') && img.alt === '' && getComputedStyle(img).maskImage === 'none';
 		const fan = p => { const cs = [...p.querySelectorAll('.fan img.fan-card')]; return cs.length === 5 && cs.every(i => i.src.startsWith('https://storage.googleapis.com/') && i.alt === '') };
@@ -326,7 +327,7 @@ func landingContent(c *checker) {
 	)
 
 	seeds := c.eval(`(() => {
-		const seed = u => (u.match(/\/og\/tile\.(?:jpg|png)\?s=(\d+)&v=\d+/) || [])[1] || '';
+		const seed = u => (u.match(/\/og\/(?:tile|mask)\.webp\?s=(\d+)&v=\d+/) || [])[1] || '';
 		return [...document.querySelectorAll('a.app[data-app="decks"] img.preview-art, a.app[data-app="gallery"] .preview')]
 			.map(e => { if (e.classList.contains('preview-fan')) return 'ok'; if (e.classList.contains('preview-deck')) return /\/random\/decklist\.webp\?s=\d+$/.test(e.src) && getComputedStyle(e).maskImage === 'none' ? 'ok' : e.src; const i = e.matches('img') ? e : e.querySelector('img.preview-art'); if (!i) return 'no tile'; const s = seed(i.src); return s !== '' && s === seed(getComputedStyle(i).maskImage) ? 'ok' : i.src }).join(' ');
 	})()`)
@@ -844,6 +845,51 @@ func (c *checker) notFound() {
 		got,
 	)
 	c.shot("404")
+}
+
+// accountPage checks the account page: a signed-out reader gets the sign-in
+// link and no call to login; a signed-in reader gets the sections filled
+// from login and decks.
+func (c *checker) accountPage() {
+	c.clearCookies()
+
+	if !c.open("/account") {
+		return
+	}
+
+	c.wait(300 * time.Millisecond)
+	got := c.eval(`[
+		!document.getElementById('account-signin').hidden,
+		document.getElementById('account-body').hidden,
+		document.getElementById('account-signin-link').href.includes('return=')
+	].join(' / ')`)
+	c.expect("the account page asks a signed-out reader to sign in",
+		got == "true / true / true", got)
+	c.shot("account-signed-out")
+
+	// The signed-in view asks login on purpose: keep those asks out of the
+	// signed-out count.
+	before := len(*c.asks)
+	c.eval(`document.cookie = 'kf_signed_in=1; path=/'`)
+
+	if !c.open("/account") {
+		return
+	}
+
+	c.wait(500 * time.Millisecond)
+	got = c.eval(`[
+		document.getElementById('account-body').hidden,
+		document.getElementById('account-name').textContent,
+		document.getElementById('account-username').textContent,
+		document.querySelector('[data-share="decks"]').checked,
+		document.getElementById('account-share-all').checked,
+		document.documentElement.scrollWidth <= innerWidth
+	].join(' / ')`)
+	c.expect("the account page shows the account of a signed-in reader",
+		got == "false / Test Reader / @tester / true / true / true", got)
+	c.shot("account")
+	*c.asks = (*c.asks)[:before]
+	c.clearCookies()
 }
 
 // legalPages checks the privacy policy and the terms of use in dark and in
