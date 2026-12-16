@@ -87,7 +87,7 @@ func TestLandingPage(t *testing.T) {
 			`images/art/map/kf-map.webp`,
 			`<h2 id="keyforge-tools">KeyForge Tools</h2>`,
 			`<h2 id="keyforge-mini-games">KeyForge Mini Games</h2>`,
-			`<span class="app-name">Cards</span>`,
+			`<span class="app-name">Gallery</span>`,
 			`<span class="app-name">KeyFordle</span>`,
 			"<span>Source code</span></a>",
 			"https://github.com/dmikalova/keyforge.cards",
@@ -108,7 +108,8 @@ func TestLandingPage(t *testing.T) {
 					want,
 					`<img class="preview-art preview-deck" src="`+html.EscapeString(
 						u,
-					)+`" width="1200" height="860" alt=""`,
+					)+`" style="background-image:url(/static/kfui/previews/decklist-blank.jpg?v=`,
+					`" width="1200" height="860" alt=""`,
 					`<span class="preview-title" aria-hidden="true">`+a.PreviewTitle()+`</span>`,
 				)
 
@@ -579,7 +580,7 @@ func TestLandingCardFan(t *testing.T) {
 	var want strings.Builder
 	for _, u := range pool.Pick(pageSeed(t, page)) {
 		want.WriteString(
-			`<img class="fan-card" src="` + u + `" width="300" height="420" alt="" decoding="async" loading="lazy">`,
+			`<img class="fan-card" src="` + u + `" width="300" height="420" alt="">`,
 		)
 	}
 

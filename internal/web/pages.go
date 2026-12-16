@@ -73,6 +73,10 @@ func appOG(id, title string) layout.OG {
 	return o
 }
 
+// blankDecklist returns the URL of the deck list without a deck, the
+// background of the Decks tile while its image loads.
+func blankDecklist(s *layout.Site) string { return s.Files.Asset(kfui.DecklistBlankFile()) }
+
 // tileURL returns the URL of the tile picture of an app: the live tile on
 // the host of the app, or the static picture. The live tile is the tile of
 // today (Chains and Bingo) or the random tile of the seed (Cards).
@@ -149,14 +153,14 @@ func tileMask(s *layout.Site, a kfui.App, seed int) string {
 func tileImg(s *layout.Site, a kfui.App, seed int, first bool) templ.Component {
 	img, mask := html.EscapeString(tileURL(s, a, seed)), html.EscapeString(tileMask(s, a, seed))
 
-	load := `loading="lazy"`
+	load := ""
 	if first {
-		load = `fetchpriority="high"`
+		load = ` fetchpriority="high"`
 	}
 
 	return templ.Raw(`<img class="preview-art" src="` + img +
 		`" style="-webkit-mask-image:url(` + mask + `);mask-image:url(` + mask +
-		`)" width="600" height="600" alt="" decoding="async" ` + load + `>`)
+		`)" width="600" height="600" alt=""` + load + `>`)
 }
 
 // The sizes of the images of the tiles, as the attributes of their img: a

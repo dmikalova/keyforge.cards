@@ -183,6 +183,8 @@
   height: auto;
   aspect-ratio: 1200 / 860;
   border-radius: 0.886cqi;
+  background-position: center;
+  background-size: 100% 100%;
 }
 
 /* The Cards tile is a fan of card images from the bucket, like a hand of

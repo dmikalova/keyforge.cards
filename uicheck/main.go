@@ -305,7 +305,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Cards|Amasser|KeyFordle|Chains|Bingo / 8 / 13 0 / internal hidden",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Gallery|Amasser|KeyFordle|Chains|Bingo / 8 / 13 0 / internal hidden",
 		got,
 	)
 

@@ -58,13 +58,14 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 // tile shows the deck list image of a random deck instead (deckImg). The
 // name and the line of the app are the text of the link, so the picture has
 // an empty alt and the title is hidden from screen readers. The tiles of the
-// first group load at once, and the others when they come near the screen.
+// first group load first. No tile loads lazily or decodes late: a cached
+// tile then shows in the first paint and does not pop in.
 // A random tile gets the seed in the URLs of its picture and its mask, so
 // the two match.
 templ preview(s *layout.Site, a kfui.App, first bool, seed int) {
 	<span class="preview">
 		if u, ok := a.RandomDecklist(seed); ok {
-			@deckImg(u, first)
+			@deckImg(u, blankDecklist(s), first)
 		} else {
 			@tileImg(s, a, seed, first)
 		}
@@ -74,12 +75,13 @@ templ preview(s *layout.Site, a kfui.App, first bool, seed int) {
 
 // deckImg is the picture of the Decks tile: the deck list image of a
 // random deck from the Decks host, the same image as on the deck page. It
-// is a real image with its own background, so it has no mask.
-templ deckImg(u string, first bool) {
+// is a real image with its own background, so it has no mask. The blank
+// deck list is its background, so the frame shows while the image loads.
+templ deckImg(u, blank string, first bool) {
 	if first {
-		<img class="preview-art preview-deck" src={ u } width={ decklistWidth } height={ decklistHeight } alt="" decoding="async" fetchpriority="high"/>
+		<img class="preview-art preview-deck" src={ u } style={ "background-image:url(" + blank + ")" } width={ decklistWidth } height={ decklistHeight } alt="" fetchpriority="high"/>
 	} else {
-		<img class="preview-art preview-deck" src={ u } width={ decklistWidth } height={ decklistHeight } alt="" decoding="async" loading="lazy"/>
+		<img class="preview-art preview-deck" src={ u } style={ "background-image:url(" + blank + ")" } width={ decklistWidth } height={ decklistHeight } alt=""/>
 	}
 }
 
@@ -93,9 +95,9 @@ templ cardFan(a kfui.App, first bool, images []string) {
 		<span class="fan">
 			for _, u := range images {
 				if first {
-					<img class="fan-card" src={ u } width={ cardWidth } height={ cardHeight } alt="" decoding="async"/>
+					<img class="fan-card" src={ u } width={ cardWidth } height={ cardHeight } alt="" fetchpriority="high"/>
 				} else {
-					<img class="fan-card" src={ u } width={ cardWidth } height={ cardHeight } alt="" decoding="async" loading="lazy"/>
+					<img class="fan-card" src={ u } width={ cardWidth } height={ cardHeight } alt=""/>
 				}
 			}
 		</span>
@@ -394,9 +396,9 @@ templ localTile(first bool) {
 		<a class="app" href={ templ.SafeURL(localGroupsURL) } data-app="local">
 			<span class="preview">
 				if first {
-					<img class="preview-art preview-map" src={ mapImage } width="480" height="351" alt="" decoding="async" fetchpriority="high"/>
+					<img class="preview-art preview-map" src={ mapImage } width="480" height="351" alt="" fetchpriority="high"/>
 				} else {
-					<img class="preview-art preview-map" src={ mapImage } width="480" height="351" alt="" decoding="async" loading="lazy"/>
+					<img class="preview-art preview-map" src={ mapImage } width="480" height="351" alt=""/>
 				}
 				<span class="preview-title" aria-hidden="true">Local groups</span>
 			</span>
