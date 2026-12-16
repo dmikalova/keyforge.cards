@@ -326,22 +326,20 @@
   white-space: nowrap;
 }
 
-/* While a sync runs, the theme colors fall from the top of the page like a
-   waterfall, in a loop. The gradient starts and ends with the same color
-   and is one tile tall, so the loop has no seam. The secondary color is a
-   gray in some themes, so it is not in the glow. */
+/* While a sync runs, the primary and the secondary colors fall from the top
+   of the page like a waterfall, in a loop. The gradient starts and ends with
+   the same color and is one tile tall, so the loop has no seam. A tile is
+   six screens tall, so each band of color fills much of the page. */
 .amasser-glow {
   position: fixed;
   inset: 0;
   background-image: linear-gradient(
     180deg,
     color-mix(in srgb, var(--primary) 30%, transparent),
-    color-mix(in srgb, white 22%, transparent),
-    color-mix(in srgb, var(--tertiary) 30%, transparent),
-    color-mix(in srgb, white 22%, transparent),
+    color-mix(in srgb, var(--secondary) 30%, transparent),
     color-mix(in srgb, var(--primary) 30%, transparent)
   );
-  background-size: 100% 150vh;
+  background-size: 100% 600vh;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.8s ease;
@@ -355,7 +353,7 @@
 
 html.amasser-syncing .amasser-glow {
   opacity: 1;
-  animation: amasser-fall 8s linear infinite;
+  animation: amasser-fall 32s linear infinite;
 }
 
 @keyframes amasser-fall {
@@ -363,7 +361,7 @@ html.amasser-syncing .amasser-glow {
     background-position: 0 0;
   }
   to {
-    background-position: 0 150vh;
+    background-position: 0 600vh;
   }
 }
 
