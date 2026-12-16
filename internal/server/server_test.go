@@ -108,7 +108,7 @@ func TestLandingPage(t *testing.T) {
 					want,
 					`<img class="preview-art preview-deck" src="`+html.EscapeString(
 						u,
-					)+`" style="background-image:url(/static/kfui/previews/decklist-blank.jpg?v=`,
+					)+`" style="background-image:url(/static/kfui/previews/decklist-blank.webp?v=`,
 					`" width="1200" height="860" alt=""`,
 					`<span class="preview-title" aria-hidden="true">`+a.PreviewTitle()+`</span>`,
 				)
@@ -301,11 +301,11 @@ func TestAmasserSettingsPage(t *testing.T) {
 }
 
 // Each host serves its own link preview image from keyforge-ui, at the old
-// /og.jpg and at the versioned URL that its page points at.
+// /og.webp and at the versioned URL that its page points at.
 func TestLinkPreviews(t *testing.T) {
 	for host, id := range hosts {
 		app, _ := kfui.AppByID(id)
-		img := "previews/" + id + ".jpg"
+		img := "previews/" + id + ".webp"
 		versioned := "/static/" + app.PreviewFile() + "?v="
 
 		page := get(t, host, "/").Body.String()
@@ -320,10 +320,15 @@ func TestLinkPreviews(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		w := get(t, host, "/og.jpg")
-		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/jpeg" ||
+		w := get(t, host, "/og.webp")
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/webp" ||
 			!bytes.Equal(w.Body.Bytes(), want) {
-			t.Errorf("%s/og.jpg: %d %s", host, w.Code, w.Header().Get("Content-Type"))
+			t.Errorf("%s/og.webp: %d %s", host, w.Code, w.Header().Get("Content-Type"))
+		}
+
+		if w := get(t, host, "/og.jpg"); w.Code != http.StatusMovedPermanently ||
+			w.Header().Get("Location") != "/og.webp" {
+			t.Errorf("%s/og.jpg: %d %s", host, w.Code, w.Header().Get("Location"))
 		}
 
 		if w := get(

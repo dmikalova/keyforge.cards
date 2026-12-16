@@ -17,7 +17,7 @@ Any other host gets the keyforge.cards page.
 | Route              | Purpose                                              |
 | ------------------ | ---------------------------------------------------- |
 | `/`                | The page of the host's site                          |
-| `/og.jpg`          | The link preview image of the host's site            |
+| `/og.webp`         | The link preview image of the host's site            |
 | `/privacy`         | The privacy policy of all the sites (apex host only) |
 | `/terms`           | The terms of use of all the sites (apex host only)   |
 | `/favicon.svg`     | The favicon of the default theme                     |
@@ -88,8 +88,8 @@ screen its tiles are large rows, and more tiles share the row as they come.
 Each app has a square tile and its one-line description. The tile follows the
 theme and the mode of the reader: the background, the glow and the title
 (`App.PreviewTitle`) use the theme roles, and the picture of keyforge-ui
-(`App.TileFile`) lies over them with its alpha PNG (`App.TileMaskFile`) as
+(`App.TileFile`) lies over them with its alpha WebP (`App.TileMaskFile`) as
 the CSS mask. The tiles of the first group load at once, and the others
-lazily. `/og.jpg` and the `og:image` URL serve the link
+lazily. `/og.webp` and the `og:image` URL serve the link
 preview of the app from keyforge-ui. Change the images in keyforge-ui with
 `mage previews`.

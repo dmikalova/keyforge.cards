@@ -57,6 +57,7 @@ func newSite(
 		og:    frame.Files.File(og),
 		robots: robots.Handler(
 			robots.Extra("Allow: /og.jpg"),
+			robots.Extra("Allow: /og.webp"),
 			robots.Sitemap("https://"+host+sitemap.Path),
 		),
 		sitemap: sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
@@ -150,7 +151,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sync", s.amasserSettings)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
-	mux.HandleFunc("GET /og.jpg", s.og)
+	mux.HandleFunc("GET /og.webp", s.og)
+	mux.HandleFunc("GET /og.jpg", ogMoved)
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
 	mux.HandleFunc("GET "+sitemap.Path, s.serveSitemap)
@@ -267,6 +269,11 @@ func (s *Server) og(w http.ResponseWriter, r *http.Request) {
 	s.siteOf(r).og.ServeHTTP(w, r)
 }
 
+// ogMoved redirects the old JPEG preview URL, which shared links still use.
+func ogMoved(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/og.webp", http.StatusMovedPermanently)
+}
+
 func health(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = io.WriteString(w, "OK")
@@ -287,7 +294,7 @@ func (s *Server) serveSitemap(w http.ResponseWriter, r *http.Request) {
 func robotsTag(r *http.Request) string { return robots.Tag(r) }
 
 // previewFile returns the static name of the link preview of an app, from
-// keyforge-ui. /og.jpg serves it.
+// keyforge-ui. /og.webp serves it.
 func previewFile(id string) string {
 	a, _ := kfui.AppByID(id)
 

@@ -50,7 +50,8 @@ not ask it. The check fails on a request to it, local or live.
   looks right in each theme, in dark and in light.
 - **The landing page reads the app registry.** Add or rename an app in
   keyforge-ui `Apps`, not here.
-- **Keep the old URLs.** Other sites and link previews point at `/og.jpg`,
+- **Keep the old URLs.** Other sites and link previews point at `/og.jpg` (a redirect to
+  `/og.webp`),
   `/favicon.svg`, `/theme/theme.css` and `/theme/theme.js`. The theme URLs
   and the favicon serve the files of the theme bundle. The Go tests and
   `mage ui:check` check each old URL.
