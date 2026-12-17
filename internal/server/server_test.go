@@ -240,7 +240,6 @@ func TestAccountPage(t *testing.T) {
 		"<h1>keyforge.cards Account</h1>",
 		`data-login="https://login.keyforge.cards"`,
 		`data-decks="https://decks.keyforge.cards"`,
-		`<label for="account-name-input">Display name</label>`,
 		`data-mk-open="mk-theme"`,
 		`data-mk-open="mk-lang"`,
 		`id="account-share-all"`,

@@ -1513,14 +1513,14 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "\">Sign in</a></div><div id=\"account-body\" hidden><section class=\"account-section\" aria-labelledby=\"account-profile-head\"><h2 id=\"account-profile-head\">Profile</h2><div class=\"account-who\"><span id=\"account-avatar\" class=\"mk-avatar account-avatar\"><img alt=\"\" hidden></span><div><p id=\"account-name\" class=\"account-name\"></p><p id=\"account-username\" class=\"account-muted\"></p></div></div><form id=\"account-name-form\" class=\"account-form\"><label for=\"account-name-input\">Display name</label><div class=\"account-row\"><input id=\"account-name-input\" class=\"account-input\" name=\"name\" maxlength=\"64\" autocomplete=\"nickname\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div></form><form id=\"account-username-form\" class=\"account-form\"><label for=\"account-username-input\">User name</label><div class=\"account-row\"><input id=\"account-username-input\" class=\"account-input\" name=\"username\" maxlength=\"20\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div><p class=\"account-muted\">3 to 20 letters (a-z), digits, - and _. Your shared pages use it.</p></form><form id=\"account-avatar-form\" class=\"account-form\" role=\"search\"><label for=\"account-avatar-input\">Picture: search for a card</label><div class=\"account-row\"><input id=\"account-avatar-input\" class=\"account-input\" type=\"search\" name=\"q\" maxlength=\"64\" autocomplete=\"off\"> <button type=\"submit\" class=\"mk-button\">Search</button></div><ul id=\"account-avatar-results\" class=\"account-avatars\" aria-label=\"Cards for your picture\"></ul></form></section><section class=\"account-section\" aria-labelledby=\"account-methods-head\"><h2 id=\"account-methods-head\">Sign-in methods</h2><ul id=\"account-identities\" class=\"account-list\"></ul><div id=\"account-link\" hidden><h3>Add a sign-in method</h3><div id=\"account-link-options\" class=\"account-row\"></div></div></section><section class=\"account-section\" aria-labelledby=\"account-look-head\"><h2 id=\"account-look-head\">Appearance</h2><p>Your theme and language apply to every keyforge.cards site.</p><div class=\"account-row\"><button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-theme\">Theme</button> <button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-lang\">Language</button></div></section><section class=\"account-section\" aria-labelledby=\"account-share-head\"><h2 id=\"account-share-head\">Sharing</h2><p>Sharing is off until you turn it on. Each site shares only what its line says.</p><ul class=\"account-shares\"><li><label class=\"account-share\"><input type=\"checkbox\" id=\"account-share-all\"> <span class=\"account-share-name\">Share all</span></label></li><li><label class=\"account-share\"><input type=\"checkbox\" data-share=\"decks\"> <span class=\"account-share-name\">Decks</span> <span class=\"account-muted\">Your profile page shows the decks that you marked Mine, with your user name. Notes, tags and details stay private.</span></label></li></ul><p class=\"account-row\" id=\"account-profile-row\" hidden><a id=\"account-profile\" class=\"mk-button\" href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "\">Sign in</a></div><div id=\"account-body\" hidden><section class=\"account-section\" aria-labelledby=\"account-profile-head\"><h2 id=\"account-profile-head\">Profile</h2><div class=\"account-who\"><span id=\"account-avatar\" class=\"mk-avatar account-avatar\"><img alt=\"\" hidden></span><div><p id=\"account-name\" class=\"account-name\"></p></div></div><form id=\"account-username-form\" class=\"account-form\"><label for=\"account-username-input\">User name</label><div class=\"account-row\"><input id=\"account-username-input\" class=\"account-input\" name=\"username\" maxlength=\"20\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div><p class=\"account-muted\">3 to 20 letters (a-z), digits, - and _. Your shared pages use it.</p></form><form id=\"account-avatar-form\" class=\"account-form\" role=\"search\"><label for=\"account-avatar-input\">Picture: search for a card</label><div class=\"account-row\"><input id=\"account-avatar-input\" class=\"account-input\" type=\"search\" name=\"q\" maxlength=\"64\" autocomplete=\"off\"> <button type=\"submit\" class=\"mk-button\">Search</button></div><ul id=\"account-avatar-results\" class=\"account-avatars\" aria-label=\"Cards for your picture\"></ul></form></section><section class=\"account-section\" aria-labelledby=\"account-methods-head\"><h2 id=\"account-methods-head\">Sign-in methods</h2><ul id=\"account-identities\" class=\"account-list\"></ul><div id=\"account-link\" hidden><h3>Add a sign-in method</h3><div id=\"account-link-options\" class=\"account-row\"></div></div></section><section class=\"account-section\" aria-labelledby=\"account-look-head\"><h2 id=\"account-look-head\">Appearance</h2><p>Your theme and language apply to every keyforge.cards site.</p><div class=\"account-row\"><button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-theme\">Theme</button> <button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-lang\">Language</button></div></section><section class=\"account-section\" aria-labelledby=\"account-share-head\"><h2 id=\"account-share-head\">Sharing</h2><p>Sharing is off until you turn it on. Each site shares only what its line says.</p><ul class=\"account-shares\"><li><label class=\"account-share\"><input type=\"checkbox\" id=\"account-share-all\"> <span class=\"account-share-name\">Share all</span></label></li><li><label class=\"account-share\"><input type=\"checkbox\" data-share=\"decks\"> <span class=\"account-share-name\">Decks</span> <span class=\"account-muted\">Your profile page shows the decks that you marked Mine, with your user name. Notes, tags and details stay private.</span></label></li></ul><p class=\"account-row\" id=\"account-profile-row\" hidden><a id=\"account-profile\" class=\"mk-button\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var68 string
 			templ_7745c5c3_Var68, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Decks) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 542, Col: 101}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 534, Col: 101}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var68)
 			if templ_7745c5c3_Err != nil {
@@ -1533,7 +1533,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var69 string
 			templ_7745c5c3_Var69, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(amasserSync())).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 568, Col: 62}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 560, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var69)
 			if templ_7745c5c3_Err != nil {
@@ -1546,7 +1546,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var70 string
 			templ_7745c5c3_Var70, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/account/export")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 575, Col: 114}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 567, Col: 114}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var70)
 			if templ_7745c5c3_Err != nil {
@@ -1559,7 +1559,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var71 string
 			templ_7745c5c3_Var71, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 597, Col: 116}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 589, Col: 116}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var71)
 			if templ_7745c5c3_Err != nil {
@@ -1572,7 +1572,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var72 string
 			templ_7745c5c3_Var72, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accountScript(s)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 602, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 594, Col: 32}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var72)
 			if templ_7745c5c3_Err != nil {

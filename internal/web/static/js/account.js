@@ -140,24 +140,13 @@
   const profile = (data) => {
     me = data;
     const user = data.user || {};
-    $("account-name").textContent = user.name || "No name";
-    $("account-username").textContent = user.username ? "@" + user.username : "No user name yet";
-    $("account-name-input").value = user.name || "";
+    $("account-name").textContent = user.username || user.name || "No name";
     $("account-username-input").value = user.username || "";
     showAvatar(user.avatar);
     profileLink(user.username);
     identities();
     if (data.urls && data.urls.reauth) $("account-reauth-link").href = data.urls.reauth;
   };
-
-  $("account-name-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = $("account-name-input").value.trim();
-    const r = await call(login + "/api/me", { method: "PATCH", ...json({ name }) });
-    if (!r.ok) return say("The name was not saved. Try again.");
-    $("account-name").textContent = (await r.json()).name || name;
-    say("Name saved.");
-  });
 
   const usernameErrors = {
     ubad: "A user name has 3 to 20 letters (a-z), digits, - and _, and starts with a letter or a digit.",
@@ -171,7 +160,7 @@
     const r = await call(login + "/api/me/username", { method: "PUT", ...json({ username }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) return say(usernameErrors[body.error] || "The user name was not saved. Try again.");
-    $("account-username").textContent = "@" + body.username;
+    $("account-name").textContent = body.username;
     profileLink(body.username);
     say("Your user name is saved.");
   });

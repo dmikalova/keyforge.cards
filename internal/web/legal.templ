@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-16"
+const legalDate = "2026-12-17"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "16 December 2026"
+const legalDateText = "17 December 2026"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -59,7 +59,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li><strong>Learn:</strong> the guide chapters that you finished. If you ask for the groups near you, your location stays in your browser. The page sorts the groups there and sends nothing.</li>
 				<li><strong>Cards:</strong> the card size that you chose, and whether you saw the quick examples of the first visit or chose to see them on each visit.</li>
 				<li><strong>Cards and Decks:</strong> the order of the values in the search filters.</li>
-				<li><strong>All sites, after you sign in:</strong> the last known sign-in state in <code>mk-account</code>: your display name, the address of your avatar image, whether you are an admin, and whether you have an email or a Discord sign-in. The header uses it to show your avatar at once. Sign out clears it, and so does a visit after your session ends.</li>
+				<li><strong>All sites, after you sign in:</strong> the last known sign-in state in <code>mk-account</code>: your user name, the address of your avatar image, whether you are an admin, and whether you have an email or a Discord sign-in. The header uses it to show your avatar at once. Sign out clears it, and so does a visit after your session ends.</li>
 				<li><strong>KeyFordle, Chains and Bingo:</strong> a mark for the day in the session storage, so that the page loads again only once when your day changes.</li>
 			</ul>
 			<p>KeyFordle and Chains send your guesses to the server to check them. KeyFordle also sends your past results to show your stats. The server does not keep them.</p>
@@ -84,7 +84,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			</p>
 			<p>For an account, we keep:</p>
 			<ul>
-				<li>Your display name, your user name if you set one, and your card art avatar. A user name is unique, in any case.</li>
+				<li>Your user name and your card art avatar. A user name is unique, in any case.</li>
 				<li>Your settings for every site, when you change them while signed in: your theme, your dark or light mode, and whether the search help of the Cards site opens on each visit. They follow you to each browser where you sign in. The data download has them.</li>
 				<li>Each sign-in method: Google, Discord or email. For each method: the user ID at the provider, the email address and whether the provider verified it, and the name that the provider gave.</li>
 				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use. We keep an ended session for 30 days more, to find a stolen token. A connection of the Amasser extension is a session too: your account page lists it, and you can end it there.</li>
@@ -119,13 +119,13 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<ul>
 				<li>The decks that you claim as yours, and where each claim comes from: the Mine button or the Amasser extension.</li>
 				<li>Your notes and your tags on decks. Only you see them.</li>
-				<li>Your sharing setting, and your display name and user name as they were at your last change.</li>
+				<li>Your sharing setting, and your user name as it was at your last change.</li>
 				<li>If you connect the Amasser extension: the settings of the extension.</li>
 			</ul>
 			<p>
 				Sharing is off until you turn it on, and it needs a user name.
-				With sharing on, anyone can see your user name, your display
-				name and your claimed decks, on your profile page and on the
+				With sharing on, anyone can see your user name and your
+				claimed decks, on your profile page and on the
 				pages of these decks. Your notes and your tags stay private.
 				The deck data is in Postgres at Supabase.
 			</p>

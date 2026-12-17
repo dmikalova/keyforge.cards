@@ -888,13 +888,12 @@ func (c *checker) accountPage() {
 	got = c.eval(`[
 		document.getElementById('account-body').hidden,
 		document.getElementById('account-name').textContent,
-		document.getElementById('account-username').textContent,
 		document.querySelector('[data-share="decks"]').checked,
 		document.getElementById('account-share-all').checked,
 		document.documentElement.scrollWidth <= innerWidth
 	].join(' / ')`)
 	c.expect("the account page shows the account of a signed-in reader",
-		got == "false / Test Reader / @tester / true / true / true", got)
+		got == "false / tester / true / true / true", got)
 
 	got = c.eval(`[
 		document.querySelectorAll('#account-identities .account-item').length,
@@ -952,7 +951,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-16 | /privacy /terms / | " + mode
+			want := l.h1 + " | 2026-12-17 | /privacy /terms / | " + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {
