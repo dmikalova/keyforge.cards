@@ -245,6 +245,12 @@ func TestAccountPage(t *testing.T) {
 		`data-mk-open="mk-lang"`,
 		`id="account-share-all"`,
 		`data-share="decks"`,
+		`<label for="account-username-input">User name</label>`,
+		`<label for="account-avatar-input">`,
+		`id="account-identities"`,
+		`id="account-tags"`,
+		`<label for="account-field-input">New detail</label>`,
+		`data-act="delete-account"`,
 		`href="https://login.keyforge.cards/account/export"`,
 		"js/account.js",
 	} {

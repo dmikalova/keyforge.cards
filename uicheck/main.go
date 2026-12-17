@@ -887,6 +887,31 @@ func (c *checker) accountPage() {
 	].join(' / ')`)
 	c.expect("the account page shows the account of a signed-in reader",
 		got == "false / Test Reader / @tester / true / true / true", got)
+
+	got = c.eval(`[
+		document.querySelectorAll('#account-identities .account-item').length,
+		document.querySelectorAll('#account-link-options > *').length,
+		document.querySelector('#account-tags .account-chip')?.textContent,
+		document.querySelector('#account-fields strong')?.textContent,
+		document.getElementById('account-decks-count').textContent,
+		[...document.querySelectorAll('.account-confirm, #account-reauth')].every((x) => x.offsetParent === null)
+	].join(' / ')`)
+	c.expect("the account page lists the sign-in methods, the tags and the details",
+		got == "2 / 2 / combo / Wins / You marked 3 decks Mine. / true", got)
+
+	// Each row action is an icon button of at least 24 px, and a remove asks
+	// in the row.
+	got = c.eval(`(() => {
+		const b = [...document.querySelectorAll('#account-tags .mk-icon-btn')];
+		const small = b.some((x) => x.getBoundingClientRect().height < 24);
+		b[1].click();
+		const li = document.querySelector('#account-tags li');
+		const asked = li.textContent.includes('Remove the tag combo');
+		[...li.querySelectorAll('button')].find((x) => x.textContent === 'Cancel').click();
+		return [b.length, small, asked, !!li.querySelector('.account-chip')].join(' / ');
+	})()`)
+	c.expect("the tag row asks before a remove and Cancel puts the row back",
+		got == "2 / false / true / true", got)
 	c.shot("account")
 	*c.asks = (*c.asks)[:before]
 	c.clearCookies()

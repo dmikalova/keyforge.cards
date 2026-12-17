@@ -22,7 +22,17 @@ func localStubs() map[string]stub {
 	// The account page of a signed-in reader asks login and decks.
 	s["https://login."+liveDomain+"/api/me"] = stub{
 		status: 200, typ: "application/json",
-		body: []byte(`{"user":{"name":"Test Reader","username":"tester"},"identities":[]}`),
+		body: []byte(`{"user":{"name":"Test Reader","username":"tester"},` +
+			`"identities":[{"id":"i1","provider":"google","label":"Google","email":"t@example.com"},` +
+			`{"id":"i2","provider":"discord","label":"Discord"}],` +
+			`"linkOptions":[{"id":"github","label":"GitHub","start":"https://login.` + liveDomain +
+			`/start/github"}],"email":true,` +
+			`"urls":{"linkEmail":"https://login.` + liveDomain + `/link/email"}}`),
+	}
+	s["https://decks."+liveDomain+"/api/account"] = stub{
+		status: 200, typ: "application/json",
+		body: []byte(`{"share":true,"decks":3,"tags":[{"name":"combo","decks":2}],` +
+			`"fields":[{"name":"wins","label":"Wins","number":true,"decks":1}]}`),
 	}
 	s["https://decks."+liveDomain+"/api/sharing"] = stub{
 		status: 200, typ: "application/json", body: []byte(`{"share":true}`),

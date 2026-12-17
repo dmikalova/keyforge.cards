@@ -470,8 +470,13 @@ templ Account(s *layout.Site, p layout.Page) {
 			<div id="account-body" hidden>
 				<section class="account-section" aria-labelledby="account-profile-head">
 					<h2 id="account-profile-head">Profile</h2>
-					<p id="account-name" class="account-name"></p>
-					<p id="account-username" class="account-muted"></p>
+					<div class="account-who">
+						<span id="account-avatar" class="mk-avatar account-avatar"><img alt="" hidden/></span>
+						<div>
+							<p id="account-name" class="account-name"></p>
+							<p id="account-username" class="account-muted"></p>
+						</div>
+					</div>
 					<form id="account-name-form" class="account-form">
 						<label for="account-name-input">Display name</label>
 						<div class="account-row">
@@ -479,11 +484,30 @@ templ Account(s *layout.Site, p layout.Page) {
 							<button type="submit" class="mk-button mk-primary">Save</button>
 						</div>
 					</form>
-					<p class="account-row">
-						<a id="account-login-link" class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account") }>
-							User name, picture and sign-in methods
-						</a>
-					</p>
+					<form id="account-username-form" class="account-form">
+						<label for="account-username-input">User name</label>
+						<div class="account-row">
+							<input id="account-username-input" class="account-input" name="username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false"/>
+							<button type="submit" class="mk-button mk-primary">Save</button>
+						</div>
+						<p class="account-muted">3 to 20 letters (a-z), digits, - and _. Your shared pages use it.</p>
+					</form>
+					<form id="account-avatar-form" class="account-form" role="search">
+						<label for="account-avatar-input">Picture: search for a card</label>
+						<div class="account-row">
+							<input id="account-avatar-input" class="account-input" type="search" name="q" maxlength="64" autocomplete="off"/>
+							<button type="submit" class="mk-button">Search</button>
+						</div>
+						<ul id="account-avatar-results" class="account-avatars" aria-label="Cards for your picture"></ul>
+					</form>
+				</section>
+				<section class="account-section" aria-labelledby="account-methods-head">
+					<h2 id="account-methods-head">Sign-in methods</h2>
+					<ul id="account-identities" class="account-list"></ul>
+					<div id="account-link" hidden>
+						<h3>Add a sign-in method</h3>
+						<div id="account-link-options" class="account-row"></div>
+					</div>
 				</section>
 				<section class="account-section" aria-labelledby="account-look-head">
 					<h2 id="account-look-head">Appearance</h2>
@@ -515,20 +539,60 @@ templ Account(s *layout.Site, p layout.Page) {
 						</li>
 					</ul>
 				</section>
-				<section class="account-section" aria-labelledby="account-sites-head">
-					<h2 id="account-sites-head">Site settings</h2>
+				<section class="account-section" aria-labelledby="account-decks-head">
+					<h2 id="account-decks-head">Decks: tags and details</h2>
+					<p id="account-decks-count" class="account-muted"></p>
+					<h3>Tags</h3>
+					<ul id="account-tags" class="account-list"></ul>
+					<h3>Details</h3>
+					<p class="account-muted">A detail is a value of your own on each deck, such as wins. Search it with my.name.</p>
+					<ul id="account-fields" class="account-list"></ul>
+					<form id="account-field-form" class="account-form">
+						<label for="account-field-input">New detail</label>
+						<div class="account-row">
+							<input id="account-field-input" class="account-input" name="field" maxlength="32" autocomplete="off"/>
+							<span class="account-kind">
+								<label class="account-inline" for="account-field-kind">Kind</label>
+								<select id="account-field-kind" class="account-input account-select" name="kind">
+									<option value="number">Number</option>
+									<option value="text">Text</option>
+								</select>
+							</span>
+							<button type="submit" class="mk-button mk-primary">Add</button>
+						</div>
+					</form>
 					<div class="account-row">
-						<a class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Decks) + "/account") }>Decks tags and details</a>
 						<a class="mk-button" href={ templ.SafeURL(amasserSync()) }>Amasser sync</a>
 					</div>
 				</section>
 				<section class="account-section" aria-labelledby="account-data-head">
 					<h2 id="account-data-head">Your data</h2>
-					<p>The download has the data of every site in one file. To delete the account and its data on every site, sign in again on the account page of login.</p>
+					<p>The download has the data of every site in one file.</p>
 					<div class="account-row">
-						<a class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account/export") }>Download my data</a>
-						<a class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account") }>Delete my account</a>
+						<a id="account-export" class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/account/export") }>Download my data</a>
+						<button type="button" class="mk-button" data-confirm="account-confirm-logout">Sign out everywhere</button>
+						<button type="button" class="mk-button" data-confirm="account-confirm-decks">Delete my deck data</button>
+						<button type="button" class="mk-button account-danger" data-confirm="account-confirm-delete">Delete my account</button>
 					</div>
+					<div id="account-confirm-logout" class="account-confirm" hidden>
+						<span>Sign out on every device?</span>
+						<button type="button" class="mk-button mk-primary" data-act="logout-all">Sign out everywhere</button>
+						<button type="button" class="mk-button" data-cancel>Cancel</button>
+					</div>
+					<div id="account-confirm-decks" class="account-confirm" hidden>
+						<span>Delete your marks, notes, tags, details and sharing setting on decks? Your account stays. You cannot undo this.</span>
+						<button type="button" class="mk-button account-danger" data-act="delete-decks">Delete</button>
+						<button type="button" class="mk-button" data-cancel>Cancel</button>
+					</div>
+					<div id="account-confirm-delete" class="account-confirm" hidden>
+						<span>Delete your account and its data on every site? You cannot undo this.</span>
+						<button type="button" class="mk-button account-danger" data-act="delete-account">Delete</button>
+						<button type="button" class="mk-button" data-cancel>Cancel</button>
+					</div>
+					<p id="account-reauth" class="account-row" hidden>
+						<span>Sign in again to delete the account.</span>
+						<a id="account-reauth-link" class="mk-button mk-primary" href={ templ.SafeURL(accountOrigin(kfui.Login) + "/") }>Sign in again</a>
+					</p>
 				</section>
 			</div>
 		</main>
