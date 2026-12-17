@@ -538,6 +538,9 @@ templ Account(s *layout.Site, p layout.Page) {
 							</label>
 						</li>
 					</ul>
+					<p class="account-row" id="account-profile-row" hidden>
+						<a id="account-profile" class="mk-button" href={ templ.SafeURL(accountOrigin(kfui.Decks) + "/") }>Your decks profile</a>
+					</p>
 				</section>
 				<section class="account-section" aria-labelledby="account-decks-head">
 					<h2 id="account-decks-head">Decks: tags and details</h2>

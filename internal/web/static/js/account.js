@@ -130,6 +130,13 @@
     }
   };
 
+  // The decks profile page has the user name in its URL. Without sharing
+  // only the reader sees it.
+  const profileLink = (username) => {
+    $("account-profile-row").hidden = !username;
+    if (username) $("account-profile").href = decks + "/u/" + encodeURIComponent(username);
+  };
+
   const profile = (data) => {
     me = data;
     const user = data.user || {};
@@ -138,6 +145,7 @@
     $("account-name-input").value = user.name || "";
     $("account-username-input").value = user.username || "";
     showAvatar(user.avatar);
+    profileLink(user.username);
     identities();
     if (data.urls && data.urls.reauth) $("account-reauth-link").href = data.urls.reauth;
   };
@@ -164,6 +172,7 @@
     const body = await r.json().catch(() => ({}));
     if (!r.ok) return say(usernameErrors[body.error] || "The user name was not saved. Try again.");
     $("account-username").textContent = "@" + body.username;
+    profileLink(body.username);
     say("Your user name is saved.");
   });
 

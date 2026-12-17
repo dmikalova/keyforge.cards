@@ -867,6 +867,14 @@ func (c *checker) accountPage() {
 		got == "true / true / true", got)
 	c.shot("account-signed-out")
 
+	// The signed-in view needs the stubs of login and decks. A live run has
+	// no session, so login answers 401 and the page stays signed out.
+	if !c.local {
+		c.clearCookies()
+
+		return
+	}
+
 	// The signed-in view asks login on purpose: keep those asks out of the
 	// signed-out count.
 	before := len(*c.asks)
@@ -894,10 +902,14 @@ func (c *checker) accountPage() {
 		document.querySelector('#account-tags .account-chip')?.textContent,
 		document.querySelector('#account-fields strong')?.textContent,
 		document.getElementById('account-decks-count').textContent,
+		document.getElementById('account-profile').getAttribute('href'),
 		[...document.querySelectorAll('.account-confirm, #account-reauth')].every((x) => x.offsetParent === null)
 	].join(' / ')`)
-	c.expect("the account page lists the sign-in methods, the tags and the details",
-		got == "2 / 2 / combo / Wins / You marked 3 decks Mine. / true", got)
+	c.expect(
+		"the account page lists the sign-in methods, the tags and the details",
+		got == "2 / 2 / combo / Wins / You marked 3 decks Mine. / https://decks."+liveDomain+"/u/tester / true",
+		got,
+	)
 
 	// Each row action is an icon button of at least 24 px, and a remove asks
 	// in the row.

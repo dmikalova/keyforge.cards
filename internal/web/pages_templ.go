@@ -1513,59 +1513,72 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "\">Sign in</a></div><div id=\"account-body\" hidden><section class=\"account-section\" aria-labelledby=\"account-profile-head\"><h2 id=\"account-profile-head\">Profile</h2><div class=\"account-who\"><span id=\"account-avatar\" class=\"mk-avatar account-avatar\"><img alt=\"\" hidden></span><div><p id=\"account-name\" class=\"account-name\"></p><p id=\"account-username\" class=\"account-muted\"></p></div></div><form id=\"account-name-form\" class=\"account-form\"><label for=\"account-name-input\">Display name</label><div class=\"account-row\"><input id=\"account-name-input\" class=\"account-input\" name=\"name\" maxlength=\"64\" autocomplete=\"nickname\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div></form><form id=\"account-username-form\" class=\"account-form\"><label for=\"account-username-input\">User name</label><div class=\"account-row\"><input id=\"account-username-input\" class=\"account-input\" name=\"username\" maxlength=\"20\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div><p class=\"account-muted\">3 to 20 letters (a-z), digits, - and _. Your shared pages use it.</p></form><form id=\"account-avatar-form\" class=\"account-form\" role=\"search\"><label for=\"account-avatar-input\">Picture: search for a card</label><div class=\"account-row\"><input id=\"account-avatar-input\" class=\"account-input\" type=\"search\" name=\"q\" maxlength=\"64\" autocomplete=\"off\"> <button type=\"submit\" class=\"mk-button\">Search</button></div><ul id=\"account-avatar-results\" class=\"account-avatars\" aria-label=\"Cards for your picture\"></ul></form></section><section class=\"account-section\" aria-labelledby=\"account-methods-head\"><h2 id=\"account-methods-head\">Sign-in methods</h2><ul id=\"account-identities\" class=\"account-list\"></ul><div id=\"account-link\" hidden><h3>Add a sign-in method</h3><div id=\"account-link-options\" class=\"account-row\"></div></div></section><section class=\"account-section\" aria-labelledby=\"account-look-head\"><h2 id=\"account-look-head\">Appearance</h2><p>Your theme and language apply to every keyforge.cards site.</p><div class=\"account-row\"><button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-theme\">Theme</button> <button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-lang\">Language</button></div></section><section class=\"account-section\" aria-labelledby=\"account-share-head\"><h2 id=\"account-share-head\">Sharing</h2><p>Sharing is off until you turn it on. Each site shares only what its line says.</p><ul class=\"account-shares\"><li><label class=\"account-share\"><input type=\"checkbox\" id=\"account-share-all\"> <span class=\"account-share-name\">Share all</span></label></li><li><label class=\"account-share\"><input type=\"checkbox\" data-share=\"decks\"> <span class=\"account-share-name\">Decks</span> <span class=\"account-muted\">Your profile page shows the decks that you marked Mine, with your user name. Notes, tags and details stay private.</span></label></li></ul></section><section class=\"account-section\" aria-labelledby=\"account-decks-head\"><h2 id=\"account-decks-head\">Decks: tags and details</h2><p id=\"account-decks-count\" class=\"account-muted\"></p><h3>Tags</h3><ul id=\"account-tags\" class=\"account-list\"></ul><h3>Details</h3><p class=\"account-muted\">A detail is a value of your own on each deck, such as wins. Search it with my.name.</p><ul id=\"account-fields\" class=\"account-list\"></ul><form id=\"account-field-form\" class=\"account-form\"><label for=\"account-field-input\">New detail</label><div class=\"account-row\"><input id=\"account-field-input\" class=\"account-input\" name=\"field\" maxlength=\"32\" autocomplete=\"off\"> <span class=\"account-kind\"><label class=\"account-inline\" for=\"account-field-kind\">Kind</label> <select id=\"account-field-kind\" class=\"account-input account-select\" name=\"kind\"><option value=\"number\">Number</option> <option value=\"text\">Text</option></select></span> <button type=\"submit\" class=\"mk-button mk-primary\">Add</button></div></form><div class=\"account-row\"><a class=\"mk-button\" href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "\">Sign in</a></div><div id=\"account-body\" hidden><section class=\"account-section\" aria-labelledby=\"account-profile-head\"><h2 id=\"account-profile-head\">Profile</h2><div class=\"account-who\"><span id=\"account-avatar\" class=\"mk-avatar account-avatar\"><img alt=\"\" hidden></span><div><p id=\"account-name\" class=\"account-name\"></p><p id=\"account-username\" class=\"account-muted\"></p></div></div><form id=\"account-name-form\" class=\"account-form\"><label for=\"account-name-input\">Display name</label><div class=\"account-row\"><input id=\"account-name-input\" class=\"account-input\" name=\"name\" maxlength=\"64\" autocomplete=\"nickname\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div></form><form id=\"account-username-form\" class=\"account-form\"><label for=\"account-username-input\">User name</label><div class=\"account-row\"><input id=\"account-username-input\" class=\"account-input\" name=\"username\" maxlength=\"20\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"> <button type=\"submit\" class=\"mk-button mk-primary\">Save</button></div><p class=\"account-muted\">3 to 20 letters (a-z), digits, - and _. Your shared pages use it.</p></form><form id=\"account-avatar-form\" class=\"account-form\" role=\"search\"><label for=\"account-avatar-input\">Picture: search for a card</label><div class=\"account-row\"><input id=\"account-avatar-input\" class=\"account-input\" type=\"search\" name=\"q\" maxlength=\"64\" autocomplete=\"off\"> <button type=\"submit\" class=\"mk-button\">Search</button></div><ul id=\"account-avatar-results\" class=\"account-avatars\" aria-label=\"Cards for your picture\"></ul></form></section><section class=\"account-section\" aria-labelledby=\"account-methods-head\"><h2 id=\"account-methods-head\">Sign-in methods</h2><ul id=\"account-identities\" class=\"account-list\"></ul><div id=\"account-link\" hidden><h3>Add a sign-in method</h3><div id=\"account-link-options\" class=\"account-row\"></div></div></section><section class=\"account-section\" aria-labelledby=\"account-look-head\"><h2 id=\"account-look-head\">Appearance</h2><p>Your theme and language apply to every keyforge.cards site.</p><div class=\"account-row\"><button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-theme\">Theme</button> <button type=\"button\" class=\"mk-button\" data-mk-open=\"mk-lang\">Language</button></div></section><section class=\"account-section\" aria-labelledby=\"account-share-head\"><h2 id=\"account-share-head\">Sharing</h2><p>Sharing is off until you turn it on. Each site shares only what its line says.</p><ul class=\"account-shares\"><li><label class=\"account-share\"><input type=\"checkbox\" id=\"account-share-all\"> <span class=\"account-share-name\">Share all</span></label></li><li><label class=\"account-share\"><input type=\"checkbox\" data-share=\"decks\"> <span class=\"account-share-name\">Decks</span> <span class=\"account-muted\">Your profile page shows the decks that you marked Mine, with your user name. Notes, tags and details stay private.</span></label></li></ul><p class=\"account-row\" id=\"account-profile-row\" hidden><a id=\"account-profile\" class=\"mk-button\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var68 string
-			templ_7745c5c3_Var68, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(amasserSync())).ResolveURL(ctx)
+			templ_7745c5c3_Var68, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Decks) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 565, Col: 62}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 542, Col: 101}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var68)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "\">Amasser sync</a></div></section><section class=\"account-section\" aria-labelledby=\"account-data-head\"><h2 id=\"account-data-head\">Your data</h2><p>The download has the data of every site in one file.</p><div class=\"account-row\"><a id=\"account-export\" class=\"mk-button\" href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "\">Your decks profile</a></p></section><section class=\"account-section\" aria-labelledby=\"account-decks-head\"><h2 id=\"account-decks-head\">Decks: tags and details</h2><p id=\"account-decks-count\" class=\"account-muted\"></p><h3>Tags</h3><ul id=\"account-tags\" class=\"account-list\"></ul><h3>Details</h3><p class=\"account-muted\">A detail is a value of your own on each deck, such as wins. Search it with my.name.</p><ul id=\"account-fields\" class=\"account-list\"></ul><form id=\"account-field-form\" class=\"account-form\"><label for=\"account-field-input\">New detail</label><div class=\"account-row\"><input id=\"account-field-input\" class=\"account-input\" name=\"field\" maxlength=\"32\" autocomplete=\"off\"> <span class=\"account-kind\"><label class=\"account-inline\" for=\"account-field-kind\">Kind</label> <select id=\"account-field-kind\" class=\"account-input account-select\" name=\"kind\"><option value=\"number\">Number</option> <option value=\"text\">Text</option></select></span> <button type=\"submit\" class=\"mk-button mk-primary\">Add</button></div></form><div class=\"account-row\"><a class=\"mk-button\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var69 string
-			templ_7745c5c3_Var69, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/account/export")).ResolveURL(ctx)
+			templ_7745c5c3_Var69, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(amasserSync())).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 572, Col: 114}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 568, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var69)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "\">Download my data</a> <button type=\"button\" class=\"mk-button\" data-confirm=\"account-confirm-logout\">Sign out everywhere</button> <button type=\"button\" class=\"mk-button\" data-confirm=\"account-confirm-decks\">Delete my deck data</button> <button type=\"button\" class=\"mk-button account-danger\" data-confirm=\"account-confirm-delete\">Delete my account</button></div><div id=\"account-confirm-logout\" class=\"account-confirm\" hidden><span>Sign out on every device?</span> <button type=\"button\" class=\"mk-button mk-primary\" data-act=\"logout-all\">Sign out everywhere</button> <button type=\"button\" class=\"mk-button\" data-cancel>Cancel</button></div><div id=\"account-confirm-decks\" class=\"account-confirm\" hidden><span>Delete your marks, notes, tags, details and sharing setting on decks? Your account stays. You cannot undo this.</span> <button type=\"button\" class=\"mk-button account-danger\" data-act=\"delete-decks\">Delete</button> <button type=\"button\" class=\"mk-button\" data-cancel>Cancel</button></div><div id=\"account-confirm-delete\" class=\"account-confirm\" hidden><span>Delete your account and its data on every site? You cannot undo this.</span> <button type=\"button\" class=\"mk-button account-danger\" data-act=\"delete-account\">Delete</button> <button type=\"button\" class=\"mk-button\" data-cancel>Cancel</button></div><p id=\"account-reauth\" class=\"account-row\" hidden><span>Sign in again to delete the account.</span> <a id=\"account-reauth-link\" class=\"mk-button mk-primary\" href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "\">Amasser sync</a></div></section><section class=\"account-section\" aria-labelledby=\"account-data-head\"><h2 id=\"account-data-head\">Your data</h2><p>The download has the data of every site in one file.</p><div class=\"account-row\"><a id=\"account-export\" class=\"mk-button\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var70 string
-			templ_7745c5c3_Var70, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/")).ResolveURL(ctx)
+			templ_7745c5c3_Var70, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/account/export")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 594, Col: 116}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 575, Col: 114}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var70)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "\">Sign in again</a></p></section></div></main><script src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "\">Download my data</a> <button type=\"button\" class=\"mk-button\" data-confirm=\"account-confirm-logout\">Sign out everywhere</button> <button type=\"button\" class=\"mk-button\" data-confirm=\"account-confirm-decks\">Delete my deck data</button> <button type=\"button\" class=\"mk-button account-danger\" data-confirm=\"account-confirm-delete\">Delete my account</button></div><div id=\"account-confirm-logout\" class=\"account-confirm\" hidden><span>Sign out on every device?</span> <button type=\"button\" class=\"mk-button mk-primary\" data-act=\"logout-all\">Sign out everywhere</button> <button type=\"button\" class=\"mk-button\" data-cancel>Cancel</button></div><div id=\"account-confirm-decks\" class=\"account-confirm\" hidden><span>Delete your marks, notes, tags, details and sharing setting on decks? Your account stays. You cannot undo this.</span> <button type=\"button\" class=\"mk-button account-danger\" data-act=\"delete-decks\">Delete</button> <button type=\"button\" class=\"mk-button\" data-cancel>Cancel</button></div><div id=\"account-confirm-delete\" class=\"account-confirm\" hidden><span>Delete your account and its data on every site? You cannot undo this.</span> <button type=\"button\" class=\"mk-button account-danger\" data-act=\"delete-account\">Delete</button> <button type=\"button\" class=\"mk-button\" data-cancel>Cancel</button></div><p id=\"account-reauth\" class=\"account-row\" hidden><span>Sign in again to delete the account.</span> <a id=\"account-reauth-link\" class=\"mk-button mk-primary\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var71 string
-			templ_7745c5c3_Var71, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accountScript(s)).ResolveURL(ctx)
+			templ_7745c5c3_Var71, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 599, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 597, Col: 116}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var71)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "\" defer></script>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "\">Sign in again</a></p></section></div></main><script src=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var72 string
+			templ_7745c5c3_Var72, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accountScript(s)).ResolveURL(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 602, Col: 32}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var72)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "\" defer></script>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
