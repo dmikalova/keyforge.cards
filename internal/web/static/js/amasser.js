@@ -82,8 +82,10 @@
 
   const link = document.getElementById("amasser-settings-link");
   if (link) {
+    // Only Amasser 2 has the sync and settings page. The store still
+    // ships 1.x, which also marks the page.
     found.then((v) => {
-      link.hidden = !v;
+      link.hidden = !(Number(v.split(".")[0]) >= 2);
     });
   }
 
