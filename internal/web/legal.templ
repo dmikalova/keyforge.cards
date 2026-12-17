@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-13"
+const legalDate = "2026-12-16"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "13 December 2026"
+const legalDateText = "16 December 2026"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -57,7 +57,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li><strong>Chains:</strong> your guesses and the card order of each puzzle.</li>
 				<li><strong>Bingo:</strong> the spots that you marked on each board.</li>
 				<li><strong>Learn:</strong> the guide chapters that you finished. If you ask for the groups near you, your location stays in your browser. The page sorts the groups there and sends nothing.</li>
-				<li><strong>Cards:</strong> the card size that you chose.</li>
+				<li><strong>Cards:</strong> the card size that you chose, and whether you saw the quick examples of the first visit or chose to see them on each visit.</li>
 				<li><strong>Cards and Decks:</strong> the order of the values in the search filters.</li>
 				<li><strong>All sites, after you sign in:</strong> the last known sign-in state in <code>mk-account</code>: your display name, the address of your avatar image, whether you are an admin, and whether you have an email or a Discord sign-in. The header uses it to show your avatar at once. Sign out clears it, and so does a visit after your session ends.</li>
 				<li><strong>KeyFordle, Chains and Bingo:</strong> a mark for the day in the session storage, so that the page loads again only once when your day changes.</li>
@@ -101,7 +101,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				in a Postgres database at Supabase.
 			</p>
 			<p>
-				On your <a href="https://login.keyforge.cards/account">account page</a>
+				On your <a href="https://keyforge.cards/account">account page</a>
 				you can download all your data as JSON, and you can delete your
 				account. A delete removes your personal data at once and signs
 				you out everywhere.
@@ -198,7 +198,7 @@ templ Terms(s *layout.Site, p layout.Page) {
 			<ul>
 				<li>Accounts are for people 13 and older.</li>
 				<li>Keep your sign-in methods safe. You are responsible for what happens in your account.</li>
-				<li>You can delete your account at any time on your <a href="https://login.keyforge.cards/account">account page</a>.</li>
+				<li>You can delete your account at any time on your <a href="https://keyforge.cards/account">account page</a>.</li>
 			</ul>
 			<h2>Acceptable use</h2>
 			<p>Do not:</p>

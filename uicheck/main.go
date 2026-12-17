@@ -952,7 +952,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-13 | /privacy /terms / | " + mode
+			want := l.h1 + " | 2026-12-16 | /privacy /terms / | " + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {
