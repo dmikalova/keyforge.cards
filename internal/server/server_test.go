@@ -808,3 +808,19 @@ func TestLandingRandomOG(t *testing.T) {
 		t.Errorf("no pool: %d", w.Code)
 	}
 }
+
+// TestAppRedirects checks that a site name on the landing host goes to the
+// home page of the site.
+func TestAppRedirects(t *testing.T) {
+	for path, want := range map[string]string{
+		"/learn":     "https://learn.keyforge.cards/",
+		"/decks":     "https://decks.keyforge.cards/",
+		"/gallery":   "https://gallery.keyforge.cards/",
+		"/keyfordle": "https://keyfordle.keyforge.cards/",
+	} {
+		w := get(t, "keyforge.cards", path)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != want {
+			t.Errorf("%s: %d %q, want 301 %q", path, w.Code, w.Header().Get("Location"), want)
+		}
+	}
+}

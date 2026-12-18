@@ -156,6 +156,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
 	mux.HandleFunc("GET /og.webp", s.og)
 	mux.HandleFunc("GET /og.jpg", ogMoved)
+	for _, a := range kfui.Apps {
+		if a.ID != kfui.Landing {
+			mux.Handle("GET /"+a.ID, appRedirect(a))
+		}
+	}
 	mux.HandleFunc("GET "+RandomOGPath, s.serveRandomOG)
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
@@ -312,6 +317,12 @@ func (s *Server) og(w http.ResponseWriter, r *http.Request) {
 // ogMoved redirects the old JPEG preview URL, which shared links still use.
 func ogMoved(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/og.webp", http.StatusMovedPermanently)
+}
+
+// appRedirect sends a site name, such as /learn, to the home page of the
+// site, so a typed or guessed link works.
+func appRedirect(a kfui.App) http.Handler {
+	return http.RedirectHandler(a.URL()+"/", http.StatusMovedPermanently)
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {
