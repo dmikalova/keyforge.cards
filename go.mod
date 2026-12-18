@@ -10,7 +10,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-ui v0.91.0
 	github.com/dmikalova/login v1.35.2
-	github.com/dmikalova/mklv-ui v0.78.0
+	github.com/dmikalova/mklv-ui v0.79.2
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/magefile/mage v1.17.2
 	golang.org/x/image v0.48.0
