@@ -12,7 +12,10 @@ RUN go mod download
 COPY . .
 
 ENV CGO_ENABLED=0 GOOS=linux
-RUN go build -trimpath -ldflags="-s -w" -o /out/keyforge-cards ./cmd/keyforge-cards
+# nodynamic makes the WebP encoder of keyforge-ui use only its Go code. Without
+# it, the encoder loads libwebp at run time, and the binary needs the dynamic
+# loader that the static image does not have.
+RUN go build -tags nodynamic -trimpath -ldflags="-s -w" -o /out/keyforge-cards ./cmd/keyforge-cards
 
 # Run as a non-root user with no shell and no package manager.
 FROM gcr.io/distroless/static-debian12:nonroot
