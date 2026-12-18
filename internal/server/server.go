@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -69,6 +70,7 @@ type Server struct {
 	log      *slog.Logger
 	feedback *feedback.Handler
 	cards    *tilecards.Pool
+	randomOG *randomOG
 	sites    map[string]site
 }
 
@@ -98,6 +100,7 @@ func (s *Server) WithFeedback(h *feedback.Handler) *Server {
 // gallery.
 func (s *Server) WithTileCards(p *tilecards.Pool) *Server {
 	s.cards = p
+	s.randomOG = newRandomOG(p.Pick)
 	s.setSites()
 
 	return s
@@ -154,6 +157,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
 	mux.HandleFunc("GET /og.webp", s.og)
 	mux.HandleFunc("GET /og.jpg", ogMoved)
+	mux.HandleFunc("GET "+RandomOGPath, s.serveRandomOG)
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
 	mux.HandleFunc("GET "+sitemap.Path, s.serveSitemap)
@@ -206,9 +210,29 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 
 	site := s.siteOf(r)
-	if err := site.page(site.frame, site.meta(r.URL.Path)).Render(r.Context(), w); err != nil {
+	p := site.meta(r.URL.Path)
+
+	// The landing page shows other cards in each new link preview, as its
+	// Cards tile does.
+	if site.host == web.LandingHost && r.URL.Path == "/" && s.cards.Pick(0) != nil {
+		p.OG.Image = "https://" + web.LandingHost + RandomOGPath + "?" +
+			kfui.TileSeedParam + "=" + strconv.Itoa(kfui.RandomTileSeed())
+	}
+
+	if err := site.page(site.frame, p).Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
 	}
+}
+
+// serveRandomOG serves the random link preview of the landing page.
+func (s *Server) serveRandomOG(w http.ResponseWriter, r *http.Request) {
+	if s.randomOG == nil || s.siteOf(r).host != web.LandingHost {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	s.randomOG.ServeHTTP(w, r)
 }
 
 // legal returns the handler of a legal page of the landing site. The

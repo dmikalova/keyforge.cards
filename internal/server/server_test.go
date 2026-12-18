@@ -2,8 +2,12 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"html"
+	"image"
+	"image/color"
+	"image/draw"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +18,7 @@ import (
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/theme"
+	xwebp "golang.org/x/image/webp"
 
 	"github.com/dmikalova/keyforge.cards/internal/tilecards"
 	"github.com/dmikalova/keyforge.cards/internal/web"
@@ -721,5 +726,94 @@ func TestInternalSitesByRole(t *testing.T) {
 
 	if !strings.Contains(page, `href="https://learn.keyforge.cards/rulings/review"`) {
 		t.Error("the internal section has no link to the rulings review")
+	}
+}
+
+// TestLandingRandomOG checks the link preview of the landing page with a
+// card pool: a random preview of cards of the pool, a WebP at the preview
+// size. Without the cards it sends the static preview.
+func TestLandingRandomOG(t *testing.T) {
+	images := make([]string, 50)
+	for i := range images {
+		images[i] = "https://storage.googleapis.com/bucket/images/cards/set/" + strconv.Itoa(
+			i,
+		) + ".webp"
+	}
+
+	gallery := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(kfui.TileCards{Images: images})
+	}))
+	t.Cleanup(gallery.Close)
+
+	pool := tilecards.New(gallery.URL, nil, nil)
+	if err := pool.Fetch(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	s := New(nil).WithTileCards(pool)
+	s.randomOG.get = func(context.Context, string) (image.Image, error) {
+		img := image.NewRGBA(image.Rect(0, 0, 300, 420))
+		draw.Draw(
+			img,
+			img.Bounds(),
+			image.NewUniform(color.RGBA{R: 200, A: 255}),
+			image.Point{},
+			draw.Src,
+		)
+
+		return img, nil
+	}
+
+	h := s.Handler()
+	page := serve(t, h, http.MethodGet, "keyforge.cards", "/").Body.String()
+
+	prefix := `<meta property="og:image" content="https://keyforge.cards` + RandomOGPath + "?s="
+
+	_, rest, ok := strings.Cut(page, prefix)
+	if !ok {
+		t.Fatal("the landing page has no random preview")
+	}
+
+	seed, _, _ := strings.Cut(rest, `"`)
+
+	w := serve(t, h, http.MethodGet, "keyforge.cards", RandomOGPath+"?s="+seed)
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/webp" {
+		t.Fatalf("random preview: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+
+	cfg, err := xwebp.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+	if err != nil || cfg.Width != kfui.PreviewWidth || cfg.Height != kfui.PreviewHeight {
+		t.Errorf("random preview: %dx%d %v", cfg.Width, cfg.Height, err)
+	}
+
+	if w := serve(
+		t,
+		h,
+		http.MethodGet,
+		"keyforge.cards",
+		RandomOGPath+"?s=x",
+	); w.Code != http.StatusNotFound {
+		t.Errorf("bad seed: %d", w.Code)
+	}
+
+	if w := serve(
+		t,
+		h,
+		http.MethodGet,
+		"amasser.keyforge.cards",
+		RandomOGPath+"?s=1",
+	); w.Code != http.StatusNotFound {
+		t.Errorf("amasser host: %d", w.Code)
+	}
+
+	empty := New(nil).WithTileCards(nil).Handler()
+	if w := serve(
+		t,
+		empty,
+		http.MethodGet,
+		"keyforge.cards",
+		RandomOGPath+"?s=1",
+	); w.Code != http.StatusFound {
+		t.Errorf("no pool: %d", w.Code)
 	}
 }
