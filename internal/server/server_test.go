@@ -824,3 +824,17 @@ func TestAppRedirects(t *testing.T) {
 		}
 	}
 }
+
+func TestWWWRedirect(t *testing.T) {
+	for path, want := range map[string]string{
+		"/":             "https://keyforge.cards/",
+		"/privacy":      "https://keyforge.cards/privacy",
+		"/learn?x=1":    "https://keyforge.cards/learn?x=1",
+		"/static/x.css": "https://keyforge.cards/static/x.css",
+	} {
+		w := get(t, "www.keyforge.cards", path)
+		if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != want {
+			t.Errorf("%s: %d %q, want 301 %q", path, w.Code, w.Header().Get("Location"), want)
+		}
+	}
+}

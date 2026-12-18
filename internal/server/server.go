@@ -184,9 +184,31 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", s.notFound())
 
 	// Headers is the outer wrap, so the redirects get the headers too.
-	h := httpx.Headers(httpx.TrimSlash(mux), httpx.WithFunc("X-Robots-Tag", robotsTag))
+	h := httpx.Headers(wwwRedirect(httpx.TrimSlash(mux)), httpx.WithFunc("X-Robots-Tag", robotsTag))
 
 	return ratelimit.Wrap(compress.Wrap(h, compress.Default), "/theme/")
+}
+
+// wwwRedirect sends each request to www.keyforge.cards to the same path on
+// keyforge.cards, so the apex stays the one canonical host.
+func wwwRedirect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+
+		if host != "www."+web.LandingHost {
+			next.ServeHTTP(w, r)
+
+			return
+		}
+
+		u := *r.URL
+		u.Scheme = "https"
+		u.Host = web.LandingHost
+		http.Redirect(w, r, u.String(), http.StatusMovedPermanently)
+	})
 }
 
 // siteOf returns the site of the request host. The amasser subdomain gets
