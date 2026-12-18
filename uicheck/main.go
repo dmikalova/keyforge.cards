@@ -819,7 +819,7 @@ func (c *checker) modes() {
 func (c *checker) oldURLs() {
 	got := c.eval(`(async () => {
 		const out = [];
-		for (const [p, t] of [['/og.webp', 'image/webp'], ['/favicon.svg', 'image/svg+xml'], ['/theme/theme.css', 'text/css'], ['/theme/theme.js', 'javascript']]) {
+		for (const [p, t] of [['/og.webp', 'image/webp'], ['/favicon.svg', 'image/svg+xml']]) {
 			const r = await fetch(p);
 			const ok = r.status === 200 && (r.headers.get('content-type') || '').includes(t) && (await r.blob()).size > 100;
 			if (!ok) out.push(p + ' ' + r.status);

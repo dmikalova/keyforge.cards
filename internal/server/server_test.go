@@ -385,14 +385,11 @@ func TestLinkPreviews(t *testing.T) {
 	}
 }
 
-// Every host serves the theme files and the favicon at the old URLs. Other
-// sites and link previews point at them. They are the files of the current
-// theme bundle.
+// Every host serves the favicon at its old URL: the landing page and link
+// previews point at it. The old theme files are gone: no site loads them.
 func TestSharedFiles(t *testing.T) {
 	bundle := web.LandingSite.Theme.FS()
 	files := []struct{ target, name, ctype string }{
-		{"/theme/theme.css", "theme.css", "text/css"},
-		{"/theme/theme.js", "theme.js", "javascript"},
 		{"/favicon.svg", strings.TrimPrefix(web.LandingSite.Theme.DefaultFavicon(), theme.Prefix),
 			"image/svg+xml"},
 	}
@@ -413,16 +410,10 @@ func TestSharedFiles(t *testing.T) {
 		}
 	}
 
-	// The old theme script still fills a theme picker with every theme.
-	js := get(t, "keyforge.cards", "/theme/theme.js").Body.String()
-	for _, s := range web.LandingSite.Theme.Specs() {
-		if !strings.Contains(js, `"`+s.Name+`"`) {
-			t.Errorf("/theme/theme.js has no theme %s", s.Name)
+	for _, old := range []string{"/theme/theme.css", "/theme/theme.js"} {
+		if w := get(t, "keyforge.cards", old); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d, want 404", old, w.Code)
 		}
-	}
-
-	if !strings.Contains(js, "data-theme-picker") {
-		t.Error("/theme/theme.js does not bind the theme picker")
 	}
 }
 

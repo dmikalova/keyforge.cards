@@ -19,7 +19,6 @@ import (
 	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
 	"github.com/dmikalova/mklv-ui/sitemap"
-	"github.com/dmikalova/mklv-ui/theme"
 	"github.com/dmikalova/project-standards/web/compress"
 
 	"github.com/dmikalova/keyforge.cards/internal/tilecards"
@@ -167,8 +166,6 @@ func (s *Server) Handler() http.Handler {
 	// The theme files at /theme/ are the URLs from before the move to Go.
 	// Other sites can still load them. They are the files of the theme
 	// bundle, so they stay current.
-	mux.Handle("GET /theme/theme.css", files.File(theme.CSSFile))
-	mux.Handle("GET /theme/theme.js", files.File(theme.ScriptFile))
 
 	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)
