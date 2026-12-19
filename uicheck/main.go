@@ -117,6 +117,8 @@ type checker struct {
 	w      width
 	p      page
 	failed bool
+	// script is the fake extension of withScript.
+	script cdppage.ScriptIdentifier
 }
 
 func (c *checker) expect(what string, ok bool, got any) {
@@ -410,6 +412,36 @@ func amasserContent(c *checker) {
 	c.amasserSettings()
 }
 
+// fakeAmasserV1 marks the page as Amasser 1 does. Amasser 1 has no sync page.
+const fakeAmasserV1 = `(() => {
+	const mark = () => document.documentElement && (document.documentElement.dataset.amasser = '1.4.0');
+	if (!mark()) new MutationObserver((_, o) => { if (mark()) o.disconnect(); }).observe(document, {childList: true});
+})()`
+
+// withScript runs src in each new document until dropScript.
+func (c *checker) withScript(src string) bool {
+	err := chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+		var err error
+		c.script, err = cdppage.AddScriptToEvaluateOnNewDocument(src).Do(ctx)
+
+		return err
+	}))
+	if err != nil {
+		c.expect("adds the fake extension", false, err)
+
+		return false
+	}
+
+	return true
+}
+
+// dropScript removes the script of withScript.
+func (c *checker) dropScript() {
+	_ = chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+		return cdppage.RemoveScriptToEvaluateOnNewDocument(c.script).Do(ctx)
+	}))
+}
+
 // fakeAmasser is a bridge that answers as the Amasser extension does, with
 // two Master Vault accounts, a Decks of KeyForge account that must sign in
 // again, and a keyforge.cards account.
@@ -455,31 +487,27 @@ func (c *checker) amasserSettings() {
 		return
 	}
 
-	got := c.eval(`new Promise(r => setTimeout(() => r([
-		document.getElementById('amasser-install').hidden ? 'no install' : 'install',
-		document.getElementById('amasser-form').hidden ? 'no form' : 'form',
-	].join(' ')), 2000))`)
-	c.expect("settings without the extension show the store links", got == "install no form", got)
-	c.shot("settings-missing")
+	// The page waits 1.5 s for the extension, then leaves.
+	c.wait(2500 * time.Millisecond)
+	got := c.eval(`location.pathname`)
+	c.expect("the sync page without the extension goes to the Amasser page", got == "/", got)
 
-	var id cdppage.ScriptIdentifier
+	if c.withScript(fakeAmasserV1) {
+		if c.open("/sync") {
+			c.wait(500 * time.Millisecond)
+			got = c.eval(`location.pathname`)
+			c.expect("the sync page with Amasser 1 goes to the Amasser page", got == "/", got)
+		}
 
-	err := chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
-		var err error
-		id, err = cdppage.AddScriptToEvaluateOnNewDocument(fakeAmasser).Do(ctx)
+		c.dropScript()
+	}
 
-		return err
-	}))
-	if err != nil {
-		c.expect("adds the fake extension", false, err)
-
+	if !c.withScript(fakeAmasser) {
 		return
 	}
 
 	defer func() {
-		_ = chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
-			return cdppage.RemoveScriptToEvaluateOnNewDocument(id).Do(ctx)
-		}))
+		c.dropScript()
 		c.open("/")
 	}()
 

@@ -80,12 +80,14 @@
       postMessage({ source: "amasser-page", id, request }, location.origin);
     });
 
+  // Only Amasser 2 has the sync and settings page. The store still ships
+  // 1.x, which also marks the page.
+  const hasSync = found.then((v) => Number(v.split(".")[0]) >= 2);
+
   const link = document.getElementById("amasser-settings-link");
   if (link) {
-    // Only Amasser 2 has the sync and settings page. The store still
-    // ships 1.x, which also marks the page.
-    found.then((v) => {
-      link.hidden = !(Number(v.split(".")[0]) >= 2);
+    hasSync.then((ok) => {
+      link.hidden = !ok;
     });
   }
 
@@ -531,10 +533,11 @@
     }
   });
 
-  found.then((v) => {
-    if (!v) {
-      $("amasser-looking").hidden = true;
-      $("amasser-install").hidden = false;
+  // The account page and the options link of Amasser 1 open this page.
+  // Without Amasser 2, the Amasser page has the store links.
+  hasSync.then((ok) => {
+    if (!ok) {
+      location.replace("/");
       return;
     }
     refresh().then(() => {
