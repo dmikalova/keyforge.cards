@@ -308,7 +308,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Local groups|Decks|Gallery|Amasser|KeyFordle|Chains|Bingo / 8 / 13 0 / internal hidden",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Codex|Local groups|Decks|Gallery|Amasser|KeyFordle|Chains|Bingo / 9 / 13 0 / internal hidden",
 		got,
 	)
 
@@ -324,7 +324,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"each app has a square tile that does not clip, and the first one loaded",
-		square == "8 0",
+		square == "9 0",
 		square,
 	)
 

@@ -162,7 +162,7 @@ func TestLandingGroups(t *testing.T) {
 		ids = append(ids, m[1])
 	}
 
-	want := "learn local decks gallery amasser keyfordle chains bingo"
+	want := "learn codex local decks gallery amasser keyfordle chains bingo"
 	if strings.Join(ids, " ") != want {
 		t.Errorf("apps = %v, want %s", ids, want)
 	}
@@ -190,7 +190,7 @@ func TestLandingStructuredData(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if ld.Type != "WebSite" || ld.URL != "https://keyforge.cards/" || len(ld.HasPart) != 7 {
+	if ld.Type != "WebSite" || ld.URL != "https://keyforge.cards/" || len(ld.HasPart) != 8 {
 		t.Errorf("JSON-LD = %+v", ld)
 	}
 }
