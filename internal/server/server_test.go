@@ -693,33 +693,24 @@ func TestCommunityOneList(t *testing.T) {
 func TestInternalSitesByRole(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
 
-	if !strings.Contains(
-		page,
-		`<section class="group group-internal" aria-labelledby="internal" `+
-			`data-mk-role="codex-judge codex-editor codex-proposer codex-viewer codex-editor-timing-chart codex-agentic admin" hidden>`,
-	) {
-		t.Error("the internal section is not hidden for the Codex roles and the admins")
+	const open = `<section class="group group-internal" aria-labelledby="internal" ` +
+		`data-mk-role="admin" hidden>`
+
+	start := strings.Index(page, open)
+	if start < 0 {
+		t.Fatal("the internal section is not hidden for the admins")
 	}
 
-	if !strings.Contains(
-		page,
-		`<li data-mk-role="codex-judge codex-editor codex-proposer codex-viewer codex-editor-timing-chart codex-agentic admin" hidden>`,
-	) ||
-		strings.Count(page, `<li data-mk-role="admin" hidden>`) != 1 {
-		t.Error("the internal links are not hidden by role")
+	section, _, _ := strings.Cut(page[start:], "</section>")
+
+	if strings.Count(section, `<li data-mk-role="admin" hidden>`) != 1 ||
+		!strings.Contains(section, `href="https://admin.keyforge.cards"`) {
+		t.Error("the internal section does not hold only the hidden Admin link")
 	}
 
-	// Admin comes first and holds the traffic and the roles pages.
-	admin := strings.Index(page, `href="https://admin.keyforge.cards"`)
-	rulings := strings.Index(page, `href="https://codex.keyforge.cards/"`)
-
-	if admin < 0 || admin > rulings || strings.Contains(page, "admin.keyforge.cards/traffic") ||
-		strings.Contains(page, "admin.keyforge.cards/roles") {
-		t.Error("the internal links are not Admin, then Codex")
-	}
-
-	if !strings.Contains(page, `href="https://codex.keyforge.cards/"`) {
-		t.Error("the internal section has no link to Codex")
+	// Codex is an app of the Learn group, not an internal site.
+	if strings.Contains(section, "codex.keyforge.cards") {
+		t.Error("the internal section links to Codex")
 	}
 }
 
