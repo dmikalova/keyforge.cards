@@ -696,27 +696,30 @@ func TestInternalSitesByRole(t *testing.T) {
 	if !strings.Contains(
 		page,
 		`<section class="group group-internal" aria-labelledby="internal" `+
-			`data-mk-role="rulings-judge rulings-editor admin" hidden>`,
+			`data-mk-role="codex-judge codex-editor codex-proposer codex-viewer codex-editor-timing-chart codex-agentic admin" hidden>`,
 	) {
-		t.Error("the internal section is not hidden for the rulings roles and the admins")
+		t.Error("the internal section is not hidden for the Codex roles and the admins")
 	}
 
-	if !strings.Contains(page, `<li data-mk-role="rulings-judge rulings-editor admin" hidden>`) ||
+	if !strings.Contains(
+		page,
+		`<li data-mk-role="codex-judge codex-editor codex-proposer codex-viewer codex-editor-timing-chart codex-agentic admin" hidden>`,
+	) ||
 		strings.Count(page, `<li data-mk-role="admin" hidden>`) != 1 {
 		t.Error("the internal links are not hidden by role")
 	}
 
 	// Admin comes first and holds the traffic and the roles pages.
 	admin := strings.Index(page, `href="https://admin.keyforge.cards"`)
-	rulings := strings.Index(page, `href="https://learn.keyforge.cards/rulings/review"`)
+	rulings := strings.Index(page, `href="https://codex.keyforge.cards/"`)
 
 	if admin < 0 || admin > rulings || strings.Contains(page, "admin.keyforge.cards/traffic") ||
 		strings.Contains(page, "admin.keyforge.cards/roles") {
-		t.Error("the internal links are not Admin, then the rulings review")
+		t.Error("the internal links are not Admin, then Codex")
 	}
 
-	if !strings.Contains(page, `href="https://learn.keyforge.cards/rulings/review"`) {
-		t.Error("the internal section has no link to the rulings review")
+	if !strings.Contains(page, `href="https://codex.keyforge.cards/"`) {
+		t.Error("the internal section has no link to Codex")
 	}
 }
 

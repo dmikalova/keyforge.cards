@@ -1,6 +1,8 @@
 package web
 
 import (
+	"strings"
+
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -410,14 +412,14 @@ type internalLink struct {
 // internalLinks are the internal pages at the end of the landing page.
 var internalLinks = []internalLink{
 	{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "admin"},
-	{"Rulings review", "https://learn.keyforge.cards/rulings/review", "The rulings and their history, for the judges and the editors.", rulingsRoles},
+	{"Codex", "https://codex.keyforge.cards/", "The rulings, their review and their history.", codexRoles},
 }
 
-// rulingsRoles see the rulings review. The section shows to each person who
-// sees one of its links.
-const (
-	rulingsRoles  = client.RoleRulingsJudge + " " + client.RoleRulingsEditor + " admin"
-	internalRoles = rulingsRoles
+// codexRoles see Codex: each Codex role and the admins. The section shows
+// to each person who sees one of its links.
+var (
+	codexRoles    = strings.Join(client.Roles, " ") + " admin"
+	internalRoles = codexRoles
 )
 
 // internal is the section of the internal pages. The landing page is
