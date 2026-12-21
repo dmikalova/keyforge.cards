@@ -299,7 +299,7 @@ func landingContent(c *checker) {
 		// The internal sites stay hidden from a reader who is not signed in.
 		const shown = '.group:not([hidden]) ';
 		const groups = [...document.querySelectorAll(shown + 'h2')].map(h => h.textContent).join('|');
-		const apps = [...document.querySelectorAll(shown + 'a.app .app-name')].map(e => e.textContent).join('|');
+		const apps = [...document.querySelectorAll(shown + 'a.app .app-text .mk-sr')].map(e => e.textContent).join('|');
 		const descs = [...document.querySelectorAll(shown + 'a.app .app-desc')].filter(e => e.textContent.length > 10).length;
 		const community = document.querySelectorAll(shown + '.community a.community-link').length;
 		const local = document.querySelector('.group-learn .group-more a') ? 1 : 0;

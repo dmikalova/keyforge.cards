@@ -33,7 +33,7 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 										@preview(s, a, gi == 0, seed)
 									}
 									<span class="app-text">
-										<span class="app-name">{ a.Name }</span>
+										<span class="mk-sr">{ a.Name }</span>
 										<span class="app-desc">{ a.Description }</span>
 									</span>
 								</a>
@@ -391,7 +391,7 @@ templ localTile(first bool) {
 				<span class="preview-title" aria-hidden="true">Local groups</span>
 			</span>
 			<span class="app-text">
-				<span class="app-name">Local groups</span>
+				<span class="mk-sr">Local groups</span>
 				<span class="app-desc">Find a group or a store near you to play KeyForge with.</span>
 			</span>
 		</a>

@@ -92,8 +92,8 @@ func TestLandingPage(t *testing.T) {
 			`images/art/map/kf-map.webp`,
 			`<h2 id="keyforge-tools">KeyForge Tools</h2>`,
 			`<h2 id="keyforge-mini-games">KeyForge Mini Games</h2>`,
-			`<span class="app-name">Gallery</span>`,
-			`<span class="app-name">KeyFordle</span>`,
+			`<span class="mk-sr">Gallery</span>`,
+			`<span class="mk-sr">KeyFordle</span>`,
 			"<span>Source code</span></a>",
 			"https://github.com/dmikalova/keyforge.cards",
 		}, frameParts...)
