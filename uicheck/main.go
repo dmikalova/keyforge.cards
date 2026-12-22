@@ -316,7 +316,7 @@ func landingContent(c *checker) {
 		const ps = [...document.querySelectorAll('a.app .preview')];
 		const tile = img => img && (img.src.includes('/static/kfui/previews/') || /\/og\/tile\.webp(\?s=\d+&v=\d+)?$/.test(img.src)) && img.alt === '' && /-mask\.webp|\/og\/mask\.webp/.test(getComputedStyle(img).maskImage);
 		const deck = img => img && /^https:\/\/decks\.keyforge\.cards\/random\/decklist\.webp\?s=\d+$/.test(img.src) && img.alt === '' && getComputedStyle(img).maskImage === 'none';
-		const map = img => img && img.src.startsWith('https://storage.googleapis.com/') && img.src.endsWith('/images/art/map/kf-map.webp') && img.alt === '' && getComputedStyle(img).maskImage === 'none';
+		const map = img => img && img.src.startsWith('https://storage.googleapis.com/') && /\/images\/art\/map\/kf-map(\.[0-9a-f]{10})?\.webp$/.test(img.src) && img.alt === '' && getComputedStyle(img).maskImage === 'none';
 		const fan = p => { const cs = [...p.querySelectorAll('.fan img.fan-card')]; return cs.length === 5 && cs.every(i => i.src.startsWith('https://storage.googleapis.com/') && i.alt === '') };
 		const bad = ps.filter(p => { const r = p.getBoundingClientRect(); const t = p.querySelector('.preview-title'); return !t || r.width < 100 || Math.abs(r.width - r.height) > 1 || !(tile(p.querySelector('img.preview-art')) || deck(p.querySelector('img.preview-art')) || map(p.querySelector('img.preview-art')) || fan(p)) || getComputedStyle(p).overflow !== 'visible' || t.textContent.trim() === '' || t.getBoundingClientRect().width > r.width });
 		const first = ps[0] && ps[0].querySelector('img'); const loaded = first && first.complete && first.naturalWidth === 600 ? 0 : 1;

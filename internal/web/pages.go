@@ -206,10 +206,9 @@ func TermsPage(path string) layout.Page {
 
 // localGroupsURL is the local groups page of Learn, and mapImage is the
 // picture of its tile on the landing page.
-const (
-	localGroupsURL = "https://learn.keyforge.cards/local"
-	mapImage       = kfui.PublicBucket + "images/art/map/kf-map.webp"
-)
+const localGroupsURL = "https://learn.keyforge.cards/local"
+
+var mapImage = kfui.ArtURL("map/kf-map.webp")
 
 // groupHeading is the heading of a group on the landing page. The Learn
 // group has the rules guide and the local groups, so its heading is

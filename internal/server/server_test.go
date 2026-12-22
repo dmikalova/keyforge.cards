@@ -89,7 +89,7 @@ func TestLandingPage(t *testing.T) {
 			`<span class="mk-name">KF Cards</span>`,
 			`<h2 id="learn">Play KeyForge</h2>`,
 			`<a class="app" href="https://learn.keyforge.cards/local" data-app="local">`,
-			`images/art/map/kf-map.webp`,
+			kfui.ArtURL("map/kf-map.webp"),
 			`<h2 id="keyforge-tools">KeyForge Tools</h2>`,
 			`<h2 id="keyforge-mini-games">KeyForge Mini Games</h2>`,
 			`<span class="mk-sr">Gallery</span>`,
@@ -652,8 +652,9 @@ func TestCommunityIcons(t *testing.T) {
 		"keyforging", "archonarcana", "thecrucible", "decksofkeyforge", "drazscore", "reddit",
 		"sloppylabwork", "keychain", "netherforgelions", "kfstats", "primordialdawn", "gamefound",
 	} {
-		img := `<img class="site-icon" src="https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/site/` +
-			n + `.webp" width="48" height="48" alt=""`
+		img := `<img class="site-icon" src="` + kfui.Icon(
+			"site/"+n+".webp",
+		) + `" width="48" height="48" alt=""`
 		if !strings.Contains(page, img) {
 			t.Errorf("the landing page has no icon %q", n)
 		}

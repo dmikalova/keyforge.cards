@@ -1112,7 +1112,7 @@ var communityLinks = []communityLink{
 // bucket, such as "keyforging" (keyforge-data assets/icons/site, ADR 0010).
 // The deck page of keyforge-decks uses the same icons.
 func siteIcon(name string) string {
-	return kfui.PublicBucket + "images/icons/site/" + name + ".webp"
+	return kfui.Icon("site/" + name + ".webp")
 }
 
 // community is the section of the community sites. They are other sites,
