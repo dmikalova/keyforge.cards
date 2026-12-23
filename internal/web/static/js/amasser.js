@@ -309,12 +309,56 @@
     );
   };
 
-  // logText is the sync log as plain text, one line a step, the newest
-  // first. The extension takes the credentials out before it keeps a line.
-  const logText = (log) =>
-    log
-      .map((e) => `${new Date(e.at).toISOString()} ${e.error ? "ERROR " : ""}${e.text}`)
-      .join("\n");
+  // levelOf reads the level of a line. A line from before the levels has
+  // only the error flag.
+  const levelOf = (e) => e.level || (e.error ? "error" : "info");
+
+  // shown applies the filters of the log: errors and warnings only, and one site.
+  const shown = (e) => {
+    if ($("amasser-log-problems").checked && levelOf(e) === "info") {
+      return false;
+    }
+    const site = $("amasser-log-site").value;
+    return site === "" || e.site === site;
+  };
+
+  const clock = (at) => new Date(at).toISOString().replace("T", " ").slice(0, 19);
+
+  // logLine is one line: the time, the level, the text, and the deck and the
+  // kind of error when the text does not hold them.
+  const logLine = (e) => {
+    const level = levelOf(e);
+    const extra = [
+      e.deck && !e.text.includes(e.deck) ? `deck ${e.deck}` : "",
+      e.kind && level !== "info" ? `[${e.kind}]` : "",
+    ].filter(Boolean);
+    return [clock(e.at).slice(11), level.toUpperCase().padEnd(5), e.text, ...extra].join(" ");
+  };
+
+  // logText is the log as text: one block for each sync, the newest sync
+  // first, and the lines of a sync in the order they happened. The
+  // extension takes the credentials out before it keeps a line.
+  const logText = (log) => {
+    const groups = [];
+    for (const e of [...log].reverse()) {
+      const run = e.run || 0;
+      const last = groups.at(-1);
+      if (last && last.run === run) {
+        last.lines.push(e);
+      } else {
+        groups.push({ run, lines: [e] });
+      }
+    }
+    return groups
+      .reverse()
+      .map((g) => ({ ...g, lines: g.lines.filter(shown) }))
+      .filter((g) => g.lines.length > 0)
+      .map((g) => {
+        const head = g.run ? `── Sync ${clock(g.run)} UTC ──` : "── Between syncs ──";
+        return [head, ...g.lines.map(logLine)].join("\n");
+      })
+      .join("\n\n");
+  };
 
   // renderLog shows the log and its count of errors. It leaves the text as
   // it is when nothing changed, so a reader keeps the scroll place.
@@ -322,14 +366,24 @@
 
   const renderLog = (log) => {
     const entries = log || [];
-    const errors = entries.filter((e) => e.error).length;
+    const errors = entries.filter((e) => levelOf(e) === "error").length;
     $("amasser-h-errors").textContent =
       `Sync log (${plural(entries.length, "line")}` +
       (errors ? `, ${plural(errors, "error")})` : ")");
-    const text = entries.length ? logText(entries) : "Nothing yet. Start a sync.";
+    const text = entries.length
+      ? logText(entries) || "No line matches the filters."
+      : "Nothing yet. Start a sync.";
     if ($("amasser-log").textContent !== text) {
       $("amasser-log").textContent = text;
     }
+  };
+
+  // renderReports shows the Firefox consent hint and the last report.
+  const renderReports = (st) => {
+    $("amasser-reports-firefox").hidden = !(st.settings.reports && st.reportsAllowed === false);
+    const last = st.lastReport;
+    $("amasser-last-report-box").hidden = !last;
+    $("amasser-last-report").textContent = last ? JSON.stringify(last, null, 2) : "";
   };
 
   const fields = () => form.querySelectorAll("input[name]");
@@ -411,6 +465,7 @@
     renderSettings(st.settings);
     renderMapping(st);
     renderLog(st.log);
+    renderReports(st);
     clearTimeout(poll);
     if (st.status.state === "running") {
       poll = setTimeout(refresh, 2000);
@@ -490,6 +545,14 @@
       }, 2000);
     }, showError);
   });
+  // The filters change only the view, not the settings: stop the change at
+  // the filter so the form does not save.
+  for (const id of ["amasser-log-problems", "amasser-log-site"]) {
+    $(id).addEventListener("change", (e) => {
+      e.stopPropagation();
+      renderLog((state && state.log) || []);
+    });
+  }
   $("amasser-clear-log").addEventListener("click", () => {
     change({ type: "CLEAR_LOG" });
   });

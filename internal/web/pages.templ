@@ -189,6 +189,19 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					</label>
 					<details id="amasser-errors" class="sync-log">
 						<summary><h3 id="amasser-h-errors">Sync log</h3></summary>
+						<div class="row log-filters">
+							<label class="check"><input type="checkbox" id="amasser-log-problems"/> <span>Errors and warnings only</span></label>
+							<label class="log-site">
+								<span>Site</span>
+								<select id="amasser-log-site">
+									<option value="">All sites</option>
+									<option value="mv">MV</option>
+									<option value="dok">DoK</option>
+									<option value="tco">TCO</option>
+									<option value="kfc">KF Cards</option>
+								</select>
+							</label>
+						</div>
 						<pre id="amasser-log" class="log"></pre>
 						<div class="row">
 							<button type="button" id="amasser-copy-log" class="button small">Copy</button>
@@ -265,6 +278,28 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<label class="check"><input type="checkbox" name="links.dok"/> <span>Add a @site("dokShort") link to each @site("mvShort") deck page</span></label>
 					<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("kfc") link to each @site("mvShort") deck page</span></label>
 					<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("kfc") link to each @site("dokShort") deck page</span></label>
+				</fieldset>
+				<fieldset>
+					<legend>Error reports</legend>
+					<label class="check">
+						<input type="checkbox" name="reports"/>
+						<span>Send anonymous error reports to keyforge.cards</span>
+					</label>
+					<p class="hint">
+						After a sync with errors, Amasser sends the version, the browser,
+						and for each error the site, the step, the kind of error, the HTTP
+						status, the address without IDs and the deck ID. Your accounts show
+						as "account 1", "account 2". It never sends a token, an account
+						name, a note or the text of an error.
+					</p>
+					<p id="amasser-reports-firefox" class="hint" hidden>
+						Firefox also asks for your consent: open about:addons, then
+						Amasser, then Permissions, and allow technical and interaction data.
+					</p>
+					<div id="amasser-last-report-box" hidden>
+						<p class="hint">The last report that Amasser sent:</p>
+						<pre id="amasser-last-report" class="log"></pre>
+					</div>
 				</fieldset>
 				<section aria-labelledby="amasser-h-data">
 					<h2 id="amasser-h-data">Data</h2>

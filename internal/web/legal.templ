@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-17"
+const legalDate = "2026-12-23"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "17 December 2026"
+const legalDateText = "23 December 2026"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -146,6 +146,17 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				It also adds your Master Vault decks to Decks, and copies your notes
 				and tags between Decks of KeyForge and Decks, if you turn these on.
 				Disconnect ends the connection and its session.
+			</p>
+			<p>
+				If you turn on error reports, which are off at the start, the
+				extension sends the errors of a sync to amasser.keyforge.cards. A
+				report holds the extension version, the browser, and for each error
+				the site, the step, the kind of error, the HTTP status, the address
+				of the request without its IDs, and the deck ID. Your accounts show
+				as "account 1", "account 2". A report never holds a token, an
+				account name, a note or the text of an error. We post it to our
+				Discord channel to fix the error, and we keep nothing else. Firefox
+				asks you first.
 			</p>
 			<h2>KF Cards Discord bot</h2>
 			<p>

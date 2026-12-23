@@ -147,6 +147,28 @@
   line-height: 1.45;
 }
 
+/* The log filters sit over the log. The select uses the theme roles, as
+   the other fields of the page do. */
+.log-filters {
+  align-items: center;
+}
+
+.log-site {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.log-site select {
+  min-height: 32px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+}
+
 /* A hint after a list of choices starts a new group, so it needs space. */
 .check + .hint {
   margin: 1rem 0 0.25rem;

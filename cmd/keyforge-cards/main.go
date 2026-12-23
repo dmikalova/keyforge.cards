@@ -58,10 +58,15 @@ func run() error {
 	cards := tilecards.New(tilecards.URL(os.Getenv), nil, log)
 	go cards.Run(ctx, tilecards.Interval)
 
+	// Amasser error reports go to the feedback channel, without the inbox.
+	reports := server.NewReports(feedback.NewDiscord(webhook), log)
+	go reports.Run(ctx)
+
 	srv := &http.Server{
 		Addr: ":" + port,
 		Handler: server.New(log).
 			WithFeedback(server.Feedback(webhook, log)).
+			WithReports(reports).
 			WithTileCards(cards).
 			Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,

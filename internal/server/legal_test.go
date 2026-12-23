@@ -41,7 +41,7 @@ func TestLegalPages(t *testing.T) {
 		want = append(want,
 			`id="mk-header"`,
 			`<link rel="canonical" href="https://keyforge.cards`+path+`">`,
-			`<time datetime="2026-12-17">`,
+			`<time datetime="2026-12-23">`,
 			`<a href="/privacy">Privacy</a>`,
 			`<a href="/terms">Terms of use</a>`,
 		)

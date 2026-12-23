@@ -453,7 +453,7 @@ const fakeAmasser = `(() => {
 		version: '2.3.0',
 		build: '',
 		settings: {targets: {dok: true, tco: false, kfc: true}, auto: true, links: {dok: true, kfc: false},
-			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, mapping: {}, updatedAt: 1},
+			remove: {dok: false, tco: false, kfc: false}, notes: {sync: true, winner: 'kfc'}, reports: true, mapping: {}, updatedAt: 1},
 		accounts: [
 			{site: 'mv', id: 'm1', username: 'ada', signedOut: false, synced: 1200},
 			{site: 'mv', id: 'm2', username: 'bob', signedOut: false, synced: 34},
@@ -461,8 +461,12 @@ const fakeAmasser = `(() => {
 			{site: 'kfc', id: 'k1', username: 'ada', signedOut: false, synced: 1234, expected: 1234},
 		],
 		status: {state: 'idle', stage: '', started: 0, heartbeat: 0, finished: 1765500000000, error: '', decks: 1234, account: ''},
-		log: [{at: 1765500000000, text: 'dok: 500 from /api/decks?[hidden]', error: true},
-			{at: 1765499990000, text: 'GET decksofkeyforge.com/api/decks: 500 in 120 ms'}],
+		log: [{at: 1765500000000, run: 1765499980000, level: 'error', site: 'dok', kind: 'http', text: 'dok: 500 from /api/decks?[hidden]', error: true},
+			{at: 1765499990000, run: 1765499980000, level: 'warn', site: 'dok', step: 'http', text: 'GET decksofkeyforge.com/api/decks: 500 in 120 ms'},
+			{at: 1765499985000, run: 1765499980000, level: 'info', site: 'mv', text: 'Master Vault ada: page 1, 0 new decks'},
+			{at: 1765400000000, text: 'an old line'}],
+		reportsAllowed: false,
+		lastReport: {version: '2.4.0', browser: 'firefox', errors: [{site: 'dok', kind: 'http', status: 500}]},
 	};
 	window.amasserSent = [];
 	addEventListener('message', (e) => {
@@ -582,9 +586,51 @@ func amasserSync(c *checker) {
 	].join(' | ')), 500))`)
 	c.expect(
 		"the sync page has no tabs, a hidden heading, the switches and the errors",
-		got == "0 | absolute | 2 | log | Sync log (2 lines, 1 error) | "+
-			"2025-12-12T00:40:00.000Z ERROR dok: 500 from /api/decks?[hidden]\n"+
-			"2025-12-12T00:39:50.000Z GET decksofkeyforge.com/api/decks: 500 in 120 ms | 0",
+		got == "0 | absolute | 2 | log | Sync log (4 lines, 1 error) | "+
+			"── Sync 2025-12-12 00:39:40 UTC ──\n"+
+			"00:39:45 INFO  Master Vault ada: page 1, 0 new decks\n"+
+			"00:39:50 WARN  GET decksofkeyforge.com/api/decks: 500 in 120 ms\n"+
+			"00:40:00 ERROR dok: 500 from /api/decks?[hidden] [http]\n\n"+
+			"── Between syncs ──\n"+
+			"20:53:20 INFO  an old line | 0",
+		got,
+	)
+
+	// The filters change the view only: no settings message goes out.
+	got = c.eval(`new Promise(r => {
+		const sent = window.amasserSent.length;
+		const problems = document.getElementById('amasser-log-problems');
+		problems.checked = true;
+		problems.dispatchEvent(new Event('change', {bubbles: true}));
+		const onlyProblems = document.getElementById('amasser-log').textContent;
+		const site = document.getElementById('amasser-log-site');
+		site.value = 'mv';
+		site.dispatchEvent(new Event('change', {bubbles: true}));
+		const mvProblems = document.getElementById('amasser-log').textContent;
+		problems.checked = false;
+		problems.dispatchEvent(new Event('change', {bubbles: true}));
+		site.value = '';
+		site.dispatchEvent(new Event('change', {bubbles: true}));
+		setTimeout(() => r([
+			onlyProblems.split('\n').length,
+			mvProblems,
+			window.amasserSent.length - sent,
+		].join(' | ')), 300);
+	})`)
+	c.expect(
+		"the log filters show the problems of one site",
+		got == "3 | No line matches the filters. | 0",
+		got,
+	)
+
+	got = c.eval(`[
+		document.getElementById('amasser-reports-firefox').hidden,
+		document.getElementById('amasser-last-report-box').hidden,
+		document.getElementById('amasser-last-report').textContent.includes('"browser": "firefox"'),
+	].join(' | ')`)
+	c.expect(
+		"the reports show the Firefox consent and the last report",
+		got == "false | false | true",
 		got,
 	)
 
@@ -995,7 +1041,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-17 | /privacy /terms / | " + mode
+			want := l.h1 + " | 2026-12-23 | /privacy /terms / | " + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {

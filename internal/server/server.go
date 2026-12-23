@@ -68,6 +68,7 @@ func newSite(
 type Server struct {
 	log      *slog.Logger
 	feedback *feedback.Handler
+	reports  *Reports
 	cards    *tilecards.Pool
 	randomOG *randomOG
 	sites    map[string]site
@@ -90,6 +91,13 @@ func New(log *slog.Logger) *Server {
 func (s *Server) WithFeedback(h *feedback.Handler) *Server {
 	s.feedback = h
 	s.setSites()
+
+	return s
+}
+
+// WithReports turns on POST /api/report, the error reports of Amasser.
+func (s *Server) WithReports(r *Reports) *Server {
+	s.reports = r
 
 	return s
 }
@@ -178,6 +186,10 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/feedback", func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "feedback is off", http.StatusServiceUnavailable)
 		})
+	}
+
+	if s.reports != nil {
+		mux.Handle("POST /api/report", s.reports)
 	}
 
 	// Every other path gets the 404 page: the page of the site with a notice.
