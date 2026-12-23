@@ -19,6 +19,8 @@ func TestLegalPages(t *testing.T) {
 			`href="https://keyforge.cards/account"`,
 			"does not keep them",
 			"30 days",
+			"<h3>App data and extension tokens</h3>",
+			"64 KiB",
 		},
 		"/terms": {
 			"<title>Terms of use · keyforge.cards</title>",
