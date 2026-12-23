@@ -130,6 +130,25 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				The deck data is in Postgres at Supabase.
 			</p>
 			<p>The progress of KeyFordle, Chains, Bingo and Learn stays in your browser on each site. It is not in your account.</p>
+			<h3>App data and extension tokens</h3>
+			<p>
+				Some apps keep their data in your account, so it follows you to
+				each browser. The userscripts browser extension keeps the state of
+				its scripts there, such as a keep list of Amazon subscriptions and
+				the results of each run. For each item, we keep the app, a key, a
+				JSON value of up to 64 KiB, a revision number and the time of the
+				last change. The app data is in Postgres at Supabase. The server
+				never logs a value.
+			</p>
+			<p>
+				Only you read and write your app data: through your signed-in
+				session, or through a browser extension token. You make an
+				extension token on the connect page of login.keyforge.cards, and
+				the extension keeps it in your browser. An extension token is a
+				session too: your account page lists it, and you can revoke it
+				there. It gives no admin rights.
+			</p>
+			<p>The data download has your app data, and a delete of your account deletes it.</p>
 			<h2>Amasser</h2>
 			<p>
 				The Amasser browser extension keeps its deck data and its sign-in
