@@ -691,6 +691,17 @@ func amasserSync(c *checker) {
 	})`)
 	c.expect("the glow fades in while a sync runs", got == "fading | 1", got)
 	c.shot("sync-glow")
+
+	// A sync end fades the glow out over 4 s, too.
+	got = c.eval(`new Promise(r => {
+		document.documentElement.classList.remove('amasser-syncing');
+		const o = () => Number(getComputedStyle(document.querySelector('.amasser-glow')).opacity);
+		setTimeout(() => {
+			const early = o();
+			setTimeout(() => r((early > 0 && early < 1 ? 'fading' : 'jump ' + early) + ' | ' + o()), 3500);
+		}, 1000);
+	})`)
+	c.expect("the glow fades out when a sync ends", got == "fading | 0", got)
 }
 
 // header checks the parts of the header, left to right.

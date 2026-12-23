@@ -149,7 +149,7 @@
 
 /* A hint after a list of choices starts a new group, so it needs space. */
 .check + .hint {
-  margin-top: 0.75rem;
+  margin: 1rem 0 0.25rem;
 }
 
 /* An account card: the switch, the site, the user and the buttons on the
@@ -350,7 +350,8 @@
   /* The fall runs only while the glow shows. A paused fall keeps its place,
      so the glow does not jump when a sync ends or starts. */
   animation: amasser-fall 32s linear infinite paused;
-  transition: opacity 1.5s ease;
+  /* A sync end fades the glow out as slowly as it came in. */
+  transition: opacity 4s ease-out;
 }
 
 /* The glow comes first in the page, and the content is positioned after it,
@@ -363,7 +364,6 @@
 html.amasser-syncing .amasser-glow {
   opacity: 1;
   animation-play-state: running;
-  transition-duration: 4s;
   transition-timing-function: ease-in;
 }
 
