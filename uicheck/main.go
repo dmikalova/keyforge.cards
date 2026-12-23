@@ -680,11 +680,16 @@ func amasserSync(c *checker) {
 	)
 	c.shot("sync-reset")
 
+	// The glow fades in over 4 s: part way after 1 s, full after 4.5 s.
 	got = c.eval(`new Promise(r => {
 		document.documentElement.classList.add('amasser-syncing');
-		setTimeout(() => r(getComputedStyle(document.querySelector('.amasser-glow')).opacity), 1200);
+		const o = () => Number(getComputedStyle(document.querySelector('.amasser-glow')).opacity);
+		setTimeout(() => {
+			const early = o();
+			setTimeout(() => r((early > 0 && early < 1 ? 'fading' : 'jump ' + early) + ' | ' + o()), 3500);
+		}, 1000);
 	})`)
-	c.expect("the glow shows while a sync runs", got == "1", got)
+	c.expect("the glow fades in while a sync runs", got == "fading | 1", got)
 	c.shot("sync-glow")
 }
 

@@ -147,6 +147,11 @@
   line-height: 1.45;
 }
 
+/* A hint after a list of choices starts a new group, so it needs space. */
+.check + .hint {
+  margin-top: 0.75rem;
+}
+
 /* An account card: the switch, the site, the user and the buttons on the
    first line, and the deck counts under them. */
 .accounts {
@@ -342,7 +347,10 @@
   background-size: 100% 600vh;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.8s ease;
+  /* The fall runs only while the glow shows. A paused fall keeps its place,
+     so the glow does not jump when a sync ends or starts. */
+  animation: amasser-fall 32s linear infinite paused;
+  transition: opacity 1.5s ease;
 }
 
 /* The glow comes first in the page, and the content is positioned after it,
@@ -351,9 +359,12 @@
   position: relative;
 }
 
+/* A sync start fades the glow in slowly, so it does not jump in. */
 html.amasser-syncing .amasser-glow {
   opacity: 1;
-  animation: amasser-fall 32s linear infinite;
+  animation-play-state: running;
+  transition-duration: 4s;
+  transition-timing-function: ease-in;
 }
 
 @keyframes amasser-fall {
