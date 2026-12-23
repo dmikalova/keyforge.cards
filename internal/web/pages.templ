@@ -2,6 +2,7 @@ package web
 
 import (
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -114,7 +115,7 @@ templ landingAbout() {
 }
 
 // Amasser is the amasser.keyforge.cards page of the Amasser browser
-// extension: the store buttons, the source link and the features.
+// extension: the features, the store buttons and the source link.
 templ Amasser(s *layout.Site, p layout.Page) {
 	@layout.Shell(s, p) {
 		<main class="amasser">
@@ -125,15 +126,9 @@ templ Amasser(s *layout.Site, p layout.Page) {
 				Crucible Online and KF Cards accounts.
 			</p>
 			<div class="buttons">
-				<a href="/sync" class="button" id="amasser-settings-link" hidden>Sync and settings</a>
-				<a href="https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl" class="button">
-					Chrome Web Store
-				</a>
-				<a href="https://addons.mozilla.org/en-US/firefox/addon/keyforge-amasser/" class="button">
-					Firefox Add-ons
-				</a>
-				<a href={ templ.SafeURL(amasserSource()) } class="button secondary">
-					Source
+				<a href="/sync" class="button" id="amasser-settings-link" hidden>
+					@icons.Gear()
+					Sync and settings
 				</a>
 			</div>
 			<ul class="features">
@@ -155,6 +150,28 @@ templ Amasser(s *layout.Site, p layout.Page) {
 					its settings on your KF Cards account.
 				</li>
 			</ul>
+			<section class="amasser-section" aria-labelledby="amasser-install">
+				<h2 id="amasser-install">Install Amasser</h2>
+				<div class="buttons">
+					<a href="https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl" class="button">
+						@BrandChrome()
+						Chrome Web Store
+					</a>
+					<a href="https://addons.mozilla.org/en-US/firefox/addon/keyforge-amasser/" class="button">
+						@BrandFirefox()
+						Firefox Add-ons
+					</a>
+				</div>
+			</section>
+			<section class="amasser-section" aria-labelledby="amasser-source">
+				<h2 id="amasser-source">Source code</h2>
+				<div class="buttons">
+					<a href={ templ.SafeURL(amasserSource()) } class="button secondary">
+						@BrandGitHub()
+						Source on GitHub
+					</a>
+				</div>
+			</section>
 		</main>
 	}
 }

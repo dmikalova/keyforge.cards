@@ -407,7 +407,7 @@ func amasserContent(c *checker) {
 		return b + ' ' + src + ' ' + f;
 	})()`)
 	c.expect("has the store buttons, the source link and the features", got ==
-		"Chrome Web Store|Firefox Add-ons|Source https://github.com/dmikalova/keyforge-amasser 5", got)
+		"Chrome Web Store|Firefox Add-ons|Source on GitHub https://github.com/dmikalova/keyforge-amasser 5", got)
 
 	c.amasserSettings()
 }

@@ -25,6 +25,26 @@
   text-decoration: none;
 }
 
+.button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.button[hidden] {
+  display: none;
+}
+
+.buttons:has(> [hidden]:only-child) {
+  display: none;
+}
+
+.button > svg {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}
+
 .button:hover {
   background: color-mix(in srgb, var(--primary) 88%, var(--on-primary));
 }
@@ -39,7 +59,17 @@
   background: var(--surface-container-highest);
 }
 
+.amasser-section h2 {
+  margin: 2rem 0 0;
+  font-size: 1.25rem;
+}
+
+.amasser-section .buttons {
+  margin: 0.75rem 0 0;
+}
+
 .features {
+  margin-top: 1.75rem;
   list-style: none;
   display: flex;
   flex-direction: column;
