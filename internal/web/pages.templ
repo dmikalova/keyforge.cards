@@ -185,7 +185,7 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					</div>
 					<label class="check">
 						<input type="checkbox" name="auto"/>
-						<span>Sync on each deck scan, each day, and on each @site("mv") visit</span>
+						<span>Sync on each deck scan, each day, and on each @site("mvShort") visit</span>
 					</label>
 					<details id="amasser-errors" class="sync-log">
 						<summary><h3 id="amasser-h-errors">Sync log</h3></summary>
@@ -220,7 +220,7 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					</div>
 				</section>
 				<fieldset>
-					<legend>Copy the @site("mv") decks to</legend>
+					<legend>Copy @site("mvShort") decks to:</legend>
 					<label class="check"><input type="checkbox" name="targets.dok"/> <span>@site("dok")</span></label>
 					<label class="check"><input type="checkbox" name="targets.tco"/> <span>@site("tco")</span></label>
 					<label class="check"><input type="checkbox" name="targets.kfc"/> <span>@site("kfcdecks")</span></label>
@@ -235,7 +235,7 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				<fieldset>
 					<legend>Remove decks</legend>
 					<p class="hint">
-						When a deck leaves your @site("mv") accounts, Amasser can remove it
+						When a deck leaves your @site("mvShort") accounts, Amasser can remove it
 						from the other sites too.
 					</p>
 					<label class="check"><input type="checkbox" name="remove.dok"/> <span>Remove from @site("dok")</span></label>
@@ -246,31 +246,30 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<legend>Notes and tags</legend>
 					<label class="check">
 						<input type="checkbox" name="notes.sync"/>
-						<span>Copy the notes between @site("dok") and @site("decks")</span>
+						<span>Copy notes between @site("dokShort") and @site("kfc")</span>
 					</label>
 					<label class="check">
 						<input type="checkbox" name="notes.tags"/>
-						<span>Copy the tags between @site("dok") and @site("decks")</span>
+						<span>Copy tags between @site("dokShort") and @site("kfc")</span>
 					</label>
 					<p class="hint">
-						Tags on @site("dok") need its Patreon tier. When both sites
-						changed the note of a deck since the last sync, keep the note of:
+						When the notes on both @site("dokShort") and @site("kfc") have
+						changed since the last sync, keep the note of:
 					</p>
-					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> <span>@site("kfcdecks")</span></label>
-					<label class="check"><input type="radio" name="notes.winner" value="dok"/> <span>@site("dok")</span></label>
+					<label class="check"><input type="radio" name="notes.winner" value="dok"/> <span>@site("dokShort")</span></label>
+					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> <span>@site("kfc")</span></label>
 				</fieldset>
 				<fieldset>
 					<legend>Links</legend>
-					<label class="check"><input type="checkbox" name="links.dok"/> <span>Add a @site("dok") link to each @site("mv") deck page</span></label>
-					<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("decks") link to each @site("mv") deck page</span></label>
-					<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("decks") link to each @site("dok") deck page</span></label>
+					<label class="check"><input type="checkbox" name="links.dok"/> <span>Add a @site("dokShort") link to each @site("mvShort") deck page</span></label>
+					<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("kfc") link to each @site("mvShort") deck page</span></label>
+					<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("kfc") link to each @site("dokShort") deck page</span></label>
 				</fieldset>
 				<section aria-labelledby="amasser-h-data">
 					<h2 id="amasser-h-data">Data</h2>
 					<p class="hint">
-						Amasser keeps its data in this browser only: your accounts, these
-						settings and the record of the decks it copied. Clear it to start over.
-						Your decks on the other sites stay.
+						Amasser keeps your sync data in your local browser storage. Clear it
+						to start over. Your decks on the other sites stay.
 					</p>
 					<div class="row">
 						<button type="button" id="amasser-reset" class="button danger">Clear all Amasser data</button>
@@ -283,8 +282,8 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				</div>
 				<div class="mk-dialog-body">
 					<p>
-						Amasser forgets your accounts, its settings and the record of the decks
-						it copied, in this browser. Your decks on the other sites stay.
+						Amasser clears your sync data from your local browser storage. Your
+						decks on the other sites stay.
 					</p>
 					<div class="row">
 						<button type="button" class="button secondary" data-mk-close>Cancel</button>
@@ -300,6 +299,8 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 // page, by key.
 var amasserSites = map[string]struct{ Name, Icon string }{
 	"mv":       {"Master Vault", siteIcon("keyforging")},
+	"mvShort":  {"MV", siteIcon("keyforging")},
+	"dokShort": {"DoK", siteIcon("decksofkeyforge")},
 	"dok":      {"Decks of KeyForge", siteIcon("decksofkeyforge")},
 	"tco":      {"The Crucible Online", siteIcon("thecrucible")},
 	"kfc":      {"KF Cards", "/favicon.svg"},
