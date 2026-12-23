@@ -670,7 +670,7 @@ func Amasser(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, " Sync and settings</a></div><ul class=\"features\"><li>After an initial sync, only newly scanned decks are synced &mdash; an initial sync of 1000 decks to DoK can take less than 5 minutes.</li><li>Syncs run in the background and are atomic: if an error occurs, the next sync picks up where it left off.</li><li>Optionally syncs daily while the browser is open and on each visit or deck scan in Master Vault.</li><li>Option to add Decks of KeyForge and Decks links to Master Vault.</li><li>Copies your notes and tags between Decks of KeyForge and Decks, and keeps its settings on your KF Cards account.</li></ul><section class=\"amasser-section\" aria-labelledby=\"amasser-install\"><h2 id=\"amasser-install\">Install Amasser</h2><div class=\"buttons\"><a href=\"https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl\" class=\"button\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, " Sync and settings</a></div><section class=\"amasser-section\" aria-labelledby=\"amasser-install\"><h2 id=\"amasser-install\">Install Amasser</h2><div class=\"buttons\"><a href=\"https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl\" class=\"button\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -686,7 +686,7 @@ func Amasser(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, " Firefox Add-ons</a></div></section><section class=\"amasser-section\" aria-labelledby=\"amasser-source\"><h2 id=\"amasser-source\">Source code</h2><div class=\"buttons\"><a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, " Firefox Add-ons</a></div></section><ul class=\"features\"><li>After an initial sync, only newly scanned decks are synced &mdash; an initial sync of 1000 decks to DoK can take less than 5 minutes.</li><li>Syncs run in the background and are atomic: if an error occurs, the next sync picks up where it left off.</li><li>Optionally syncs daily while the browser is open and on each visit or deck scan in Master Vault.</li><li>Option to add Decks of KeyForge and Decks links to Master Vault.</li><li>Copies your notes and tags between Decks of KeyForge and Decks, and keeps its settings on your KF Cards account.</li></ul><section class=\"amasser-section\" aria-labelledby=\"amasser-source\"><h2 id=\"amasser-source\">Source code</h2><div class=\"buttons\"><a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
