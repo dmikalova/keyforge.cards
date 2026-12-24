@@ -499,6 +499,11 @@ func (c *checker) amasserSettings() {
 	got = c.eval(`new Promise(r => setTimeout(() =>
 		r(document.getElementById('amasser-off').hidden ? 'hidden' : 'shown'), 2000))`)
 	c.expect("the Amasser page from the sync page says how to turn Amasser on", got == "shown", got)
+	got = c.eval(`(() => {
+		const b = [...document.querySelectorAll('#amasser-off button')];
+		return b.length === 1 && b[0].textContent === 'Copy' ? 'ok' : 'got ' + b.length
+	})()`)
+	c.expect("the Amasser notice has one Copy button", got == "ok", got)
 	c.shot("off")
 
 	if c.withScript(fakeAmasserV1) {

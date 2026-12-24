@@ -126,14 +126,43 @@
     if (v || !(seen || fromSync)) {
       return;
     }
-    off.textContent = /Firefox\//.test(navigator.userAgent)
-      ? "Is Amasser installed, but this page cannot find it? After an update that asks " +
+    off.replaceChildren();
+    if (/Firefox\//.test(navigator.userAgent)) {
+      off.textContent =
+        "Is Amasser installed, but this page cannot find it? After an update that asks " +
         "for more access, Firefox waits for your OK. Open the Firefox menu, accept the " +
-        "Amasser update, then reload this page. If Amasser is off, turn it on in about:addons."
-      : "Is Amasser installed, but this page cannot find it? After an update that asks " +
-        "for more site access, Chrome turns Amasser off until you allow it. Open the " +
-        "Extensions menu (the puzzle piece) or chrome://extensions, turn on KeyForge " +
-        "Amasser, then reload this page.";
+        "Amasser update, then reload this page. If Amasser is off, turn it on in about:addons.";
+    } else {
+      const address = "chrome://extensions/?id=nmlpikoganplgciecgaboddhndemaohl";
+      const code = document.createElement("code");
+      code.textContent = address;
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "button small secondary";
+      copy.textContent = "Copy";
+      copy.addEventListener("click", () => {
+        navigator.clipboard.writeText(address).then(
+          () => {
+            copy.textContent = "Copied";
+            setTimeout(() => {
+              copy.textContent = "Copy";
+            }, 2000);
+          },
+          () => {
+            copy.textContent = "Copy failed";
+          },
+        );
+      });
+      off.append(
+        "Is Amasser installed, but this page cannot find it? After an update that asks " +
+          "for more site access, Chrome turns Amasser off until you allow it. Open the " +
+          "Extensions menu (the puzzle piece), or paste this address in a new tab: ",
+        code,
+        " ",
+        copy,
+        ". Turn on KeyForge Amasser, then reload this page.",
+      );
+    }
     off.hidden = false;
   });
 

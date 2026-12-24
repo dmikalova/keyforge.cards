@@ -72,5 +72,6 @@ const (
 	landingDescription = "Free fan-made KeyForge sites: learn to play, search every card " +
 		"and deck, sync your decks with Amasser, and play KeyFordle, Chains and Bingo."
 	amasserDescription = "An unofficial browser extension that collects KeyForge decks from " +
-		"your Master Vault account and syncs them to Decks of KeyForge or The Crucible Online."
+		"your Master Vault accounts and syncs them to Decks of KeyForge, The Crucible Online " +
+		"and KF Cards."
 )
