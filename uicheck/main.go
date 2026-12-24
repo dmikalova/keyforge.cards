@@ -511,8 +511,8 @@ func (c *checker) amasserSettings() {
 		c.dropScript()
 	}
 
-	amasserReports(c, fakeAmasser, "on | hidden")
-	amasserReports(c, strings.Replace(fakeAmasser, "reports: true, ", "", 1), "disabled | shown")
+	amasserReports(c, fakeAmasser, "shown")
+	amasserReports(c, strings.Replace(fakeAmasser, "reports: true, ", "", 1), "hidden")
 
 	if !c.withScript(fakeAmasser) {
 		return
@@ -575,9 +575,9 @@ func (c *checker) amasserSettings() {
 	amasserSync(c)
 }
 
-// amasserReports checks the error report switch with a fake extension. An
-// Amasser without error reports has no reports setting: the switch is off
-// and a hint says why.
+// amasserReports checks the error reports section with a fake extension. An
+// Amasser without error reports has no reports setting: the section is
+// hidden.
 func amasserReports(c *checker, fake, want string) {
 	if !c.withScript(fake) {
 		return
@@ -588,14 +588,9 @@ func amasserReports(c *checker, fake, want string) {
 		return
 	}
 
-	got := c.eval(`new Promise(r => setTimeout(() => {
-		const box = document.querySelector('#amasser-form input[name="reports"]');
-		r([
-			box.disabled ? 'disabled' : box.checked ? 'on' : 'off',
-			document.getElementById('amasser-reports-old').hidden ? 'hidden' : 'shown',
-		].join(' | '));
-	}, 500))`)
-	c.expect("the error report switch follows the extension ("+want+")", got == want, got)
+	got := c.eval(`new Promise(r => setTimeout(() => r(
+		getComputedStyle(document.getElementById('amasser-reports')).display === 'none' ? 'hidden' : 'shown'), 500))`)
+	c.expect("the error reports section follows the extension ("+want+")", got == want, got)
 }
 
 // amasserSync checks the parts of the sync page: a switch for each target

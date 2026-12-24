@@ -424,18 +424,11 @@
     }
   };
 
-  // renderReports shows the Firefox consent hint and the last report. An
-  // Amasser without error reports drops the setting, so the switch would
-  // turn itself off: turn the switch off and say why.
+  // renderReports shows the error reports only to an Amasser that has
+  // them, with the Firefox consent hint and the last report. An older
+  // Amasser drops the setting, so its switch would turn itself off.
   const renderReports = (st) => {
-    const supported = "reports" in st.settings;
-    const box = form.querySelector('input[name="reports"]');
-    box.disabled = !supported;
-    $("amasser-reports-old").hidden = supported;
-    $("amasser-reports-old").textContent = supported
-      ? ""
-      : `Amasser ${st.version || ""} cannot send error reports. A newer version ` +
-        "comes through the browser store, and the browser updates extensions on its own.";
+    $("amasser-reports").hidden = !("reports" in st.settings);
     $("amasser-reports-firefox").hidden = !(st.settings.reports && st.reportsAllowed === false);
     const last = st.lastReport;
     $("amasser-last-report-box").hidden = !last;

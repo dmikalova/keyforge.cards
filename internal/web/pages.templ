@@ -297,13 +297,12 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("kfc") link to each @site("mvShort") deck page</span></label>
 					<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("kfc") link to each @site("dokShort") deck page</span></label>
 				</fieldset>
-				<fieldset>
+				<fieldset id="amasser-reports" hidden>
 					<legend>Error reports</legend>
 					<label class="check">
 						<input type="checkbox" name="reports"/>
 						<span>Send anonymous error reports to keyforge.cards</span>
 					</label>
-					<p id="amasser-reports-old" class="hint" hidden></p>
 					<p class="hint">
 						After a sync with errors, Amasser sends the version, the browser,
 						and for each error the site, the step, the kind of error, the HTTP
