@@ -465,6 +465,7 @@ const fakeAmasser = `(() => {
 			{at: 1765499990000, run: 1765499980000, level: 'warn', site: 'dok', step: 'http', text: 'GET decksofkeyforge.com/api/decks: 500 in 120 ms'},
 			{at: 1765499985000, run: 1765499980000, level: 'info', site: 'mv', text: 'Master Vault ada: page 1, 0 new decks'},
 			{at: 1765400000000, text: 'an old line'}],
+		access: {mv: true, dok: true, tco: false},
 		reportsAllowed: false,
 		lastReport: {version: '2.4.0', browser: 'firefox', errors: [{site: 'dok', kind: 'http', status: 500}]},
 	};
@@ -578,6 +579,30 @@ func (c *checker) amasserSettings() {
 	}
 
 	amasserSync(c)
+	amasserAccess(c)
+}
+
+// amasserAccess checks the site access cards: Allowed or an Allow button
+// for each site, and the Allow button asks the extension to open its page.
+func amasserAccess(c *checker) {
+	if !c.open("/sync") {
+		return
+	}
+
+	got := c.eval(`new Promise(r => setTimeout(() => r([
+		document.getElementById('amasser-access-box').hidden ? 'hidden' : 'shown',
+		[...document.querySelectorAll('#amasser-access .account')].map(li =>
+			li.dataset.access + ':' + li.querySelector('.user').textContent + ':' +
+			[...li.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
+	].join(' | ')), 500))`)
+	c.expect("the sync page shows the site access", got ==
+		"shown | mv:Allowed:,dok:Allowed:,tco:Not allowed:Allow", got)
+
+	got = c.eval(`new Promise(r => {
+		document.querySelector('#amasser-access [data-access="tco"] button').click();
+		setTimeout(() => r(window.amasserSent.at(-1)), 300);
+	})`)
+	c.expect("Allow asks the extension for the site access page", got == "ALLOW_SITE", got)
 }
 
 // amasserReports checks the error reports section with a fake extension. An

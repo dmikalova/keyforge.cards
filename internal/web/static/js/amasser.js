@@ -326,6 +326,34 @@
     return el("span", { className: "site-name" }, mark, names[key]);
   };
 
+  // renderAccess shows the site access of the extension: a card for each
+  // optional site, with Allow when the person has not granted it. The
+  // extension opens its own page for the grant, because only a click there
+  // can grant access. An Amasser without optional access sends no access.
+  const renderAccess = (st) => {
+    $("amasser-access-box").hidden = !st.access;
+    if (!st.access) {
+      return;
+    }
+    const rows = ["mv", "dok", "tco"].map((site) => {
+      const head = el("div", { className: "head" });
+      head.append(el("span", { className: "site" }, siteName(site)));
+      const ok = st.access[site] === true;
+      head.append(el("span", { className: "user", textContent: ok ? "Allowed" : "Not allowed" }));
+      if (!ok) {
+        const actions = el("span", { className: "actions" });
+        actions.append(
+          accountButton("Allow", false, () => ask({ type: "ALLOW_SITE", site }).catch(showError)),
+        );
+        head.append(actions);
+      }
+      const card = el("li", { className: "account" }, head);
+      card.dataset.access = site;
+      return card;
+    });
+    $("amasser-access").replaceChildren(...rows);
+  };
+
   const renderKfc = (accounts) => {
     const k = accounts.find((a) => a.site === "kfc");
     let text = "Not connected.";
@@ -538,6 +566,7 @@
     state = st;
     checkVersion(st);
     renderStatus(st.status);
+    renderAccess(st);
     renderAccounts(st.accounts);
     renderKfc(st.accounts);
     renderSettings(st.settings);

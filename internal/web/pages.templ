@@ -229,6 +229,10 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				</section>
 				<section aria-labelledby="amasser-h-accounts">
 					<h2 id="amasser-h-accounts">Accounts</h2>
+					<div id="amasser-access-box" hidden>
+						<p class="hint">Amasser uses only the sites that you allow. Allow a site to sync with it.</p>
+						<ul id="amasser-access" class="accounts"></ul>
+					</div>
 					<ul
 						id="amasser-accounts"
 						class="accounts"
