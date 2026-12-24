@@ -91,6 +91,52 @@
     });
   }
 
+  // A page cannot see an extension that is off. Chrome turns Amasser off
+  // after an update that asks for more site access, and Firefox holds the
+  // update until the person allows it. So when this browser had Amasser
+  // before, or the sync page sent the browser here, say how to turn it on.
+  const seenKey = "amasser-seen";
+  const off = document.getElementById("amasser-off");
+  found.then((v) => {
+    if (v) {
+      try {
+        localStorage.setItem(seenKey, v);
+      } catch {
+        // Storage can be off. The hint is only a help.
+      }
+    }
+    if (!off) {
+      return;
+    }
+    let seen = "";
+    try {
+      seen = localStorage.getItem(seenKey) || "";
+    } catch {
+      seen = "";
+    }
+    const fromSync = new URLSearchParams(location.search).has("from");
+    if (v && Number(v.split(".")[0]) < 2) {
+      off.textContent =
+        `This browser has Amasser ${v}. The sync page needs Amasser 2. The browser ` +
+        "updates extensions on its own within a day, and it can ask you to allow the " +
+        "new site access of the update.";
+      off.hidden = false;
+      return;
+    }
+    if (v || !(seen || fromSync)) {
+      return;
+    }
+    off.textContent = /Firefox\//.test(navigator.userAgent)
+      ? "Is Amasser installed, but this page cannot find it? After an update that asks " +
+        "for more access, Firefox waits for your OK. Open the Firefox menu, accept the " +
+        "Amasser update, then reload this page. If Amasser is off, turn it on in about:addons."
+      : "Is Amasser installed, but this page cannot find it? After an update that asks " +
+        "for more site access, Chrome turns Amasser off until you allow it. Open the " +
+        "Extensions menu (the puzzle piece) or chrome://extensions, turn on KeyForge " +
+        "Amasser, then reload this page.";
+    off.hidden = false;
+  });
+
   const form = document.getElementById("amasser-form");
   if (!form) {
     return;
@@ -378,8 +424,18 @@
     }
   };
 
-  // renderReports shows the Firefox consent hint and the last report.
+  // renderReports shows the Firefox consent hint and the last report. An
+  // Amasser without error reports drops the setting, so the switch would
+  // turn itself off: turn the switch off and say why.
   const renderReports = (st) => {
+    const supported = "reports" in st.settings;
+    const box = form.querySelector('input[name="reports"]');
+    box.disabled = !supported;
+    $("amasser-reports-old").hidden = supported;
+    $("amasser-reports-old").textContent = supported
+      ? ""
+      : `Amasser ${st.version || ""} cannot send error reports. A newer version ` +
+        "comes through the browser store, and the browser updates extensions on its own.";
     $("amasser-reports-firefox").hidden = !(st.settings.reports && st.reportsAllowed === false);
     const last = st.lastReport;
     $("amasser-last-report-box").hidden = !last;
@@ -600,7 +656,7 @@
   // Without Amasser 2, the Amasser page has the store links.
   hasSync.then((ok) => {
     if (!ok) {
-      location.replace("/");
+      location.replace("/?from=sync");
       return;
     }
     refresh().then(() => {

@@ -87,7 +87,8 @@
 
 /* The settings page: the sections of the form, the accounts and the notices. */
 
-.amasser-settings .notice {
+.amasser-settings .notice,
+#amasser-off {
   margin: 1.5rem 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--outline-variant);

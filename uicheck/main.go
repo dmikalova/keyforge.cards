@@ -495,6 +495,11 @@ func (c *checker) amasserSettings() {
 	c.wait(2500 * time.Millisecond)
 	got := c.eval(`location.pathname`)
 	c.expect("the sync page without the extension goes to the Amasser page", got == "/", got)
+	// The Amasser page also waits 1.5 s for the extension.
+	got = c.eval(`new Promise(r => setTimeout(() =>
+		r(document.getElementById('amasser-off').hidden ? 'hidden' : 'shown'), 2000))`)
+	c.expect("the Amasser page from the sync page says how to turn Amasser on", got == "shown", got)
+	c.shot("off")
 
 	if c.withScript(fakeAmasserV1) {
 		if c.open("/sync") {
@@ -505,6 +510,9 @@ func (c *checker) amasserSettings() {
 
 		c.dropScript()
 	}
+
+	amasserReports(c, fakeAmasser, "on | hidden")
+	amasserReports(c, strings.Replace(fakeAmasser, "reports: true, ", "", 1), "disabled | shown")
 
 	if !c.withScript(fakeAmasser) {
 		return
@@ -565,6 +573,29 @@ func (c *checker) amasserSettings() {
 	}
 
 	amasserSync(c)
+}
+
+// amasserReports checks the error report switch with a fake extension. An
+// Amasser without error reports has no reports setting: the switch is off
+// and a hint says why.
+func amasserReports(c *checker, fake, want string) {
+	if !c.withScript(fake) {
+		return
+	}
+	defer c.dropScript()
+
+	if !c.open("/sync") {
+		return
+	}
+
+	got := c.eval(`new Promise(r => setTimeout(() => {
+		const box = document.querySelector('#amasser-form input[name="reports"]');
+		r([
+			box.disabled ? 'disabled' : box.checked ? 'on' : 'off',
+			document.getElementById('amasser-reports-old').hidden ? 'hidden' : 'shown',
+		].join(' | '));
+	}, 500))`)
+	c.expect("the error report switch follows the extension ("+want+")", got == want, got)
 }
 
 // amasserSync checks the parts of the sync page: a switch for each target
@@ -1041,7 +1072,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-23 | /privacy /terms / | " + mode
+			want := l.h1 + " | 2026-12-24 | /privacy /terms / | " + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {

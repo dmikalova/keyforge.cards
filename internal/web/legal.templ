@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-23"
+const legalDate = "2026-12-24"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "23 December 2026"
+const legalDateText = "24 December 2026"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -59,6 +59,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 				<li><strong>Learn:</strong> the guide chapters that you finished. If you ask for the groups near you, your location stays in your browser. The page sorts the groups there and sends nothing.</li>
 				<li><strong>Cards:</strong> the card size that you chose, and whether you saw the quick examples of the first visit or chose to see them on each visit.</li>
 				<li><strong>Cards and Decks:</strong> the order of the values in the search filters.</li>
+				<li><strong>Amasser:</strong> the version of the Amasser extension that the page last found in <code>amasser-seen</code>. If the page cannot find the extension later, it tells you how to turn the extension on again.</li>
 				<li><strong>All sites, after you sign in:</strong> the last known sign-in state in <code>mk-account</code>: your user name, the address of your avatar image, whether you are an admin, and whether you have an email or a Discord sign-in. The header uses it to show your avatar at once. Sign out clears it, and so does a visit after your session ends.</li>
 				<li><strong>KeyFordle, Chains and Bingo:</strong> a mark for the day in the session storage, so that the page loads again only once when your day changes.</li>
 			</ul>

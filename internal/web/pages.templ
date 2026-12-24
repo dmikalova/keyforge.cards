@@ -133,6 +133,7 @@ templ Amasser(s *layout.Site, p layout.Page) {
 			</div>
 			<section class="amasser-section" aria-labelledby="amasser-install">
 				<h2 id="amasser-install">Install Amasser</h2>
+				<div id="amasser-off" class="notice" role="status" hidden></div>
 				<div class="buttons">
 					<a href="https://chromewebstore.google.com/detail/nmlpikoganplgciecgaboddhndemaohl" class="button">
 						@BrandChrome()
@@ -302,6 +303,7 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 						<input type="checkbox" name="reports"/>
 						<span>Send anonymous error reports to keyforge.cards</span>
 					</label>
+					<p id="amasser-reports-old" class="hint" hidden></p>
 					<p class="hint">
 						After a sync with errors, Amasser sends the version, the browser,
 						and for each error the site, the step, the kind of error, the HTTP
