@@ -23,13 +23,13 @@ const scanHandler = `
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
-					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: '', name: /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null};
+					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: '', name: (d.request.text.match(/NAME-([A-Z0-9]+)/) ? 'Deck ' + d.request.text.match(/NAME-([A-Z0-9]+)/)[1] : /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null)};
 				q.push({...item});
 				if (clone && item.deckId === null) if (!clones.some(c => c.copyId === item.copyId)) clones.push({copyId: item.copyId, slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
 				reply(item);
 				const last = q[q.length - 1];
-					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : clone ? 'clone' : 'owned'; if (last.status === 'error') last.message = 'Master Vault is down'; push(); }, 50);
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : clone ? 'clone' : 'owned'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
 			} else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
@@ -179,13 +179,20 @@ func (c *checker) amasserScan() {
 	// Without the extension, the scan page says how to get Amasser.
 	if c.open("/scan") {
 		c.wait(2500 * time.Millisecond)
-		got := c.eval(`[document.getElementById('scan-app').hidden,
-			document.getElementById('scan-missing').textContent.includes('needs the Amasser extension')].join(' ')`)
+		got := c.eval(`(() => {
+			const m = document.getElementById('scan-missing');
+			const p = m.querySelector('p').getBoundingClientRect();
+			const a = m.querySelector('a.button').getBoundingClientRect();
+			const box = m.getBoundingClientRect();
+			return [document.getElementById('scan-app').hidden, m.textContent.includes('needs the Amasser extension'),
+				p.bottom <= a.top, a.right <= box.right && a.left >= box.left, box.right <= window.innerWidth].join(' ');
+		})()`)
 		c.expect(
-			"the scan page without the extension says how to get Amasser",
-			got == "true true",
+			"the scan page without the extension says how to get Amasser, with the button under the text",
+			got == "true true true true true",
 			got,
 		)
+		c.shot("scan-missing")
 	}
 
 	if !c.withScript(fakeScan()) {
@@ -472,9 +479,9 @@ func (c *checker) amasserScan() {
 		const f = document.getElementById('scan-code');
 		const dlg = document.getElementById('scan-clone-dialog');
 		const text = () => document.getElementById('scan-clone-text').textContent;
-		f.value = 'C-QQQQQ-AAAAA-BBBBB';
+		f.value = 'C-QQQQQ-NAME-ONE-BBBBB';
 		document.getElementById('scan-add').click();
-		f.value = 'C-QQQQQ-CCCCC-DDDDD';
+		f.value = 'C-QQQQQ-NAME-TWO-DDDDD';
 		document.getElementById('scan-add').click();
 		setTimeout(() => {
 			const first = text();
@@ -486,7 +493,7 @@ func (c *checker) amasserScan() {
 				const open = dlg.open;
 				const empty = document.getElementById('scan-clone-code').value === '';
 				document.getElementById('scan-clone-skip').click();
-				setTimeout(() => r([first.includes('h7'), linked, second.includes('h8'), open, empty, dlg.open,
+				setTimeout(() => r([first.includes('Deck ONE') && !/h\d/.test(first), linked, second.includes('Deck TWO'), open, empty, dlg.open,
 					window.amasserLinked.copyId].join(' | ')), 200);
 			}, 400);
 		}, 600);
@@ -505,7 +512,7 @@ func (c *checker) amasserScan() {
 		const sub = (t) => { f.value = t; document.getElementById('scan-add').click(); };
 		sub('C-QQQQQ-DUPAA-BBBBB');
 		sub('C-QQQQQ-DUPAA-BBBBB');
-		sub('C-QQQQQ-EEEEE-FFFFF');
+		sub('C-QQQQQ-NAME-EEEEE-FFFFF');
 		sub('C-QQQQQ-GGGGG-HHHHH');
 		setTimeout(() => {
 			window.amasserUnlink('h12copy');
@@ -515,7 +522,7 @@ func (c *checker) amasserScan() {
 				const linked = window.amasserLinked.copyId;
 				const second = text();
 				document.getElementById('scan-clone-skip').click();
-				setTimeout(() => r([linked, second.includes('h11'), dlg.open,
+				setTimeout(() => r([linked, second.includes('Deck EEEEE'), dlg.open,
 					document.getElementById('scan-clone-dialog').getAttribute('aria-describedby')].join(' | ')), 400);
 			}, 400);
 		}, 700);
@@ -570,6 +577,8 @@ func (c *checker) amasserScan() {
 				f.value = 'PLAIN-AAAAA-BBBBB'; document.getElementById('scan-add').click();
 				setTimeout(() => {
 					document.getElementById('scan-dismiss-all').click();
+					const yes = document.getElementById('scan-dismiss-yes');
+					if (document.getElementById('scan-dismiss-dialog').open) yes.click();
 					setTimeout(() => r([before, rows[1].includes('Dragon Tamer'), rows[0].includes('Error: Master Vault is down'),
 						/h\d+|NAMEDX|FAILX/.test(text), mid, counted, document.querySelectorAll('#scan-queue li').length,
 						window.amasserDismissAll === true, shown('scan-bulk')].join(' | ')), 400);
@@ -582,6 +591,61 @@ func (c *checker) amasserScan() {
 		got == "false,true | true | true | false | true,true | false,false | 0 | true | false",
 		got,
 	)
+
+	// An owned row says Registered, with or without a message, and no label that the extension cannot back up.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'PLAINY-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		f.value = 'MSGX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')];
+			r([rows.map(li => li.querySelector('.state').textContent).join('+'),
+				rows[0].querySelector('.message')?.textContent, rows[1].querySelector('.message') === null,
+				document.getElementById('scan-queue').textContent.includes('Already yours')].join(' | '));
+		}, 600);
+	})`)
+	c.expect("an owned row says Registered, with its own message line when it has one",
+		got == "Registered+Registered | Already filed at B215 | true | false", got)
+
+	// Dismiss all asks first when failed scans would lose their codes, and looks different from Retry all.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		const dlg = document.getElementById('scan-dismiss-dialog');
+		const btn = document.getElementById('scan-dismiss-all');
+		const shown = (e) => getComputedStyle(e).display !== 'none';
+		f.value = 'FAILY-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			window.amasserDismissAll = false;
+			const distinct = btn.classList.contains('danger') && document.getElementById('scan-retry-all').classList.contains('secondary') &&
+				getComputedStyle(btn).color !== getComputedStyle(document.getElementById('scan-retry-all')).color;
+			btn.click();
+			const asked = [dlg.open, window.amasserDismissAll, document.getElementById('scan-dismiss-text').textContent,
+				document.activeElement.id].join(',');
+			document.getElementById('scan-dismiss-cancel').click();
+			setTimeout(() => {
+				const back = [dlg.open, document.activeElement === btn, window.amasserDismissAll].join(',');
+				btn.click();
+				document.getElementById('scan-dismiss-yes').click();
+				setTimeout(() => r([distinct, asked, back, window.amasserDismissAll, dlg.open].join(' | ')), 300);
+			}, 200);
+		}, 500);
+	})`)
+	c.expect(
+		"Dismiss all is a danger button and asks first when failed scans would lose their codes",
+		got == "true | true,false,1 failed scan will lose its code. Retry all starts them again instead.,scan-dismiss-cancel | false,true,false | true | false",
+		got,
+	)
+
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'PLAINZ-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			window.amasserDismissAll = false;
+			document.getElementById('scan-dismiss-all').click();
+			setTimeout(() => r([document.getElementById('scan-dismiss-dialog').open, window.amasserDismissAll].join(',')), 300);
+		}, 500);
+	})`)
+	c.expect("Dismiss all asks nothing when no scan failed", got == "false,true", got)
 
 	// No code in any request of the page, and no code on the page after the scan.
 	got = c.eval(`(() => {
@@ -730,6 +794,7 @@ func (c *checker) amasserScan() {
 
 	c.amasserEditor()
 	c.amasserOldScan()
+	c.amasserKfcRemove()
 
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
@@ -1026,4 +1091,39 @@ func (c *checker) amasserOldScan() {
 	})`)
 	c.expect("an Amasser with only scan shows the row without a name or hash, and no Dismiss all",
 		got == "Deck | none | false", got)
+}
+
+// amasserKfcRemove checks that Remove on a KF Cards card removes that account.
+func (c *checker) amasserKfcRemove() {
+	c.dropScript()
+	fake := strings.Replace(
+		fakeAmasser,
+		"{site: 'kfc', id: 'k1', username: 'ada', signedOut: false, synced: 1234, expected: 1234},",
+		"{site: 'kfc', id: 'k1', username: 'ada', signedOut: false, synced: 1234, expected: 1234},"+
+			"{site: 'kfc', id: 'k2', username: 'bob-kfc', signedOut: false, synced: 10, expected: 10},",
+		1,
+	)
+	fake = strings.Replace(
+		fake,
+		"window.amasserSent.push(d.request.type);",
+		"window.amasserSent.push(d.request.type); window.amasserLast = d.request;",
+		1,
+	)
+	if !c.withScript(fake) || !c.open("/sync") {
+		return
+	}
+
+	c.wait(600 * time.Millisecond)
+	got := c.eval(`new Promise(r => {
+		const rm = [...document.querySelectorAll('#amasser-accounts [data-account="kfc:k2"] button')].find(b => b.textContent === 'Remove');
+		rm.click();
+		setTimeout(() => r(JSON.stringify(window.amasserLast)), 300);
+	})`)
+	c.expect(
+		"Remove on a KF Cards card removes that account",
+		strings.Contains(got, `"type":"REMOVE_ACCOUNT"`) &&
+			strings.Contains(got, `"site":"kfc"`) && strings.Contains(got, `"id":"k2"`),
+		got,
+	)
+	c.dropScript()
 }

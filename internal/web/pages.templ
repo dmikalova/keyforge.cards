@@ -249,7 +249,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<p id="scan-status" role="status"></p>
 				<div id="scan-bulk" class="row" hidden>
 					<button type="button" id="scan-retry-all" class="button small secondary" hidden>Retry all</button>
-					<button type="button" id="scan-dismiss-all" class="button small secondary" hidden>Dismiss all</button>
+					<button type="button" id="scan-dismiss-all" class="button small danger" hidden>Dismiss all</button>
 				</div>
 				<ul id="scan-queue" class="scan-queue"></ul>
 			</div>
@@ -308,6 +308,19 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					</details>
 				</div>
 			</div>
+			<dialog id="scan-dismiss-dialog" class="mk-dialog" aria-labelledby="scan-dismiss-title" aria-describedby="scan-dismiss-text">
+				<div class="mk-dialog-head">
+					<h2 id="scan-dismiss-title">Dismiss all?</h2>
+				</div>
+				<div class="mk-dialog-body">
+					<p id="scan-dismiss-text"></p>
+					<div class="row">
+						<button type="button" id="scan-dismiss-cancel" class="button secondary">Cancel</button>
+						<button type="button" id="scan-dismiss-retry" class="button">Retry all</button>
+						<button type="button" id="scan-dismiss-yes" class="button danger-fill">Dismiss all</button>
+					</div>
+				</div>
+			</dialog>
 			<dialog id="scan-clone-dialog" class="mk-dialog" aria-labelledby="scan-clone-title" aria-describedby="scan-clone-text">
 				<div class="mk-dialog-head">
 					<h2 id="scan-clone-title">Clone</h2>

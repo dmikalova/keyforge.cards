@@ -878,3 +878,19 @@ html.amasser-syncing .amasser-glow {
     background: var(--surface-container);
   }
 }
+
+/* The notice without the extension: the text, then the button under it. */
+#scan-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+#scan-missing[hidden] {
+  display: none;
+}
+
+#scan-missing p {
+  margin: 0;
+}

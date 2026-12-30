@@ -952,7 +952,8 @@
       }
     };
 
-    // The words of a status. An owned deck that the message calls known is "Already yours".
+    // The words of a status. Only what the extension says: an owned deck is
+    // "Registered", and its message (such as "Already filed at B215") is its own line.
     const label = {
       queued: "Waiting",
       working: "Working",
@@ -972,9 +973,6 @@
       if (it.status === "error") {
         return it.message ? `Error: ${it.message}` : "Error";
       }
-      if (it.status === "owned" && /already/i.test(it.message || "")) {
-        return "Already yours";
-      }
       return label[it.status] || it.status;
     };
 
@@ -984,6 +982,12 @@
     let counts = {};
     // An Amasser with only "scan" has no Dismiss all and sends no name.
     const canDismissAll = () => caps.includes("scan-dismiss-all");
+    // The name and the location of an item: never the hash or the code. An
+    // Amasser without "scan-name" sends no name.
+    const nameOf = (it) =>
+      caps.includes("scan-name") && typeof it.name === "string" && it.name ? it.name : "Deck";
+    const whereOf = (it) => (it.slot ? `Location ${it.slot}` : "No location");
+    let retryCount = 0;
     const updateBulk = () => {
       const retry =
         typeof counts.retryable === "number"
@@ -993,6 +997,7 @@
         typeof counts.dismissable === "number"
           ? counts.dismissable
           : items.filter((i) => i.status !== "queued" && i.status !== "working").length;
+      retryCount = retry;
       const dismiss = canDismissAll() && drop > 0;
       $("scan-retry-all").hidden = retry === 0;
       $("scan-dismiss-all").hidden = !dismiss;
@@ -1009,17 +1014,8 @@
         const line = el(
           "li",
           { className: `scan-item ${it.status}` },
-          el("span", {
-            className: "name",
-            textContent:
-              caps.includes("scan-name") && typeof it.name === "string" && it.name
-                ? it.name
-                : "Deck",
-          }),
-          el("span", {
-            className: "slot",
-            textContent: it.slot ? `Location ${it.slot}` : "No location",
-          }),
+          el("span", { className: "name", textContent: nameOf(it) }),
+          el("span", { className: "slot", textContent: whereOf(it) }),
           el("span", { className: "state", textContent: stateWord(it) }),
         );
         if (it.message && it.status !== "error") {
@@ -1101,7 +1097,7 @@
     const showClone = (item) => {
       cloneFor = item;
       $("scan-clone-text").textContent =
-        `This is a clone (${item.slot || "no slot"}, ${String(item.hash || "").slice(0, 8)}). ` +
+        `This is a clone (${nameOf(item)}, ${whereOf(item)}). ` +
         "Scan the original deck, or skip.";
       $("scan-clone-code").value = "";
       $("scan-clone-error").hidden = true;
@@ -1225,9 +1221,35 @@
     $("scan-retry-all").addEventListener("click", () =>
       ask({ type: "SCAN_RETRY_ALL" }).catch(showError),
     );
-    $("scan-dismiss-all").addEventListener("click", () =>
-      ask({ type: "SCAN_DISMISS_ALL" }).then(refresh, showError),
-    );
+    const dismissAll = () => ask({ type: "SCAN_DISMISS_ALL" }).then(refresh, showError);
+    // Dismiss all also removes the failed scans, and their codes go with them:
+    // with failed scans the person confirms first, or retries them instead.
+    const confirmDlg = $("scan-dismiss-dialog");
+    $("scan-dismiss-all").addEventListener("click", () => {
+      if (retryCount === 0) {
+        dismissAll();
+        return;
+      }
+      $("scan-dismiss-text").textContent =
+        `${retryCount} failed scan${retryCount === 1 ? "" : "s"} will lose ${retryCount === 1 ? "its code" : "their codes"}. ` +
+        "Retry all starts them again instead.";
+      // showModal gives the focus back to this button when the dialog closes.
+      confirmDlg.showModal();
+      $("scan-dismiss-cancel").focus();
+    });
+    // Cancel and Escape give the focus back to the button that asked, if it still shows.
+    confirmDlg.addEventListener("close", () => {
+      if (!$("scan-dismiss-all").hidden) $("scan-dismiss-all").focus();
+    });
+    $("scan-dismiss-cancel").addEventListener("click", () => confirmDlg.close());
+    $("scan-dismiss-retry").addEventListener("click", () => {
+      confirmDlg.close();
+      ask({ type: "SCAN_RETRY_ALL" }).catch(showError);
+    });
+    $("scan-dismiss-yes").addEventListener("click", () => {
+      confirmDlg.close();
+      dismissAll();
+    });
     $("scan-clone-skip").addEventListener("click", closeClone);
     $("scan-clone-link").addEventListener("click", () => {
       const target = cloneFor;
