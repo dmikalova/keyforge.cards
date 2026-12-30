@@ -473,3 +473,143 @@ html.amasser-syncing .amasser-glow {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* The scan page and the layout and clone parts of the sync page. */
+
+.amasser-scan .notice {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 10px;
+  background: var(--surface-container);
+}
+
+.amasser-scan .row,
+.clones li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.amasser-scan input[type="text"],
+.amasser-scan select,
+.layout,
+.clones input[type="text"] {
+  min-height: 32px;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+}
+
+.scan-form input[type="text"] {
+  flex: 1;
+  min-width: 10rem;
+  min-height: 44px;
+  font-size: 1.1rem;
+}
+
+.layout {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+}
+
+.layout[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.layout-errors,
+.layout-preview {
+  margin: 0.5rem 0 0;
+  padding: 0 0 0 1.25rem;
+  font-size: 0.9rem;
+}
+
+.layout-errors {
+  color: var(--error);
+}
+
+.layout-preview {
+  max-height: 12rem;
+  overflow: auto;
+  color: var(--on-surface-variant);
+}
+
+/* The slot of the last scan is the big text of the page. */
+.scan-slot {
+  min-height: 1.2em;
+  margin: 1rem 0;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.scan-video {
+  width: 100%;
+  max-height: 60vh;
+  margin-top: 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-container-lowest);
+}
+
+.scan-options {
+  margin: 1rem 0;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 10px;
+  background: var(--surface-container);
+}
+
+.scan-queue,
+.clones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-item,
+.clones li {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: var(--surface-container-high);
+}
+
+.scan-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.scan-item .slot,
+.clones .slot {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.scan-item .hash,
+.scan-item .message {
+  color: var(--on-surface-variant);
+  font-size: 0.85rem;
+}
+
+.scan-item.error,
+.scan-item.invalid {
+  border-color: var(--error);
+}
+
+.scan-item.claimed {
+  border-color: var(--outline);
+}
+
+.scan-item .button {
+  margin-left: auto;
+}

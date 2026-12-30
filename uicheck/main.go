@@ -580,6 +580,7 @@ func (c *checker) amasserSettings() {
 
 	amasserSync(c)
 	amasserAccess(c)
+	c.amasserScan()
 }
 
 // amasserAccess checks the site access cards: Allowed or an Allow button

@@ -84,6 +84,35 @@
   // 1.x, which also marks the page.
   const hasSync = found.then((v) => Number(v.split(".")[0]) >= 2);
 
+  // capabilities resolves to the features of the extension (Amasser 2.5 and
+  // later). The options of a feature show only when it is there, so an old
+  // extension never shows an option that it cannot use.
+  const capabilities = found.then(
+    (v) =>
+      new Promise((resolve) => {
+        const read = () =>
+          (document.documentElement.dataset.amasserCapabilities || "").split(" ").filter(Boolean);
+        if (!v || read().length || Number(v.split(".")[0]) < 2) {
+          resolve(v ? read() : []);
+          return;
+        }
+        const hello = (e) => {
+          if (e.source === window && e.data && e.data.type === "HELLO" && e.data.capabilities) {
+            removeEventListener("message", hello);
+            resolve(e.data.capabilities.map(String));
+          }
+        };
+        addEventListener("message", hello);
+        setTimeout(() => {
+          removeEventListener("message", hello);
+          resolve(read());
+        }, 1500);
+      }),
+  );
+
+  // The scan page and the clone list use the bridge too (scan.js).
+  globalThis.amasserBridge = { found, ask, capabilities };
+
   const link = document.getElementById("amasser-settings-link");
   if (link) {
     hasSync.then((ok) => {
