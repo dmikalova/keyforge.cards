@@ -79,3 +79,17 @@ func TestLandingLinksManifest(t *testing.T) {
 		t.Error("landing page has no manifest link")
 	}
 }
+
+// TestAmasserHostJoinsTheApp checks that amasser.keyforge.cards, which this
+// server also serves, has the association file.
+func TestAmasserHostJoinsTheApp(t *testing.T) {
+	t.Parallel()
+
+	for _, host := range []string{"keyforge.cards", "amasser.keyforge.cards"} {
+		w := get(t, host, "/.well-known/web-app-origin-association")
+		if w.Code != http.StatusOK ||
+			!bytes.Contains(w.Body.Bytes(), []byte(`"https://keyforge.cards/"`)) {
+			t.Errorf("%s: %d %s", host, w.Code, w.Body)
+		}
+	}
+}

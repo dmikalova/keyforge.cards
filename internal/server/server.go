@@ -16,6 +16,7 @@ import (
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/pwa"
 	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
 	"github.com/dmikalova/mklv-ui/sitemap"
@@ -174,6 +175,10 @@ func (s *Server) Handler() http.Handler {
 	if err := kfui.MountPWA(mux, kfui.Landing); err != nil {
 		panic("server: mount the PWA manifest: " + err.Error())
 	}
+	// This server also serves amasser.keyforge.cards (siteOf), so that host
+	// needs the association file that opts it into the app. The landing
+	// page gets the same file, which it does not need and does not hurt.
+	mux.Handle("GET "+pwa.AssociationPath, pwa.Association(kfui.PWAFullID(), "/"))
 
 	mux.HandleFunc("GET "+RandomOGPath, s.serveRandomOG)
 	mux.HandleFunc("GET /health", health)
