@@ -409,7 +409,7 @@
     actions.append(
       accountButton("Remove", true, () =>
         a.site === "kfc"
-          ? disconnectKfc()
+          ? disconnectKfc(a)
           : change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
       ),
     );
@@ -436,12 +436,8 @@
     return card;
   };
 
-  const disconnectKfc = () => {
-    const k = state && state.accounts.find((a) => a.site === "kfc");
-    if (k) {
-      change({ type: "REMOVE_ACCOUNT", site: "kfc", id: k.id });
-    }
-  };
+  // The card of the account says which account goes.
+  const disconnectKfc = (a) => change({ type: "REMOVE_ACCOUNT", site: "kfc", id: a.id });
 
   // siteName is the name of a site with its icon, as on the page (site in
   // pages.templ). The icons are on the account list.
