@@ -142,7 +142,7 @@
         autocomplete: "off",
         spellcheck: false,
         autocapitalize: "characters",
-        maxLength: 12,
+        maxLength: 30,
         ...props,
       });
     const small = (label, onClick, secondary = true) => {
@@ -173,14 +173,14 @@
       } else {
         g.primary = { kind: "numbers", from: num(q("from").value), to: num(q("to").value) };
         const z = zeros("zeros");
-        if (z) {
+        if (z !== undefined && z !== 0) {
           g.primary.leadingZeros = z;
         }
       }
       if (q("second").checked) {
         g.secondary = { from: num(q("sfrom").value), to: num(q("sto").value) };
         const z = zeros("szeros");
-        if (z) {
+        if (z !== undefined && z !== 0) {
           g.secondary.leadingZeros = z;
         }
       }
@@ -190,11 +190,18 @@
       }
       g.capacity = num(q("capacity").value);
       const perBox = {};
+      let twice = "";
       for (const row of li.querySelectorAll(".entries li")) {
         const id = row.querySelector('[data-f="pid"]').value.trim().toUpperCase();
         if (id) {
+          if (id in perBox) {
+            twice ||= id;
+          }
           perBox[id] = num(row.querySelector('[data-f="pcap"]').value);
         }
+      }
+      if (twice) {
+        Object.defineProperty(g, "twice", { value: twice });
       }
       if (Object.keys(perBox).length > 0) {
         g.perBox = perBox;
@@ -242,7 +249,7 @@
           const next = li.nextElementSibling || li.previousElementSibling;
           li.remove();
           changed();
-          (next ? next.querySelector("input") : list.nextElementSibling).focus();
+          (next ? next.querySelector("input") : list.parentElement.nextElementSibling).focus();
         }),
       );
       return li;
@@ -485,11 +492,20 @@
       }
       const ids = new Set();
       const made = new Map();
+      let twiceBad = false;
       rows.forEach((li, i) => {
         // The preview of a group does not need the other groups.
-        const one = amasserLayout.compile({ v: 2, groups: [spec.groups[i]] });
+        // A group that the whole check refused for its box count is not made again.
+        const tooMany = /more than \d+ boxes$/.test(byLine.get(i + 1) || "");
+        const one = tooMany
+          ? { errors: [{ message: byLine.get(i + 1) }] }
+          : amasserLayout.compile({ v: 2, groups: [spec.groups[i]] });
         const errs = li.querySelector(".layout-errors");
-        const message = byLine.get(i + 1) || (one.errors ? one.errors[0].message : "");
+        let message = byLine.get(i + 1) || (one.errors ? one.errors[0].message : "");
+        if (spec.groups[i].twice) {
+          message = "box " + spec.groups[i].twice + " is listed twice";
+          twiceBad = true;
+        }
         errs.replaceChildren(...(message ? [el("li", { textContent: message })] : []));
         li.querySelector(".group").toggleAttribute("data-invalid", Boolean(message));
         const sum = li.querySelector('[data-part="summary"]');
@@ -546,10 +562,18 @@
       if (spec.groups.length === 0 && !spec.blocked) {
         return "";
       }
-      if (!whole || whole.errors || blockedBad) {
+      if (!whole || whole.errors || blockedBad || twiceBad) {
         return null;
       }
-      return JSON.stringify(spec);
+      const out = JSON.stringify(spec);
+      // The extension refuses a longer setting: say so, and do not send it.
+      if (out.length > maxLayoutText) {
+        general.replaceChildren(
+          el("li", { textContent: "the layout is longer than " + maxLayoutText + " characters" }),
+        );
+        return null;
+      }
+      return out;
     };
 
     // showText checks the text area: JSON, the old text, or nothing.
@@ -589,6 +613,13 @@
       if (text1) {
         const v = area.value;
         const r = v.trim() === "" ? null : amasserLayout.parseLayout(v);
+        $("amasser-layout-note-text").textContent =
+          r && r.errors
+            ? (amasserLayout.isJSON(v)
+                ? "This layout is JSON with an error"
+                : "This layout has an error") +
+              ", so the groups cannot be shown. Amasser keeps the layout that it has: fix the layout below."
+            : "This layout is in the old text format. It still works. Convert it to groups to edit it here.";
         convert.hidden = !(r && r.boxes && !amasserLayout.isJSON(v));
         preview.hidden = !(r && r.boxes);
         if (r && r.boxes) {
@@ -612,6 +643,9 @@
 
     let timer = 0;
     const save = () => {
+      if (pendingShow) {
+        run();
+      }
       // A bad layout is not saved: the switch saves with the last good one.
       const layout = candidate === null ? savedLayout : candidate;
       ask({ type: "SCAN_SETTINGS", settings: { layout, fillGaps: gaps.checked } }).then(() => {
@@ -626,11 +660,26 @@
     };
 
     // changed runs after each edit of a row.
-    function changed() {
+    // A big layout takes long to check: its edits wait for a pause in the typing.
+    let lastMs = 0;
+    let pendingShow = 0;
+    const run = () => {
+      clearTimeout(pendingShow);
+      pendingShow = 0;
+      const t0 = performance.now();
       candidate = showForm();
       mirror(candidate);
       showMode();
+      lastMs = performance.now() - t0;
       later();
+    };
+    function changed() {
+      if (lastMs > 30) {
+        clearTimeout(pendingShow);
+        pendingShow = setTimeout(run, 150);
+      } else {
+        run();
+      }
     }
 
     groupsEl.addEventListener("input", changed);

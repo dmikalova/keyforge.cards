@@ -29,7 +29,7 @@ const scanHandler = `
 				setTimeout(() => { q[q.length - 1].status = clone ? 'clone' : 'owned'; push(); }, 50);
 			} else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
-			else if (t === 'SCAN_SETTINGS') { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); }
+			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
 			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
 			else if (t === 'SCAN_RETRY' || t === 'SCAN_RETRY_ALL' || t === 'SCAN_DISMISS') {
@@ -686,6 +686,28 @@ func (c *checker) amasserEditor() {
 		got == "2 | 1 box · A1 A100 to A159;2 boxes · B1 B100 to B199 · B2 B200 to B299 | "+
 			`{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"A"},"secondary":{"from":1,"to":1},"capacity":60,"reserved":true},`+
 			`{"primary":{"kind":"letters","from":"B","to":"B"},"secondary":{"from":1,"to":2},"capacity":100}]} | true | true`, got)
+
+	// A stored JSON layout with an error is not called old text.
+	c.dropScript()
+	if !c.withScript(
+		strings.Replace(
+			fakeScan(),
+			`layout: 'A1 60 reserved\nB1-B2 100\n'`,
+			`layout: '{"v":2,"groups":[{"capacity":0}]}'`,
+			1,
+		),
+	) ||
+		!c.open("/sync") {
+		return
+	}
+	c.wait(1200 * time.Millisecond)
+	got = c.eval(`[document.getElementById('amasser-layout-note-text').textContent.trim(),
+		getComputedStyle(document.getElementById('amasser-layout-convert')).display].join(' | ')`)
+	c.expect(
+		"a stored JSON layout with an error says so and offers no conversion",
+		got == "This layout is JSON with an error, so the groups cannot be shown. Amasser keeps the layout that it has: fix the layout below. | none",
+		got,
+	)
 }
 
 const jsEditor = `
@@ -793,4 +815,66 @@ func (c *checker) amasserGroups() {
 	got = c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
 	c.expect("the layout editor has no horizontal scroll", got == "false", got)
 	c.shot("scan-editor-blocked")
+
+	// Removing the only box capacity of a group keeps the focus on the Add button; box fields take a long ID.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const add = row(1).querySelector('.per-box + button');
+		add.click();
+		const entry = row(1).querySelector('.entries li');
+		const long = entry.querySelector('[data-f=pid]').maxLength;
+		entry.querySelector('button').click();
+		const focused = document.activeElement === add;
+		document.getElementById('amasser-blocked-add').click();
+		const blong = document.querySelector('#amasser-blocked [data-f=box]').maxLength;
+		document.querySelector('#amasser-blocked li button').click();
+		setTimeout(() => r([focused, long, blong, row(1).querySelectorAll('.entries li').length].join(' | ')), 200);
+	})`)
+	c.expect(
+		"the last box capacity row removes cleanly, and box fields hold an ID of 30 characters",
+		got == "true | 30 | 30 | 0",
+		got,
+	)
+
+	// Leading zeros that are not a number, and a box listed twice, are errors and are not saved.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const before = saved();
+		set(f(1, 'szeros'), 'x');
+		const a = err(1);
+		set(f(1, 'szeros'), '');
+		document.querySelector('#amasser-groups > li:first-child .per-box + button').click();
+		document.querySelector('#amasser-groups > li:first-child .per-box + button').click();
+		for (const e of row(1).querySelectorAll('.entries li')) {
+			set(e.querySelector('[data-f=pid]'), 'b3'); set(e.querySelector('[data-f=pcap]'), '50');
+		}
+		const b = err(1);
+		setTimeout(() => {
+			const kept = saved() === before;
+			for (const e of [...row(1).querySelectorAll('.entries li')].slice(1)) e.querySelector('button').click();
+			setTimeout(() => r([a, b, kept, err(1) === '', saved().includes('"perBox":{"B3":50}')].join(' | ')), 900);
+		}, 900);
+	})`)
+	c.expect(
+		"a leading-zeros field that is not a number and a box listed twice are errors that are not saved",
+		got == "leadingZeros is a width from 0 to 6 | box B3 is listed twice | true | true | true",
+		got,
+	)
+
+	// A layout that the extension would refuse for its length is not sent.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const spec = {v: 2, groups: [{primary: {kind: 'letters', from: 'A', to: 'A'}, secondary: {from: 1, to: 1}, capacity: 10000}],
+			blocked: Array.from({length: 700}, (_, i) => ({box: 'A1', from: i * 10, to: i * 10 + 5}))};
+		const before = saved();
+		const a = document.getElementById('amasser-layout');
+		set(a, JSON.stringify(spec));
+		const g = document.getElementById('amasser-fillgaps');
+		g.checked = !g.checked;
+		g.dispatchEvent(new Event('change', {bubbles: true}));
+		setTimeout(() => r([document.getElementById('amasser-layout-general').textContent,
+			saved() === before, window.amasserRejected || 0].join(' | ')), 1200);
+	})`)
+	c.expect(
+		"a layout over 20000 characters shows a message and is not sent, also when the switch saves",
+		got == "the layout is longer than 20000 characters | true | 0",
+		got,
+	)
 }
