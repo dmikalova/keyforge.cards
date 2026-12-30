@@ -169,6 +169,12 @@ func (s *Server) Handler() http.Handler {
 			mux.Handle("GET /"+a.ID, appRedirect(a))
 		}
 	}
+	// The installed app manifest and its icons. A route that cannot be built
+	// is a build mistake, so it stops the start.
+	if err := kfui.MountPWA(mux, kfui.Landing); err != nil {
+		panic("server: mount the PWA manifest: " + err.Error())
+	}
+
 	mux.HandleFunc("GET "+RandomOGPath, s.serveRandomOG)
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
