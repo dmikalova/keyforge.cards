@@ -200,6 +200,15 @@
     return;
   }
 
+  // The scan part of the page has its own URL: the old link /sync#scan-app
+  // comes to it, and keeps the refile query.
+  if (location.hash === "#scan-app") {
+    location.replace(
+      "/scan" + (new URLSearchParams(location.search).has("refile") ? "?refile=1" : ""),
+    );
+    return;
+  }
+
   const $ = (id) => document.getElementById(id);
   let state = null;
   let poll = 0;

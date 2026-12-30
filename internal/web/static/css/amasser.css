@@ -817,3 +817,64 @@ html.amasser-syncing .amasser-glow {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* The navigation of the Amasser pages: a tab bar on a narrow screen, a list
+   at the side on a wide one. The entry of the page has aria-current. */
+.amasser-nav ul {
+  display: flex;
+  gap: 0.25rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--outline-variant);
+  list-style: none;
+}
+
+.amasser-nav a {
+  display: block;
+  padding: 0.65rem 1.1rem;
+  border-bottom: 3px solid transparent;
+  color: var(--on-surface-variant);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.amasser-nav a:hover {
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.amasser-nav a[aria-current="page"] {
+  border-bottom-color: var(--primary);
+  color: var(--on-surface);
+}
+
+@media (min-width: 56rem) {
+  .amasser-app {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 2rem;
+    align-items: start;
+    max-width: 66rem;
+  }
+
+  .amasser-nav {
+    position: sticky;
+    top: 1.5rem;
+  }
+
+  .amasser-nav ul {
+    flex-direction: column;
+    border-bottom: 0;
+  }
+
+  .amasser-nav a {
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+    border-radius: 0 8px 8px 0;
+  }
+
+  .amasser-nav a[aria-current="page"] {
+    border-left-color: var(--primary);
+    background: var(--surface-container);
+  }
+}

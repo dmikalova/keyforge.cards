@@ -329,9 +329,28 @@ func TestAmasserSettingsPage(t *testing.T) {
 		t.Errorf("settings: %d to %q", w.Code, w.Header().Get("Location"))
 	}
 
+	// The scan page has its own URL, also for the old refile link.
 	w = get(t, "amasser.keyforge.cards", "/scan?refile=1")
-	if w.Code != http.StatusFound || w.Header().Get("Location") != "/sync?refile=1#scan-app" {
-		t.Errorf("scan: %d to %q", w.Code, w.Header().Get("Location"))
+	scan := w.Body.String()
+	if w.Code != http.StatusOK ||
+		!strings.Contains(
+			scan,
+			`<link rel="canonical" href="https://amasser.keyforge.cards/scan">`,
+		) ||
+		!strings.Contains(scan, `<meta name="robots" content="noindex`) ||
+		!strings.Contains(scan, `id="scan-app"`) ||
+		strings.Contains(scan, `id="amasser-form"`) {
+		t.Errorf("scan page: %d", w.Code)
+	}
+
+	// Each part marks itself in the navigation.
+	for path, want := range map[string]string{
+		"/sync": `<a href="/sync" aria-current="page">Sync</a>`,
+		"/scan": `<a href="/scan" aria-current="page">Scan</a>`,
+	} {
+		if !bytes.Contains(get(t, "amasser.keyforge.cards", path).Body.Bytes(), []byte(want)) {
+			t.Errorf("%s does not mark its entry: %s", path, want)
+		}
 	}
 
 	for _, path := range []string{"/settings", "/sync", "/scan"} {

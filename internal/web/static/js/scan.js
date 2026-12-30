@@ -1439,55 +1439,34 @@
     });
   };
 
-  // Without the capability "scan" the section stays hidden.
-  const gate = (ready) =>
-    Promise.all([bridge.found, capabilities]).then(([, caps]) => {
-      if (caps.includes("scan")) {
-        ready();
-        return true;
-      }
-      // The section stays hidden. A person who came from /scan gets the reason.
-      const needs = $("scan-needs");
-      if (needs && location.hash === "#scan-app") {
-        needs.hidden = false;
-      }
-      return false;
-    });
-
-  gate(() => {
-    const app = $("scan-app");
-    if (!app) {
+  // The scan page needs the capability "scan". Without it the page says why:
+  // no extension, or an Amasser before 2.5. The sync page has none of these
+  // elements, so nothing here runs on it.
+  const app = $("scan-app");
+  if (!app) {
+    return;
+  }
+  Promise.all([bridge.found, capabilities]).then(([version, caps]) => {
+    const missing = $("scan-missing");
+    if (!caps.includes("scan")) {
+      const text = version
+        ? "Scanning needs Amasser 2.5 or later. Your browser updates extensions on its own within a day."
+        : "Scanning needs the Amasser extension.";
+      missing.replaceChildren(
+        el("p", { textContent: text }),
+        el("a", { href: "/", className: "button", textContent: "Get Amasser" }),
+      );
       return;
     }
-    // The section is in the settings form: nothing in it is a setting.
-    app.addEventListener("change", (e) => e.stopPropagation());
+    missing.hidden = true;
     initLayout();
     initClones();
     initScan();
     initMV();
     app.hidden = false;
-    // /scan sends the person here: the section was hidden when the browser jumped.
-    // The form around it shows when amasser.js has the state: wait for it.
-    if (location.hash === "#scan-app") {
-      let tries = 0;
-      const go = () => {
-        app.scrollIntoView();
-        $("scan-code").focus();
-      };
-      const jump = () => {
-        if (app.offsetParent) {
-          go();
-          // The browser's own jump to the fragment ends in a blur: focus again after it.
-          if (document.readyState !== "complete") {
-            addEventListener("load", () => setTimeout(go, 0), { once: true });
-          } else {
-            setTimeout(go, 100);
-          }
-        } else if (++tries < 50) {
-          setTimeout(jump, 100);
-        }
-      };
-      jump();
+    // The old refile link (/scan?refile=1) comes to type the code of a clone.
+    if (new URLSearchParams(location.search).has("refile")) {
+      $("scan-code").focus();
     }
   });
 })();

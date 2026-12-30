@@ -128,12 +128,12 @@ func (c *checker) amasserScan() {
 	if c.withScript(fakeAmasser) {
 		if c.open("/sync") {
 			got := c.eval(`new Promise(r => setTimeout(() => r([
-				document.getElementById('scan-app').hidden,
-				document.getElementById('amasser-clones-section').hidden,
+				document.getElementById('scan-app') === null,
+				document.getElementById('amasser-clones-section') === null,
 				window.amasserSent.filter(t => t.startsWith('SCAN') || t.startsWith('CLONE')).length,
 			].join(' ')), 1500))`)
 			c.expect(
-				"an extension without scan shows no scan options on the sync page",
+				"the sync page has no scan options",
 				got == "true true 0",
 				got,
 			)
@@ -141,11 +141,11 @@ func (c *checker) amasserScan() {
 
 		if c.open("/scan") {
 			c.wait(2500 * time.Millisecond)
-			got := c.eval(`[location.hash, document.getElementById('scan-app').hidden,
-				getComputedStyle(document.getElementById('scan-needs')).display,
-				document.getElementById('scan-needs').textContent].join(' | ')`)
+			got := c.eval(`[location.pathname, document.getElementById('scan-app').hidden,
+				document.getElementById('scan-missing').textContent.includes('Scanning needs Amasser 2.5 or later'),
+				window.amasserSent.filter(t => t.startsWith('SCAN') || t.startsWith('CLONE')).length].join(' | ')`)
 			c.expect("/scan with an extension without scan says that scanning needs Amasser 2.5",
-				got == "#scan-app | true | block | Scanning needs Amasser 2.5 or later.", got)
+				got == "/scan | true | true | 0", got)
 		}
 
 		c.dropScript()
@@ -176,13 +176,50 @@ func (c *checker) amasserScan() {
 		c.dropScript()
 	}
 
+	// Without the extension, the scan page says how to get Amasser.
+	if c.open("/scan") {
+		c.wait(2500 * time.Millisecond)
+		got := c.eval(`[document.getElementById('scan-app').hidden,
+			document.getElementById('scan-missing').textContent.includes('needs the Amasser extension')].join(' ')`)
+		c.expect(
+			"the scan page without the extension says how to get Amasser",
+			got == "true true",
+			got,
+		)
+	}
+
 	if !c.withScript(fakeScan()) {
 		return
 	}
 
 	defer c.dropScript()
 
-	// The old scan URL goes to the section of the sync page.
+	// The old links land on the scan page, with their refile query.
+	for _, old := range []string{"/sync#scan-app", "/sync?refile=1#scan-app"} {
+		if c.open(old) {
+			c.wait(800 * time.Millisecond)
+			got := c.eval("location.pathname + location.search + location.hash")
+			want := "/scan"
+			if strings.Contains(old, "refile") {
+				want = "/scan?refile=1"
+			}
+			c.expect("the old link "+old+" lands on the scan page", got == want, got)
+		}
+	}
+
+	// The sync page marks Sync, and neither asks for the queue nor the clones.
+	if c.open("/sync") {
+		c.wait(1500 * time.Millisecond)
+		got := c.eval(
+			`[[...document.querySelectorAll('.amasser-nav a')].map(a => a.textContent + ':' + (a.getAttribute('aria-current') || '-')).join(','),
+			window.amasserSent.filter(t => t.startsWith('SCAN') || t.startsWith('CLONE')).length,
+			document.getElementById('scan-app') === null].join(' | ')`,
+		)
+		c.expect("the sync page marks Sync in the navigation and sends no scan message",
+			got == "Sync:page,Scan:- | 0 | true", got)
+		c.shot("sync-nav")
+	}
+
 	if !c.open("/scan?refile=1") {
 		return
 	}
@@ -193,11 +230,11 @@ func (c *checker) amasserScan() {
 		document.activeElement.id, getComputedStyle(document.getElementById('scan-refile-note')).display].join(' ')`)
 	c.expect(
 		"the old scan URL opens the scan section in refile mode, with the code field focused and the note shown",
-		got == "/sync?refile=1#scan-app true scan-code flex",
+		got == "/scan?refile=1 true scan-code flex",
 		got,
 	)
 
-	if !c.open("/sync") {
+	if !c.open("/scan") {
 		return
 	}
 
@@ -307,7 +344,7 @@ func (c *checker) amasserScan() {
 
 	got = c.eval(`(() => {
 		const q = (id) => document.getElementById(id);
-		const heads = [...document.querySelectorAll('#amasser-form > section > h2')].slice(0, 3).map(h => h.textContent).join(',');
+		const heads = [...document.querySelectorAll('.settings > section > h2')].slice(0, 3).map(h => h.textContent).join(',');
 		const after = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
 		return [heads, q('scan-hint').textContent.trim(), q('scan-camera').textContent.trim(),
 			q('scan-h-options').textContent, q('amasser-h-boxes').textContent,
@@ -317,11 +354,30 @@ func (c *checker) amasserScan() {
 			q('scan-mv').textContent.replace(/\s+/g, ' ')].join(' | ');
 	})()`)
 	c.expect(
-		"the scan section is under Sync, has the new texts and the options at the bottom",
-		got == "Sync,Scan decks,Accounts | Type or use a USB scanner to register a deck code. | Scan with camera | "+
+		"the scan page has the scan section first, the new texts and the options at the bottom",
+		got == "Scan decks,Clones without a deck | Type or use a USB scanner to register a deck code. | Scan with camera | "+
 			"Location options | Sort decks into locations | true | true | true | true | true | true | Master Vault: signed in as ada, bob",
 		got,
 	)
+
+	// The navigation: the entry of the page is marked, and the messages that the page sends are its own.
+	got = c.eval(`new Promise(r => setTimeout(() => {
+		const nav = document.querySelector('.amasser-nav');
+		const links = [...nav.querySelectorAll('a')];
+		const body = document.querySelector('.amasser-body').getBoundingClientRect();
+		const box = nav.getBoundingClientRect();
+		r([links.map(a => a.textContent + ':' + (a.getAttribute('aria-current') || '-')).join(','),
+			nav.getAttribute('aria-label'), links.every(a => a.getBoundingClientRect().height >= 24),
+			window.innerWidth >= 900 ? box.right <= body.left : box.bottom <= body.top,
+			[...new Set(window.amasserSent.filter(t => !t.startsWith('SCAN') && !t.startsWith('CLONE')))].sort().join('+'),
+			String(document.documentElement.scrollWidth > window.innerWidth)].join(' | '));
+	}, 500))`)
+	c.expect(
+		"the scan page marks Scan in the navigation, sits beside or under it, and asks only for the scan and the state",
+		got == "Sync:-,Scan:page | Amasser | true | true | GET_STATE | false",
+		got,
+	)
+	c.shot("scan-page")
 
 	// Type a code and press Enter.
 	got = c.eval(`new Promise(r => {
@@ -551,8 +607,8 @@ func (c *checker) amasserScan() {
 		.filter(e => !e.labels || e.labels.length === 0).map(e => e.id || e.name).join(',')`)
 	c.expect("each field of the scan page has a label", got == "", got)
 
-	// The sync page: the layout setting with a live preview, and the clones.
-	if !c.open("/sync") {
+	// The layout setting with a live preview, and the clones.
+	if !c.open("/scan") {
 		return
 	}
 
@@ -683,7 +739,7 @@ func (c *checker) amasserScan() {
 	) {
 		return
 	}
-	if c.open("/sync") {
+	if c.open("/scan") {
 		c.wait(800 * time.Millisecond)
 		c.shot("scan-nolayout")
 		got = c.eval(`new Promise(r => {
@@ -720,7 +776,7 @@ func (c *checker) amasserScan() {
 func (c *checker) amasserEditor() {
 	// The fake extension holds the old text layout.
 	c.dropScript()
-	if !c.withScript(fakeScan()) || !c.open("/sync") {
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
 		return
 	}
 
@@ -760,7 +816,7 @@ func (c *checker) amasserEditor() {
 			1,
 		),
 	) ||
-		!c.open("/sync") {
+		!c.open("/scan") {
 		return
 	}
 	c.wait(1200 * time.Millisecond)

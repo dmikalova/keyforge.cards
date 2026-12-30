@@ -160,7 +160,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /settings", s.amasserSettingsMoved)
 	mux.HandleFunc("GET /sync", s.amasserSettings)
-	mux.HandleFunc("GET /scan", s.amasserScanMoved)
+	mux.HandleFunc("GET /scan", s.amasserScan)
 	mux.HandleFunc("GET "+web.AccountPath, s.account)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
@@ -332,21 +332,24 @@ func (s *Server) amasserSettings(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// amasserScanMoved sends the old scan page to the Scan decks section of the
-// sync page. The query stays: /scan?refile=1 opens the section in refile mode.
-func (s *Server) amasserScanMoved(w http.ResponseWriter, r *http.Request) {
-	if s.siteOf(r).host != web.AmasserHost {
+// amasserScan serves the scan page of the Amasser extension on the Amasser
+// host. Another host gets its 404 page. The page keeps nothing: it asks the
+// extension for the queue. The old links /scan?refile=1 land here too.
+func (s *Server) amasserScan(w http.ResponseWriter, r *http.Request) {
+	site := s.siteOf(r)
+	if site.host != web.AmasserHost {
 		s.notFound().ServeHTTP(w, r)
 
 		return
 	}
 
-	target := "/sync"
-	if r.URL.Query().Has("refile") {
-		target += "?refile=1"
-	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
 
-	http.Redirect(w, r, target+"#scan-app", http.StatusFound)
+	if err := web.AmasserScan(site.frame, web.AmasserScanPage()).
+		Render(r.Context(), w); err != nil {
+		s.log.Warn("render the page", "error", err)
+	}
 }
 
 // account serves the account page on keyforge.cards. The Amasser host has
