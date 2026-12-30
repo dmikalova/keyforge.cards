@@ -982,6 +982,8 @@
     // may count them (retryable, dismissable); an older one does not.
     let items = [];
     let counts = {};
+    // An Amasser with only "scan" has no Dismiss all and sends no name.
+    const canDismissAll = () => caps.includes("scan-dismiss-all");
     const updateBulk = () => {
       const retry =
         typeof counts.retryable === "number"
@@ -991,9 +993,10 @@
         typeof counts.dismissable === "number"
           ? counts.dismissable
           : items.filter((i) => i.status !== "queued" && i.status !== "working").length;
+      const dismiss = canDismissAll() && drop > 0;
       $("scan-retry-all").hidden = retry === 0;
-      $("scan-dismiss-all").hidden = drop === 0;
-      $("scan-bulk").hidden = retry === 0 && drop === 0;
+      $("scan-dismiss-all").hidden = !dismiss;
+      $("scan-bulk").hidden = retry === 0 && !dismiss;
     };
 
     const render = (list) => {
@@ -1006,7 +1009,13 @@
         const line = el(
           "li",
           { className: `scan-item ${it.status}` },
-          el("span", { className: "name", textContent: it.name || "Deck" }),
+          el("span", {
+            className: "name",
+            textContent:
+              caps.includes("scan-name") && typeof it.name === "string" && it.name
+                ? it.name
+                : "Deck",
+          }),
           el("span", {
             className: "slot",
             textContent: it.slot ? `Location ${it.slot}` : "No location",
@@ -1446,7 +1455,10 @@
   if (!app) {
     return;
   }
-  Promise.all([bridge.found, capabilities]).then(([version, caps]) => {
+  // The capabilities of the extension (HELLO): scan-name, scan-dismiss-all.
+  let caps = [];
+  Promise.all([bridge.found, capabilities]).then(([version, list]) => {
+    caps = list;
     const missing = $("scan-missing");
     if (!caps.includes("scan")) {
       const text = version

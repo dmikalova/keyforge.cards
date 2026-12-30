@@ -23,7 +23,7 @@ const scanHandler = `
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
-					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: '', name: /NAMED/.test(d.request.text) ? 'Dragon Tamer' : undefined};
+					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: '', name: /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null};
 				q.push({...item});
 				if (clone && item.deckId === null) if (!clones.some(c => c.copyId === item.copyId)) clones.push({copyId: item.copyId, slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
@@ -82,7 +82,7 @@ func fakeScan() string {
 	s := strings.Replace(
 		fakeAmasser,
 		"dataset.amasser = '2.0.0'",
-		"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'scan locations'",
+		"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'scan scan-name scan-dismiss-all locations'",
 		1,
 	)
 	s = strings.Replace(s, "window.amasserSent = [];", "window.amasserSent = [];"+scanNetSpy, 1)
@@ -729,6 +729,7 @@ func (c *checker) amasserScan() {
 	}
 
 	c.amasserEditor()
+	c.amasserOldScan()
 
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
@@ -996,4 +997,33 @@ func (c *checker) amasserGroups() {
 		got == "the layout is longer than 20000 characters | true | 0",
 		got,
 	)
+}
+
+// amasserOldScan checks an Amasser with only the capability "scan": rows have
+// no name and no hash, and there is no Dismiss all.
+func (c *checker) amasserOldScan() {
+	c.dropScript()
+	if !c.withScript(
+		strings.Replace(
+			fakeScan(),
+			"scan scan-name scan-dismiss-all locations",
+			"scan locations",
+			1,
+		),
+	) ||
+		!c.open("/scan") {
+		return
+	}
+
+	c.wait(800 * time.Millisecond)
+	got := c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'NAMEDX-AAAAA-BBBBB';
+		document.getElementById('scan-add').click();
+		setTimeout(() => r([document.querySelector('#scan-queue li .name').textContent,
+			getComputedStyle(document.getElementById('scan-dismiss-all')).display,
+			/h\\d/.test(document.getElementById('scan-queue').textContent)].join(' | ')), 500);
+	})`)
+	c.expect("an Amasser with only scan shows the row without a name or hash, and no Dismiss all",
+		got == "Deck | none | false", got)
 }
