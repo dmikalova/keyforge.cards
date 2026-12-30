@@ -202,6 +202,9 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 						code for you. The code goes only to Master Vault, never to this site.
 					</p>
 				</form>
+				<p id="scan-nolayout" class="hint" role="status" hidden>
+					No box layout: scans are not filed. Set one in <a href="/sync">Settings</a>.
+				</p>
 				<div class="row scan-camera">
 					<button type="button" id="scan-camera" class="button secondary">Scan with the camera</button>
 					<button type="button" id="scan-camera-stop" class="button secondary" hidden>Stop the camera</button>
@@ -230,7 +233,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 						<h2 id="scan-clone-title">Clone</h2>
 					</div>
 					<div class="mk-dialog-body">
-						<p>This is a clone. Scan the original deck, or skip.</p>
+						<p id="scan-clone-text">This is a clone. Scan the original deck, or skip.</p>
 						<label for="scan-clone-code">Code of the original</label>
 						<input id="scan-clone-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200"/>
 						<p id="scan-clone-error" class="hint" role="status" hidden></p>

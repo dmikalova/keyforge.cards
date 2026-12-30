@@ -135,11 +135,13 @@
     if (!list) {
       return;
     }
-    const render = (clones) => {
+    const render = (clones, force) => {
       // A change of the queue must not erase a code that the person types.
+      // After a link the list must change, so that the row cannot be linked twice.
       if (
-        list.contains(document.activeElement) ||
-        [...list.querySelectorAll("input")].some((i) => i.value !== "")
+        !force &&
+        (list.contains(document.activeElement) ||
+          [...list.querySelectorAll("input")].some((i) => i.value !== ""))
       ) {
         pending = clones;
         return;
@@ -177,7 +179,10 @@
             return;
           }
           code.value = "";
-          ask({ type: "CLONE_LINK", copyId: c.copyId, to: { code: text } }).then(load, showError);
+          ask({ type: "CLONE_LINK", copyId: c.copyId, to: { code: text } }).then(
+            () => load(true),
+            showError,
+          );
         };
         link.addEventListener("click", link1);
         code.addEventListener("keydown", (e) => {
@@ -204,9 +209,10 @@
       }
     };
     let pending = null;
-    const load = () => ask({ type: "CLONES_UNLINKED" }).then(render, showError);
+    const load = (force) =>
+      ask({ type: "CLONES_UNLINKED" }).then((clones) => render(clones, force === true), showError);
     load();
-    onChange(load);
+    onChange(() => load());
     // The rows that waited for the typing are rebuilt when it ends.
     list.addEventListener("focusout", () => {
       setTimeout(() => {
@@ -231,6 +237,8 @@
     const box = $("scan-box");
     const mute = $("scan-mute");
     let cloneFor = null; // The queue item of the clone that waits for its original.
+    const cloneQueue = []; // The clones that wait for the dialog, first in first out.
+    let linking = false;
 
     const mode = () => document.querySelector("input[name=scan-mode]:checked").value;
     // The refile button of a clone on the sync page comes here: the page has
@@ -275,6 +283,7 @@
       invalid: "Not a deck code",
       error: "Failed",
       clone: "Clone",
+      linked: "Already linked",
       filed: "Filed",
     };
 
@@ -285,7 +294,11 @@
           "li",
           { className: `scan-item ${it.status}` },
           el("span", { className: "slot", textContent: it.slot || "No slot" }),
-          el("span", { className: "state", textContent: label[it.status] || it.status }),
+          el("span", {
+            className: "state",
+            textContent:
+              it.clone === true && it.deckId ? label.linked : label[it.status] || it.status,
+          }),
           el("span", { className: "hash", textContent: it.hash }),
         );
         if (it.message) {
@@ -337,7 +350,16 @@
       );
 
     // The reserved boxes of the layout fill the box picker.
+    const nolayout = $("scan-nolayout");
+    const fileAway = $("scan-file");
+    let layoutBlank = false;
+    const showNoLayout = () => {
+      nolayout.hidden = !(layoutBlank && fileAway.checked);
+    };
+    fileAway.addEventListener("change", showNoLayout);
     readLayout().then((s) => {
+      layoutBlank = (s.layout || "").trim() === "";
+      showNoLayout();
       const r = layoutLib.parseLayout(s.layout || "");
       for (const b of r.boxes || []) {
         if (b.reserved) {
@@ -346,14 +368,26 @@
       }
     }, showError);
 
-    const askClone = (item) => {
+    const showClone = (item) => {
       cloneFor = item;
+      $("scan-clone-text").textContent =
+        `This is a clone (${item.slot || "no slot"}, ${String(item.hash || "").slice(0, 8)}). ` +
+        "Scan the original deck, or skip.";
       $("scan-clone-code").value = "";
       $("scan-clone-error").hidden = true;
       // showModal, not mklvUI.open: that one writes ?dialog= to the URL, and a
       // reload would open an empty modal.
       $("scan-clone-dialog").showModal();
       $("scan-clone-code").focus();
+    };
+    // A clone that comes while the dialog is open waits: the typed original
+    // must go to the clone that the dialog shows.
+    const askClone = (item) => {
+      if (cloneFor) {
+        cloneQueue.push(item);
+      } else {
+        showClone(item);
+      }
     };
     const closeClone = () => {
       const d = $("scan-clone-dialog");
@@ -365,7 +399,12 @@
     $("scan-clone-dialog").addEventListener("close", () => {
       $("scan-clone-code").value = "";
       cloneFor = null;
-      code.focus();
+      const next = cloneQueue.shift();
+      if (next) {
+        showClone(next);
+      } else {
+        code.focus();
+      }
     });
     // A reload with ?dialog= must not leave a modal open without a clone.
     if ($("scan-clone-dialog").open) {
@@ -383,8 +422,26 @@
           slotBig.textContent = item.slot ? `→ ${item.slot}` : item.message || "";
           // The extension says which scan is a clone. Never guess it here: a
           // wrong guess would link the wrong copy.
-          if (item.clone === true && item.status !== "error" && item.copyId) {
-            askClone(item);
+          // Only a clone without a deck and in the unlinked list gets the dialog:
+          // a linked clone is a normal row, and the camera goes on with the next deck.
+          if (
+            item.clone === true &&
+            item.status !== "error" &&
+            item.copyId &&
+            item.deckId === null
+          ) {
+            return ask({ type: "CLONES_UNLINKED" }).then(
+              (list) => {
+                if (list.some((c) => c.copyId === item.copyId)) {
+                  askClone(item);
+                }
+                return refresh();
+              },
+              (err) => {
+                showError(err);
+                return refresh();
+              },
+            );
           }
           return refresh();
         },
@@ -413,9 +470,10 @@
     $("scan-clone-link").addEventListener("click", () => {
       const target = cloneFor;
       const text = $("scan-clone-code").value.trim();
-      if (!text || !target) {
+      if (!text || !target || linking) {
         return;
       }
+      linking = true;
       $("scan-clone-code").value = "";
       // Link exactly the clone of the scan, and only while it is still unlinked.
       // Never fall back to another clone.
@@ -426,10 +484,21 @@
           }
           return ask({ type: "CLONE_LINK", copyId: target.copyId, to: { code: text } });
         })
-        .then(closeClone, (err) => {
-          $("scan-clone-error").textContent = String(err.message || err);
-          $("scan-clone-error").hidden = false;
-        });
+        .then(
+          () => {
+            linking = false;
+            if (cloneFor === target) {
+              closeClone();
+            }
+          },
+          (err) => {
+            linking = false;
+            if (cloneFor === target) {
+              $("scan-clone-error").textContent = String(err.message || err);
+              $("scan-clone-error").hidden = false;
+            }
+          },
+        );
     });
     $("scan-clone-code").addEventListener("keydown", (e) => {
       if (e.key === "Enter") {

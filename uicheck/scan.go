@@ -21,9 +21,9 @@ const scanHandler = `
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
-					deckId: null, message: ''};
+					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: ''};
 				q.push({...item});
-				if (clone) clones.push({copyId: 'h' + n + 'copy', slot: item.slot, status: 'clone'});
+				if (clone && item.deckId === null) clones.push({copyId: 'h' + n + 'copy', slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
 				reply(item);
 				setTimeout(() => { q[q.length - 1].status = clone ? 'clone' : 'owned'; push(); }, 50);
@@ -163,10 +163,11 @@ func (c *checker) amasserScan() {
 	got := c.eval(`[document.getElementById('scan-app').hidden,
 		document.getElementById('scan-video').hidden,
 		document.getElementById('scan-camera-stop').hidden,
+		document.getElementById('scan-nolayout').hidden,
 		[...document.querySelectorAll('#scan-box option')].map(o => o.value).join(',')].join(' ')`)
 	c.expect(
-		"the scan page shows with the capability, the camera is off, reserved boxes are listed",
-		got == "false true true ,A1",
+		"the scan page shows with the capability, the camera is off, reserved boxes are listed, no layout hint with a layout",
+		got == "false true true true ,A1",
 		got,
 	)
 
@@ -243,6 +244,47 @@ func (c *checker) amasserScan() {
 	c.expect("linking sends the copy of that scan, and the URL has no dialog", got ==
 		`{"code":"JJJJJ-KKKKK-LLLLL"} | h5copy | `, got)
 	c.shot("scan")
+
+	// A clone that is already linked has a deck: no dialog, a normal row.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'C-LLLLL-MMMMM-NNNNN LINKED';
+		f.form.requestSubmit();
+		setTimeout(() => r([document.getElementById('scan-clone-dialog').open,
+			document.querySelector('#scan-queue li .state').textContent].join(' | ')), 500);
+	})`)
+	c.expect("a clone that is already linked opens no dialog and shows Already linked",
+		got == "false | Already linked", got)
+
+	// Two clones in a row: the second waits, and the typed original goes to the first.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		const dlg = document.getElementById('scan-clone-dialog');
+		const text = () => document.getElementById('scan-clone-text').textContent;
+		f.value = 'C-QQQQQ-AAAAA-BBBBB';
+		f.form.requestSubmit();
+		f.value = 'C-QQQQQ-CCCCC-DDDDD';
+		f.form.requestSubmit();
+		setTimeout(() => {
+			const first = text();
+			document.getElementById('scan-clone-code').value = 'TTTTT-UUUUU-VVVVV';
+			document.getElementById('scan-clone-link').click();
+			setTimeout(() => {
+				const linked = window.amasserLinked.copyId;
+				const second = text();
+				const open = dlg.open;
+				const empty = document.getElementById('scan-clone-code').value === '';
+				document.getElementById('scan-clone-skip').click();
+				setTimeout(() => r([first.includes('h7'), linked, second.includes('h8'), open, empty, dlg.open,
+					window.amasserLinked.copyId].join(' | ')), 200);
+			}, 400);
+		}, 600);
+	})`)
+	c.expect(
+		"a second clone waits in the queue: the original goes to the first, then the second shows",
+		got == "true | h7copy | true | true | true | false | h7copy",
+		got,
+	)
 
 	// No code in any request of the page, and no code on the page after the scan.
 	got = c.eval(`(() => {
@@ -353,6 +395,8 @@ func (c *checker) amasserScan() {
 
 	got = c.eval(`new Promise(r => {
 		const li = document.querySelector('#amasser-clones li');
+		// The focus stays in the list: the linked row must still go.
+		li.querySelector('input').focus();
 		li.querySelector('input').value = 'MMMMM-NNNNN-OOOOO';
 		li.querySelector('button').click();
 		setTimeout(() => r([window.amasserLinked.copyId, JSON.stringify(window.amasserLinked.to),
@@ -365,5 +409,28 @@ func (c *checker) amasserScan() {
 	if c.w.mobile {
 		over := c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
 		c.expect("the sync page has no horizontal scroll with the layout", over == "false", over)
+	}
+
+	// A blank layout with File away on shows a hint on the scan page.
+	c.dropScript()
+	if !c.withScript(
+		strings.Replace(fakeScan(), `layout: 'A1 60 reserved\nB1-B2 100\n'`, `layout: ''`, 1),
+	) {
+		return
+	}
+	if c.open("/scan") {
+		c.wait(800 * time.Millisecond)
+		c.shot("scan-nolayout")
+		got = c.eval(`new Promise(r => {
+			const h = document.getElementById('scan-nolayout'), on = !h.hidden;
+			const link = h.querySelector('a').getAttribute('href');
+			document.getElementById('scan-file').click();
+			setTimeout(() => r([on, h.hidden, link, h.textContent.trim()].join(' | ')), 100);
+		})`)
+		c.expect(
+			"a blank layout with File away on shows the hint, and File away off hides it",
+			got == "true | true | /sync | No box layout: scans are not filed. Set one in Settings.",
+			got,
+		)
 	}
 }
