@@ -612,6 +612,13 @@ html.amasser-syncing .amasser-glow {
   background: var(--surface-container-lowest);
 }
 
+/* The X stops the camera: it turns to the error role on hover and on focus. */
+.scan-stop:hover,
+.scan-stop:focus-visible {
+  border-color: var(--error);
+  color: var(--error);
+}
+
 .scan-stop {
   position: absolute;
   top: 0.5rem;

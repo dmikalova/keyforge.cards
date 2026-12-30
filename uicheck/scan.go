@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"time"
+
+	"github.com/chromedp/chromedp"
 )
 
 // scanHandler is the part of the fake extension that answers the scan
@@ -240,6 +242,29 @@ func (c *checker) amasserScan() {
 		setTimeout(() => r('started'), 800);
 	})`)
 	c.shot("scan-camera-on")
+
+	// The X is bold, and the focus turns it to the error role with enough contrast.
+	// A key press makes the next focus a keyboard focus.
+	_ = chromedp.Run(c.ctx, chromedp.KeyEvent("\t"))
+	c.eval(`document.getElementById('scan-camera-stop').focus()`)
+	got = c.eval(`(() => {
+		const stop = document.getElementById('scan-camera-stop');
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--error)';
+		document.body.append(probe);
+		const err = getComputedStyle(probe).color;
+		probe.remove();
+		const cs = getComputedStyle(stop);
+		const lum = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+		const hi = Math.max(lum(cs.color), lum(cs.backgroundColor)), lo = Math.min(lum(cs.color), lum(cs.backgroundColor));
+		return [document.activeElement === stop, cs.color === err, getComputedStyle(stop.querySelector('svg')).strokeWidth,
+			(hi + 0.05) / (lo + 0.05) >= 3].join(' | ');
+	})()`)
+	c.expect(
+		"the camera X is bold, red on focus, and readable",
+		got == "true | true | 3.5px | true",
+		got,
+	)
 	c.eval(`document.getElementById('scan-camera-stop').click()`)
 
 	// A track that ends, and a tab that hides, stop the camera.
