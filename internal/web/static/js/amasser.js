@@ -261,9 +261,13 @@
   // signInAgain opens the site of an account in a new tab, or connects
   // keyforge.cards again.
   const signInAgain = (a) =>
-    a.site === "kfc"
-      ? $("amasser-connect").click()
-      : window.open(signIn[a.site], "_blank", "noopener");
+    a.site === "kfc" ? connectKfc() : window.open(signIn[a.site], "_blank", "noopener");
+
+  // The sites that need the access of the person (the extension asks for it
+  // when it is installed). keyforge.cards is the account of the person.
+  const optional = ["mv", "dok", "tco"];
+  const denied = (site) =>
+    optional.includes(site) && Boolean(state && state.access) && state.access[site] !== true;
 
   // count is the deck line of an account card: the decks read from a
   // Master Vault account, or the decks that a target account has of the
@@ -278,71 +282,156 @@
     return `${a.synced.toLocaleString()} / ${a.expected.toLocaleString()} decks synced`;
   };
 
-  // renderAccounts draws a card for each account: the switch, the site and
-  // the user name, the buttons, and a line with the deck counts and a
-  // spinner while the sync works on the account.
+  // renderAccounts draws one list, with one card for each account: the
+  // switch, the site and the user name, the buttons, and a line with the
+  // state, the deck counts and a spinner while the sync works on the account.
+  // A site without an account has one card of its own, and the access of a
+  // site (Allow) is on the cards of that site. keyforge.cards is a card too.
   const renderAccounts = (accounts) => {
     const status = state ? state.status : {};
-    const rows = accounts
-      .filter((a) => order.includes(a.site))
-      .sort((a, b) => order.indexOf(a.site) - order.indexOf(b.site))
-      .map((a) => {
-        const key = `${a.site}:${a.id}`;
-        const head = el("div", { className: "head" });
-        if (targets.includes(a.site)) {
-          const box = el("input", {
-            type: "checkbox",
-            className: "on",
-            checked: !(state && (state.settings.off || []).includes(key)),
-          });
-          box.dataset.off = key;
-          box.setAttribute("aria-label", `Sync ${names[a.site]} ${a.username || a.id}`);
-          head.append(box);
-        }
-        head.append(
-          el("span", { className: "site" }, siteName(a.site)),
-          el("span", { className: "user", textContent: a.username || a.id }),
-        );
-        const actions = el("span", { className: "actions" });
-        if (a.signedOut) {
-          actions.append(accountButton("Sign in again", false, () => signInAgain(a)));
-        } else {
-          const resync = accountButton("Resync", true, () =>
-            ask({ type: "SYNC_ACCOUNT", site: a.site, id: a.id }).then(refresh, showError),
-          );
-          resync.disabled = status.state === "running";
-          resync.title =
-            a.site === "mv" ? "Read all the decks again" : "Read the decks on the site again";
-          actions.append(resync);
-        }
-        actions.append(
-          accountButton("Remove", true, () =>
-            a.site === "kfc"
-              ? $("amasser-disconnect").click()
-              : change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
-          ),
-        );
-        head.append(actions);
-        const busy = status.state === "running" && status.account === key;
-        const line = el(
-          "div",
-          { className: "line" },
-          el("span", { className: busy ? "spinner" : "spinner off", ariaHidden: "true" }),
-          el("span", {
-            className: "count",
-            textContent: [a.signedOut ? "Signed out" : "", busy ? "Syncing" : "", count(a)]
-              .filter(Boolean)
-              .join(" · "),
-          }),
-        );
-        const card = el("li", { className: busy ? "account busy" : "account" }, head, line);
-        card.dataset.account = key;
-        return card;
-      });
-    if (rows.length === 0) {
-      rows.push(el("li", { className: "account", textContent: "No accounts yet." }));
+    const cards = [];
+    for (const site of order) {
+      const mine = accounts.filter((a) => a.site === site);
+      if (mine.length === 0) {
+        cards.push(emptyCard(site));
+      }
+      for (const a of mine) {
+        cards.push(accountCard(a, status));
+      }
     }
-    $("amasser-accounts").replaceChildren(...rows);
+    $("amasser-accounts").replaceChildren(...cards);
+  };
+
+  const connectKfc = () => {
+    ask({ type: "CONNECT_KFC" }).then(
+      (st) => {
+        showError(null);
+        render(st);
+      },
+      (err) => {
+        if (err.message === "signed_out") {
+          const back = encodeURIComponent(location.href);
+          showError(
+            el(
+              "span",
+              {},
+              "Sign in to KF Cards first: ",
+              el("a", {
+                href: `https://login.keyforge.cards/?return=${back}`,
+                textContent: "sign in",
+              }),
+              ".",
+            ),
+          );
+          return;
+        }
+        showError(err);
+      },
+    );
+  };
+
+  const allow = (site) =>
+    accountButton("Allow", false, () => ask({ type: "ALLOW_SITE", site }).catch(showError));
+
+  // emptyCard is the card of a site without an account.
+  const emptyCard = (site) => {
+    const head = el(
+      "div",
+      { className: "head" },
+      el("span", { className: "site" }, siteName(site)),
+    );
+    const actions = el("span", { className: "actions" });
+    let text = "";
+    if (site === "kfc") {
+      text = "Not connected";
+      actions.append(accountButton("Connect", false, connectKfc));
+    } else if (denied(site)) {
+      text = "Not allowed";
+      actions.append(allow(site));
+    } else {
+      text = "No account yet";
+      actions.append(
+        accountButton("Sign in", false, () => window.open(signIn[site], "_blank", "noopener")),
+      );
+    }
+    head.append(actions);
+    const card = el(
+      "li",
+      { className: "account" },
+      head,
+      el("div", { className: "line" }, el("span", { className: "count", textContent: text })),
+    );
+    card.dataset.site = site;
+    return card;
+  };
+
+  const accountCard = (a, status) => {
+    const key = `${a.site}:${a.id}`;
+    const head = el("div", { className: "head" });
+    if (targets.includes(a.site)) {
+      const box = el("input", {
+        type: "checkbox",
+        className: "on",
+        checked: !(state && (state.settings.off || []).includes(key)),
+      });
+      box.dataset.off = key;
+      box.setAttribute("aria-label", `Sync ${names[a.site]} ${a.username || a.id}`);
+      head.append(box);
+    }
+    head.append(
+      el("span", { className: "site" }, siteName(a.site)),
+      el("span", { className: "user", textContent: a.username || a.id }),
+    );
+    const actions = el("span", { className: "actions" });
+    const noAccess = denied(a.site);
+    if (noAccess) {
+      actions.append(allow(a.site));
+    } else if (a.signedOut) {
+      actions.append(accountButton("Sign in again", false, () => signInAgain(a)));
+    } else {
+      const resync = accountButton("Resync", true, () =>
+        ask({ type: "SYNC_ACCOUNT", site: a.site, id: a.id }).then(refresh, showError),
+      );
+      resync.disabled = status.state === "running";
+      resync.title =
+        a.site === "mv" ? "Read all the decks again" : "Read the decks on the site again";
+      actions.append(resync);
+    }
+    actions.append(
+      accountButton("Remove", true, () =>
+        a.site === "kfc"
+          ? disconnectKfc()
+          : change({ type: "REMOVE_ACCOUNT", site: a.site, id: a.id }),
+      ),
+    );
+    head.append(actions);
+    const busy = status.state === "running" && status.account === key;
+    const line = el(
+      "div",
+      { className: "line" },
+      el("span", { className: busy ? "spinner" : "spinner off", ariaHidden: "true" }),
+      el("span", {
+        className: "count",
+        textContent: [
+          noAccess ? "Not allowed" : "",
+          a.signedOut ? "Signed out" : "",
+          busy ? "Syncing" : "",
+          count(a),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }),
+    );
+    const card = el("li", { className: busy ? "account busy" : "account" }, head, line);
+    card.dataset.account = key;
+    return card;
+  };
+
+  const disconnectKfc = () => {
+    const k = state && state.accounts.find((a) => a.site === "kfc");
+    if (k) {
+      change({ type: "REMOVE_ACCOUNT", site: "kfc", id: k.id });
+    }
   };
 
   // siteName is the name of a site with its icon, as on the page (site in
@@ -353,48 +442,6 @@
       ? el("img", { className: "site-mark", src, width: 20, height: 20, alt: "" })
       : "";
     return el("span", { className: "site-name" }, mark, names[key]);
-  };
-
-  // renderAccess shows the site access of the extension: a card for each
-  // optional site, with Allow when the person has not granted it. The
-  // extension opens its own page for the grant, because only a click there
-  // can grant access. An Amasser without optional access sends no access.
-  const renderAccess = (st) => {
-    $("amasser-access-box").hidden = !st.access;
-    if (!st.access) {
-      return;
-    }
-    const rows = ["mv", "dok", "tco"].map((site) => {
-      const head = el("div", { className: "head" });
-      head.append(el("span", { className: "site" }, siteName(site)));
-      const ok = st.access[site] === true;
-      head.append(el("span", { className: "user", textContent: ok ? "Allowed" : "Not allowed" }));
-      if (!ok) {
-        const actions = el("span", { className: "actions" });
-        actions.append(
-          accountButton("Allow", false, () => ask({ type: "ALLOW_SITE", site }).catch(showError)),
-        );
-        head.append(actions);
-      }
-      const card = el("li", { className: "account" }, head);
-      card.dataset.access = site;
-      return card;
-    });
-    $("amasser-access").replaceChildren(...rows);
-  };
-
-  const renderKfc = (accounts) => {
-    const k = accounts.find((a) => a.site === "kfc");
-    let text = "Not connected.";
-    if (k) {
-      text = k.signedOut
-        ? `The connection of ${k.username} ended. Connect again.`
-        : `Connected as ${k.username}.`;
-    }
-    $("amasser-kfc").textContent = text;
-    $("amasser-connect").textContent = k ? "Connect again" : "Connect";
-    $("amasser-connect").hidden = Boolean(k && !k.signedOut);
-    $("amasser-disconnect").hidden = !k;
   };
 
   // renderMapping draws the grid of the accounts: a row for each Master
@@ -612,9 +659,7 @@
     drawn = json;
     checkVersion(st);
     renderStatus(st.status);
-    renderAccess(st);
     renderAccounts(st.accounts);
-    renderKfc(st.accounts);
     renderSettings(st.settings);
     renderMapping(st);
     renderLog(st.log);
@@ -727,40 +772,6 @@
   $("amasser-clear-log").addEventListener("click", () => {
     change({ type: "CLEAR_LOG" });
   });
-  $("amasser-connect").addEventListener("click", () => {
-    ask({ type: "CONNECT_KFC" }).then(
-      (st) => {
-        showError(null);
-        render(st);
-      },
-      (err) => {
-        if (err.message === "signed_out") {
-          const back = encodeURIComponent(location.href);
-          showError(
-            el(
-              "span",
-              {},
-              "Sign in to KF Cards first: ",
-              el("a", {
-                href: `https://login.keyforge.cards/?return=${back}`,
-                textContent: "sign in",
-              }),
-              ".",
-            ),
-          );
-          return;
-        }
-        showError(err);
-      },
-    );
-  });
-  $("amasser-disconnect").addEventListener("click", () => {
-    const k = state && state.accounts.find((a) => a.site === "kfc");
-    if (k) {
-      change({ type: "REMOVE_ACCOUNT", site: "kfc", id: k.id });
-    }
-  });
-
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && state) {
       connectPolls = 0;

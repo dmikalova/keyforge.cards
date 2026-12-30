@@ -340,10 +340,12 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 				</section>
 				<section aria-labelledby="amasser-h-accounts">
 					<h2 id="amasser-h-accounts">Accounts</h2>
-					<div id="amasser-access-box" hidden>
-						<p class="hint">Amasser uses only the sites that you allow. Allow a site to sync with it.</p>
-						<ul id="amasser-access" class="accounts"></ul>
-					</div>
+					<p class="hint">
+						Amasser uses only the sites that you allow. Each site has one card for
+						each account, with its access and its sign-in. Connecting @site("kfc")
+						adds your decks to @site("decks") and keeps these settings on your
+						account. Amasser works without it.
+					</p>
 					<ul
 						id="amasser-accounts"
 						class="accounts"
@@ -352,18 +354,6 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 						data-icon-dok={ siteIcon("decksofkeyforge") }
 						data-icon-tco={ siteIcon("thecrucible") }
 					></ul>
-				</section>
-				<section aria-labelledby="amasser-h-kfc">
-					<h2 id="amasser-h-kfc">@site("kfc")</h2>
-					<p class="hint">
-						Connect your @site("kfc") account to add your decks to @site("decks")
-						and to keep these settings on your account. Amasser works without it.
-					</p>
-					<p id="amasser-kfc"></p>
-					<div class="row">
-						<button type="button" id="amasser-connect" class="button">Connect</button>
-						<button type="button" id="amasser-disconnect" class="button secondary" hidden>Disconnect</button>
-					</div>
 				</section>
 				<fieldset>
 					<legend>Copy @site("mvShort") decks to:</legend>

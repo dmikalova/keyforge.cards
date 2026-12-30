@@ -308,7 +308,7 @@ func TestAmasserSettingsPage(t *testing.T) {
 	// accounts first, the options after them.
 	last := -1
 	for _, id := range []string{
-		"amasser-h-sync", "amasser-errors", "amasser-h-accounts", "amasser-h-kfc",
+		"amasser-h-sync", "amasser-errors", "amasser-h-accounts",
 		`name="targets.dok"`, "amasser-mapping-section", `name="remove.dok"`,
 		`name="notes.sync"`, `name="links.dok"`, "amasser-h-data",
 	} {

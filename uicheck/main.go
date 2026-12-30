@@ -553,7 +553,6 @@ func (c *checker) amasserSettings() {
 			[...document.querySelectorAll('#amasser-accounts .account')].map(li =>
 				li.querySelector('.site').textContent + ':' + li.querySelector('.count').textContent + ':' +
 				[...li.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
-			document.getElementById('amasser-kfc').textContent,
 			document.getElementById('amasser-mapping-section').hidden ? 'no mapping' : 'mapping',
 			document.querySelectorAll('#amasser-mapping input').length,
 		].join(' | '));
@@ -561,8 +560,8 @@ func (c *checker) amasserSettings() {
 	want := "/sync | form | auto | targets.dok | - | targets.kfc | notes.sync | kfc | " +
 		"Master Vault:1,200 decks:Resync+Remove,Master Vault:34 decks:Resync+Remove," +
 		"KF Cards:1,234 / 1,234 decks synced:Resync+Remove," +
-		"Decks of KeyForge:Signed out · 1,200 / 1,234 decks synced:Sign in again+Remove | " +
-		"Connected as ada. | mapping | 4"
+		"Decks of KeyForge:Signed out · 1,200 / 1,234 decks synced:Sign in again+Remove," +
+		"The Crucible Online:Not allowed:Allow | mapping | 4"
 	c.expect("/settings goes to the sync page, which shows the state", got == want, got)
 	c.shot("settings")
 
@@ -583,27 +582,63 @@ func (c *checker) amasserSettings() {
 	c.amasserScan()
 }
 
-// amasserAccess checks the site access cards: Allowed or an Allow button
-// for each site, and the Allow button asks the extension to open its page.
+// amasserAccess checks the account list: one card for each account, the
+// access of a site on its cards, and a card for a site without an account.
 func amasserAccess(c *checker) {
 	if !c.open("/sync") {
 		return
 	}
 
 	got := c.eval(`new Promise(r => setTimeout(() => r([
-		document.getElementById('amasser-access-box').hidden ? 'hidden' : 'shown',
-		[...document.querySelectorAll('#amasser-access .account')].map(li =>
-			li.dataset.access + ':' + li.querySelector('.user').textContent + ':' +
-			[...li.querySelectorAll('button')].map(b => b.textContent).join('+')).join(','),
+		document.getElementById('amasser-access-box') === null && document.getElementById('amasser-h-kfc') === null ? 'one list' : 'two lists',
+		document.querySelectorAll('#amasser-accounts > li').length,
+		document.querySelector('#amasser-accounts [data-site="tco"] .count').textContent,
+		[...document.querySelectorAll('#amasser-accounts [data-site="tco"] button')].map(b => b.textContent).join('+'),
 	].join(' | ')), 500))`)
-	c.expect("the sync page shows the site access", got ==
-		"shown | mv:Allowed:,dok:Allowed:,tco:Not allowed:Allow", got)
+	c.expect("the sync page has one list of accounts, with the access on the card of its site",
+		got == "one list | 5 | Not allowed | Allow", got)
 
 	got = c.eval(`new Promise(r => {
-		document.querySelector('#amasser-access [data-access="tco"] button').click();
+		document.querySelector('#amasser-accounts [data-site="tco"] button').click();
 		setTimeout(() => r(window.amasserSent.at(-1)), 300);
 	})`)
 	c.expect("Allow asks the extension for the site access page", got == "ALLOW_SITE", got)
+
+	// No access to Master Vault, no KF Cards account, no DoK account.
+	c.dropScript()
+	fake := strings.Replace(
+		fakeAmasser,
+		"{site: 'kfc', id: 'k1', username: 'ada', signedOut: false, synced: 1234, expected: 1234},",
+		"",
+		1,
+	)
+	fake = strings.Replace(
+		fake,
+		"{site: 'dok', id: 'd1', username: 'ada-dok', signedOut: true, synced: 1200, expected: 1234},",
+		"",
+		1,
+	)
+	fake = strings.Replace(
+		fake,
+		"access: {mv: true, dok: true, tco: false}",
+		"access: {mv: false, dok: true, tco: false}",
+		1,
+	)
+	if !c.withScript(fake) || !c.open("/sync") {
+		return
+	}
+
+	got = c.eval(`new Promise(r => setTimeout(() => r(
+		[...document.querySelectorAll('#amasser-accounts > li')].map(li =>
+			li.querySelector('.site').textContent + ':' + li.querySelector('.count').textContent + ':' +
+			[...li.querySelectorAll('button')].map(b => b.textContent).join('+')).join(',')), 500))`)
+	c.expect(
+		"a site without an account has one card, with Allow, Sign in or Connect",
+		got == "Master Vault:Not allowed · 1,200 decks:Allow+Remove,Master Vault:Not allowed · 34 decks:Allow+Remove,"+
+			"KF Cards:Not connected:Connect,Decks of KeyForge:No account yet:Sign in,The Crucible Online:Not allowed:Allow",
+		got,
+	)
+	c.dropScript()
 }
 
 // amasserReports checks the error reports section with a fake extension. An
