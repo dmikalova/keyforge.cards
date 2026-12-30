@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 	"time"
 )
@@ -32,7 +31,7 @@ const scanHandler = `
 			else if (t === 'SCAN_STATUS') reply({left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
-			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }
+			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
 			else if (t === 'SCAN_RETRY' || t === 'SCAN_RETRY_ALL' || t === 'SCAN_DISMISS') {
 				if (t === 'SCAN_DISMISS') q = q.filter(i => i.id !== d.request.id);
 				reply({ok: true});
@@ -56,8 +55,9 @@ const scanNetSpy = `
 	// A fake camera: a canvas stream, and a detector that reads nothing.
 	window.amasserGum = 0;
 	window.amasserTracks = [];
-	window.BarcodeDetector = class { async detect() { return []; } };
+	window.BarcodeDetector = class { async detect() { return (window.amasserSeen || []).map(v => ({rawValue: v})); } };
 	Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: async () => {
+		if (window.amasserDeny) throw new Error('Permission denied');
 		window.amasserGum++;
 		const cv = document.createElement('canvas');
 		cv.width = 64; cv.height = 48;
@@ -135,12 +135,22 @@ func (c *checker) amasserScan() {
 			)
 		}
 
+		if c.open("/scan") {
+			c.wait(2500 * time.Millisecond)
+			got := c.eval(`[location.hash, document.getElementById('scan-app').hidden,
+				getComputedStyle(document.getElementById('scan-needs')).display,
+				document.getElementById('scan-needs').textContent].join(' | ')`)
+			c.expect("/scan with an extension without scan says that scanning needs Amasser 2.5",
+				got == "#scan-app | true | block | Scanning needs Amasser 2.5 or later.", got)
+		}
+
 		c.dropScript()
 	}
 
 	// A deferred kf.c connect keeps the page polling the state.
+	// A connect that never ends (Cancel keeps the mark) is polled only up to a cap.
 	if c.withScript(
-		strings.Replace(
+		"window.amasserPollCap = 2;" + strings.Replace(
 			fakeAmasser,
 			"reportsAllowed: false,",
 			"connecting: true, reportsAllowed: false,",
@@ -149,10 +159,14 @@ func (c *checker) amasserScan() {
 	) {
 		if c.open("/sync") {
 			got := c.eval(
-				`new Promise(r => setTimeout(() => r(String(window.amasserSent.filter(t => t === 'GET_STATE').length)), 4500))`,
+				`new Promise(r => { const n = () => window.amasserSent.filter(t => t === 'GET_STATE').length;
+					setTimeout(() => { const early = n(); setTimeout(() => r(early + ' ' + n()), 5000); }, 1000); })`,
 			)
-			n, _ := strconv.Atoi(got)
-			c.expect("the sync page keeps polling the state while a connect waits", n >= 3, got)
+			c.expect(
+				"the sync page polls while a connect waits, and stops at the cap",
+				got == "1 3" || got == "2 3",
+				got,
+			)
 		}
 
 		c.dropScript()
@@ -227,6 +241,42 @@ func (c *checker) amasserScan() {
 	})`)
 	c.shot("scan-camera-on")
 	c.eval(`document.getElementById('scan-camera-stop').click()`)
+
+	// A track that ends, and a tab that hides, stop the camera.
+	got = c.eval(`new Promise(r => {
+		const d = (id) => getComputedStyle(document.getElementById(id)).display;
+		const tile = () => d('scan-camera') !== 'none';
+		document.getElementById('scan-camera').click();
+		setTimeout(() => {
+			const on = !tile();
+			window.amasserTracks[window.amasserTracks.length - 1].dispatchEvent(new Event('ended'));
+			const afterEnd = tile();
+			document.getElementById('scan-camera').click();
+			setTimeout(() => {
+				Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+				document.dispatchEvent(new Event('visibilitychange'));
+				const afterHide = tile();
+				delete document.hidden;
+				r([on, afterEnd, afterHide, window.amasserTracks.slice(-1)[0].readyState].join(' | '));
+			}, 600);
+		}, 600);
+	})`)
+	c.expect("a track that ends and a hidden tab both stop the camera",
+		got == "true | true | true | ended", got)
+
+	// A camera that is denied keeps the focus on the tile, and says why.
+	got = c.eval(`new Promise(r => {
+		window.amasserDeny = true;
+		const tile = document.getElementById('scan-camera');
+		tile.focus();
+		tile.click();
+		setTimeout(() => {
+			window.amasserDeny = false;
+			r([document.activeElement.id, tile.disabled, document.getElementById('scan-camera-note').textContent].join(' | '));
+		}, 400);
+	})`)
+	c.expect("a camera that is denied keeps the focus on the tile and shows the reason",
+		got == "scan-camera | false | The camera did not start: Permission denied", got)
 
 	got = c.eval(`(() => {
 		const q = (id) => document.getElementById(id);
@@ -386,6 +436,33 @@ func (c *checker) amasserScan() {
 	})`)
 	c.expect("a duplicate read is queued once, and a clone linked meanwhile gets no dialog",
 		got == "dupcopy | true | false | scan-clone-text", got)
+
+	// A camera read while a link is on its way goes nowhere: the field stays empty.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		const field = document.getElementById('scan-clone-code');
+		f.value = 'C-QQQQQ-SLOWA-BBBBB';
+		document.getElementById('scan-add').click();
+		setTimeout(() => {
+			window.amasserSlowLink = true;
+			field.value = 'ORIGINAL-ONE';
+			document.getElementById('scan-clone-link').click();
+			window.amasserSeen = ['OTHER-CODE-READ'];
+			document.getElementById('scan-camera').click();
+			setTimeout(() => {
+				const during = field.value;
+				setTimeout(() => {
+					window.amasserSeen = [];
+					document.getElementById('scan-camera-stop').click();
+					window.amasserSlowLink = false;
+					r([during, JSON.stringify(window.amasserLinked.to), field.value,
+						document.getElementById('scan-clone-dialog').open].join(' | '));
+				}, 1500);
+			}, 900);
+		}, 600);
+	})`)
+	c.expect("a camera read during a link does not reach the clone dialog",
+		got == ` | {"code":"ORIGINAL-ONE"} |  | false`, got)
 
 	// No code in any request of the page, and no code on the page after the scan.
 	got = c.eval(`(() => {

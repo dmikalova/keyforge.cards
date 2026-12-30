@@ -593,8 +593,23 @@
       .catch(() => {});
   };
 
+  // The last state that the page drew: the same state draws nothing, so a poll
+  // does not take the focus or flip a box that the person is changing.
+  let drawn = "";
+  // The polls of a connect that waits (the state says "connecting"). The
+  // extension keeps that mark after a Cancel until the next sync, so these
+  // polls stop after a cap. A sync that runs is polled for as long as it runs.
+  let connectPolls = 0;
+  const connectCap = () => Number(globalThis.amasserPollCap) || 20;
+
   const render = (st) => {
     state = st;
+    const json = JSON.stringify(st);
+    schedule(st);
+    if (json === drawn) {
+      return;
+    }
+    drawn = json;
     checkVersion(st);
     renderStatus(st.status);
     renderAccess(st);
@@ -604,17 +619,33 @@
     renderMapping(st);
     renderLog(st.log);
     renderReports(st);
+  };
+
+  // schedule sets the next poll. A hidden tab does not poll: it looks again
+  // when the tab shows. An old extension has no "connecting".
+  const schedule = (st) => {
     clearTimeout(poll);
-    // A kf.c connect waits for the running sync: look until it has run. An old
-    // extension has no "connecting".
-    if (st.status.state === "running" || st.connecting === true) {
+    let again = false;
+    if (st.status.state === "running") {
+      connectPolls = 0;
+      again = true;
+    } else if (st.connecting === true && connectPolls < connectCap()) {
+      connectPolls++;
+      again = true;
+    }
+    if (again && !document.hidden) {
       poll = setTimeout(refresh, 2000);
     }
   };
 
   const refresh = () => ask({ type: "GET_STATE" }).then(render, showError);
 
-  const change = (request) =>
+  const change = (request) => {
+    connectPolls = 0;
+    return changeNow(request);
+  };
+
+  const changeNow = (request) =>
     ask(request).then((st) => {
       showError(null);
       if (st && st.settings) {
@@ -732,6 +763,7 @@
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && state) {
+      connectPolls = 0;
       refresh();
     }
   });

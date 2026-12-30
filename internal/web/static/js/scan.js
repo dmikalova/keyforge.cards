@@ -546,6 +546,7 @@
               linkingFor = null;
             }
             if (cloneFor === target) {
+              $("scan-clone-code").value = "";
               closeClone();
             }
           },
@@ -554,6 +555,7 @@
               linkingFor = null;
             }
             if (cloneFor === target) {
+              $("scan-clone-code").value = "";
               $("scan-clone-error").textContent = String(err.message || err);
               $("scan-clone-error").hidden = false;
             }
@@ -576,6 +578,7 @@
     const lastSeen = new Map();
     let starting = false;
     const stopCamera = () => {
+      lastSeen.clear();
       const stage = $("scan-stage");
       const hadFocus = stage.contains(document.activeElement);
       clearInterval(timer);
@@ -605,14 +608,21 @@
         return;
       }
       starting = true;
-      $("scan-camera").disabled = true;
       try {
         const detector = new BarcodeDetector({ formats: ["qr_code"] });
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "environment" },
         });
+        // A track that ends (the camera is taken, unplugged) ends the scan.
+        for (const t of stream.getTracks()) {
+          t.addEventListener("ended", stopCamera);
+        }
         video.srcObject = stream;
         await video.play();
+        if (document.hidden) {
+          stopCamera();
+          return;
+        }
         $("scan-stage").hidden = false;
         $("scan-camera").hidden = true;
         $("scan-camera-stop").focus();
@@ -623,10 +633,21 @@
           }
           busy = true;
           try {
-            for (const b of await detector.detect(video)) {
-              const now = Date.now();
+            const codes = await detector.detect(video);
+            const now = Date.now();
+            for (const [k, t] of lastSeen) {
+              if (now - t > 3000) {
+                lastSeen.delete(k);
+              }
+            }
+            for (const b of codes) {
+              if (!stream) {
+                break;
+              }
               if (now - (lastSeen.get(b.rawValue) || 0) > 3000) {
-                if (cloneFor) {
+                if (cloneFor && linkingFor === cloneFor) {
+                  // A link is on its way: this read is not for it, and not for the next clone.
+                } else if (cloneFor) {
                   // The clone dialog is open: this is the original, not a new scan.
                   $("scan-clone-code").value = b.rawValue;
                   $("scan-clone-link").click();
@@ -648,9 +669,15 @@
         note.hidden = false;
       } finally {
         starting = false;
-        $("scan-camera").disabled = false;
       }
     });
+    // A hidden tab or a closed page must not keep the camera on.
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && stream) {
+        stopCamera();
+      }
+    });
+    addEventListener("pagehide", stopCamera);
 
     refresh();
     onChange((s) => {
@@ -722,7 +749,11 @@
         ready();
         return true;
       }
-      // The section stays hidden: the sync page has its own notice for an old Amasser.
+      // The section stays hidden. A person who came from /scan gets the reason.
+      const needs = $("scan-needs");
+      if (needs && location.hash === "#scan-app") {
+        needs.hidden = false;
+      }
       return false;
     });
 
