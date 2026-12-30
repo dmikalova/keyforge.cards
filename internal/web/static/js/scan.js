@@ -70,10 +70,19 @@
       input.addEventListener("change", (e) => e.stopPropagation());
     }
 
+    // The last layout that the extension has, so that the switch can save
+    // while the text has an error.
+    let savedLayout = "";
+
     const show = () => {
-      const r = layoutLib.parseLayout(area.value);
       errors.replaceChildren();
       preview.replaceChildren();
+      area.removeAttribute("aria-invalid");
+      // An empty layout is valid: it turns the filing off.
+      if (area.value.trim() === "") {
+        return true;
+      }
+      const r = layoutLib.parseLayout(area.value);
       if (r.errors) {
         area.setAttribute("aria-invalid", "true");
         for (const e of r.errors) {
@@ -92,14 +101,12 @@
 
     let timer = 0;
     const save = () => {
-      // An empty layout turns the filing off; a bad layout is not saved.
-      if (area.value.trim() !== "" && !show()) {
-        return;
-      }
-      ask({ type: "SCAN_SETTINGS", settings: { layout: area.value, fillGaps: gaps.checked } }).then(
-        () => showError(null),
-        showError,
-      );
+      // A bad layout is not saved: the switch saves with the last good one.
+      const layout = show() ? area.value : savedLayout;
+      ask({ type: "SCAN_SETTINGS", settings: { layout, fillGaps: gaps.checked } }).then(() => {
+        savedLayout = layout;
+        showError(null);
+      }, showError);
     };
     area.addEventListener("input", () => {
       show();
@@ -114,6 +121,7 @@
 
     readLayout().then((s) => {
       area.value = s.layout || "";
+      savedLayout = area.value;
       gaps.checked = !!s.fillGaps;
       show();
       $("amasser-scan-section").hidden = false;
@@ -128,6 +136,15 @@
       return;
     }
     const render = (clones) => {
+      // A change of the queue must not erase a code that the person types.
+      if (
+        list.contains(document.activeElement) ||
+        [...list.querySelectorAll("input")].some((i) => i.value !== "")
+      ) {
+        pending = clones;
+        return;
+      }
+      pending = null;
       list.replaceChildren();
       $("amasser-clones-section").hidden = clones.length === 0;
       for (const c of clones) {
@@ -186,9 +203,18 @@
         );
       }
     };
+    let pending = null;
     const load = () => ask({ type: "CLONES_UNLINKED" }).then(render, showError);
     load();
     onChange(load);
+    // The rows that waited for the typing are rebuilt when it ends.
+    list.addEventListener("focusout", () => {
+      setTimeout(() => {
+        if (pending) {
+          render(pending);
+        }
+      }, 0);
+    });
   };
 
   // ---- the scan page ----
@@ -324,17 +350,27 @@
       cloneFor = item;
       $("scan-clone-code").value = "";
       $("scan-clone-error").hidden = true;
-      const d = $("scan-clone-dialog");
-      if (!(globalThis.mklvUI && globalThis.mklvUI.open("scan-clone-dialog"))) {
-        d.showModal();
-      }
+      // showModal, not mklvUI.open: that one writes ?dialog= to the URL, and a
+      // reload would open an empty modal.
+      $("scan-clone-dialog").showModal();
       $("scan-clone-code").focus();
     };
     const closeClone = () => {
-      $("scan-clone-dialog").close();
+      const d = $("scan-clone-dialog");
+      if (d.open) {
+        d.close();
+      }
+    };
+    // Skip, Link and Escape all end here: the typed code never stays.
+    $("scan-clone-dialog").addEventListener("close", () => {
+      $("scan-clone-code").value = "";
       cloneFor = null;
       code.focus();
-    };
+    });
+    // A reload with ?dialog= must not leave a modal open without a clone.
+    if ($("scan-clone-dialog").open) {
+      $("scan-clone-dialog").close();
+    }
 
     const submit = (text) => {
       const opts = { mode: mode(), fileAway: $("scan-file").checked };
@@ -345,8 +381,9 @@
         (item) => {
           feedback(item.status !== "error");
           slotBig.textContent = item.slot ? `→ ${item.slot}` : item.message || "";
-          // A clone code starts with "C-": the extension files it as a clone.
-          if (/(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(text)) {
+          // The extension says which scan is a clone. Never guess it here: a
+          // wrong guess would link the wrong copy.
+          if (item.clone === true && item.status !== "error" && item.copyId) {
             askClone(item);
           }
           return refresh();
@@ -374,21 +411,20 @@
     );
     $("scan-clone-skip").addEventListener("click", closeClone);
     $("scan-clone-link").addEventListener("click", () => {
+      const target = cloneFor;
       const text = $("scan-clone-code").value.trim();
-      if (!text || !cloneFor) {
+      if (!text || !target) {
         return;
       }
       $("scan-clone-code").value = "";
-      // The clone has its copy ID in the list of unlinked clones: link the
-      // newest one. The extension answers only with the copy, not the code.
+      // Link exactly the clone of the scan, and only while it is still unlinked.
+      // Never fall back to another clone.
       ask({ type: "CLONES_UNLINKED" })
         .then((list) => {
-          const copy =
-            list.find((c) => c.copyId.startsWith(cloneFor.hash)) || list[list.length - 1];
-          if (!copy) {
-            throw new Error("The clone is not in the list");
+          if (!list.some((c) => c.copyId === target.copyId)) {
+            throw new Error("This clone is already linked or gone");
           }
-          return ask({ type: "CLONE_LINK", copyId: copy.copyId, to: { code: text } });
+          return ask({ type: "CLONE_LINK", copyId: target.copyId, to: { code: text } });
         })
         .then(closeClone, (err) => {
           $("scan-clone-error").textContent = String(err.message || err);
@@ -450,7 +486,13 @@
             for (const b of await detector.detect(video)) {
               const now = Date.now();
               if (now - (lastSeen.get(b.rawValue) || 0) > 3000) {
-                submit(b.rawValue);
+                if (cloneFor) {
+                  // The clone dialog is open: this is the original, not a new scan.
+                  $("scan-clone-code").value = b.rawValue;
+                  $("scan-clone-link").click();
+                } else {
+                  submit(b.rawValue);
+                }
               }
               lastSeen.set(b.rawValue, now);
             }

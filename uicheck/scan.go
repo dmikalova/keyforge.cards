@@ -18,9 +18,9 @@ const scanHandler = `
 				status: {left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
 			if (t === 'SCAN') {
 				const o = d.request.opts;
-				const clone = /c-/i.test(d.request.text);
+				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
-				const item = {id: String(n), hash: 'h' + n, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
+				const item = {id: String(n), hash: 'h' + n, copyId: 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
 					deckId: null, message: ''};
 				q.push({...item});
 				if (clone) clones.push({copyId: 'h' + n + 'copy', slot: item.slot, status: 'clone'});
@@ -199,28 +199,56 @@ func (c *checker) amasserScan() {
 		got,
 	)
 
-	// A clone asks for its original.
+	// Only a scan that the extension answers as a clone opens the dialog: text
+	// that looks like one (XC-...) does not, and nothing is linked.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'XC-GGGGG-HHHHH-IIIII';
+		f.form.requestSubmit();
+		setTimeout(() => r([document.getElementById('scan-clone-dialog').open,
+			window.amasserLinked === undefined].join(' ')), 400);
+	})`)
+	c.expect("text that only looks like a clone does not open the dialog", got == "false true", got)
+
+	// A clone asks for its original; Skip with typed text clears it and links nothing.
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'C-GGGGG-HHHHH-IIIII';
 		f.form.requestSubmit();
 		setTimeout(() => {
 			const open = document.getElementById('scan-clone-dialog').open;
-			document.getElementById('scan-clone-code').value = 'JJJJJ-KKKKK-LLLLL';
-			document.getElementById('scan-clone-link').click();
-			setTimeout(() => r([open, JSON.stringify(window.amasserLinked && window.amasserLinked.to),
-				window.amasserLinked && window.amasserLinked.type].join(' | ')), 400);
+			document.getElementById('scan-clone-code').value = 'PPPPP-QQQQQ-RRRRR';
+			document.getElementById('scan-clone-skip').click();
+			setTimeout(() => r([open, document.getElementById('scan-clone-code').value === '' ? 'cleared' : 'kept',
+				document.getElementById('scan-clone-dialog').open, window.amasserLinked === undefined].join(' | ')), 200);
 		}, 400);
 	})`)
-	c.expect("a clone code asks for the original, and linking sends the original", got ==
-		`true | {"code":"JJJJJ-KKKKK-LLLLL"} | CLONE_LINK`, got)
+	c.expect(
+		"a clone opens the dialog, and Skip clears the typed code and links nothing",
+		got == "true | cleared | false | true",
+		got,
+	)
+
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'C-GGGGG-HHHHH-SSSSS';
+		f.form.requestSubmit();
+		setTimeout(() => {
+			document.getElementById('scan-clone-code').value = 'JJJJJ-KKKKK-LLLLL';
+			document.getElementById('scan-clone-link').click();
+			setTimeout(() => r([JSON.stringify(window.amasserLinked.to), window.amasserLinked.copyId,
+				location.search].join(' | ')), 400);
+		}, 400);
+	})`)
+	c.expect("linking sends the copy of that scan, and the URL has no dialog", got ==
+		`{"code":"JJJJJ-KKKKK-LLLLL"} | h5copy | `, got)
 	c.shot("scan")
 
 	// No code in any request of the page, and no code on the page after the scan.
 	got = c.eval(`(() => {
 		const all = window.amasserNet.join('\n') + '\n' + performance.getEntriesByType('resource').map(e => e.name).join('\n');
 		const text = document.body.innerText + document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '');
-		const codes = ['AAAAA-BBBBB-CCCCC', 'DDDDD-EEEEE-FFFFF', 'GGGGG-HHHHH-IIIII', 'JJJJJ-KKKKK-LLLLL'];
+		const codes = ['AAAAA-BBBBB-CCCCC', 'DDDDD-EEEEE-FFFFF', 'GGGGG-HHHHH-IIIII', 'JJJJJ-KKKKK-LLLLL', 'PPPPP-QQQQQ-RRRRR'];
 		return codes.filter(k => all.includes(k) || text.includes(k)).length + ' of ' + window.amasserNet.length;
 	})()`)
 	c.expect("no code goes to a request or stays on the page", strings.HasPrefix(got, "0 of "), got)
@@ -273,6 +301,45 @@ func (c *checker) amasserScan() {
 				`| undefined | {"layout":"C1-C2 100 reserved\nD1 50","fillGaps":false} | 3 | false`,
 			),
 		got,
+	)
+
+	// An empty layout is valid, and the switch saves with the last good layout.
+	got = c.eval(`new Promise(r => {
+		const a = document.getElementById('amasser-layout');
+		a.value = '';
+		a.dispatchEvent(new Event('input', {bubbles: true}));
+		const empty = [document.querySelectorAll('#amasser-layout-errors li').length,
+			document.querySelectorAll('#amasser-layout-preview li').length, a.hasAttribute('aria-invalid')].join(',');
+		a.dispatchEvent(new Event('blur'));
+		setTimeout(() => {
+			const saved = JSON.stringify(window.amasserLayoutSaved);
+			a.value = 'oops';
+			a.dispatchEvent(new Event('input', {bubbles: true}));
+			const g = document.getElementById('amasser-fillgaps');
+			g.checked = true;
+			g.dispatchEvent(new Event('change', {bubbles: true}));
+			setTimeout(() => r([empty, saved, JSON.stringify(window.amasserLayoutSaved)].join(' | ')), 300);
+		}, 300);
+	})`)
+	c.expect(
+		"an empty layout has no error and is saved, and the switch saves with the last good layout",
+		got ==
+			`0,0,false | {"layout":"","fillGaps":false} | {"layout":"","fillGaps":true}`,
+		got,
+	)
+
+	// A change of the queue must not erase the code that the person types in the clone list.
+	got = c.eval(`new Promise(r => {
+		const input = document.querySelector('#amasser-clones li input');
+		input.focus();
+		input.value = 'TYPED-CODE';
+		window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: ''}}, location.origin);
+		setTimeout(() => r([document.querySelector('#amasser-clones li input') === input,
+			document.querySelector('#amasser-clones li input').value].join(' ')), 400);
+	})`)
+	c.expect("a queue change keeps the typed text in the clone list", got == "true TYPED-CODE", got)
+	c.eval(
+		`(() => { const i = document.querySelector('#amasser-clones li input'); i.value = ''; i.blur(); return 'x'; })()`,
 	)
 
 	got = c.eval(`[document.getElementById('amasser-clones-section').hidden,
