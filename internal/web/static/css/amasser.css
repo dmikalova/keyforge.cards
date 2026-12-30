@@ -698,3 +698,108 @@ html.amasser-syncing .amasser-glow {
 .scan-item .button {
   margin-left: auto;
 }
+
+/* The box layout editor: a list of groups, each a form of its own. */
+.groups,
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries {
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+#scan-app .group,
+#scan-app .blocked {
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 10px;
+  background: var(--surface-container-high);
+}
+
+#scan-app .blocked {
+  margin-top: 0.75rem;
+}
+
+#scan-app .group[data-invalid] {
+  border-color: var(--error);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.fld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.fld label {
+  font-size: 0.85rem;
+  color: var(--on-surface-variant);
+}
+
+.fld input,
+.fld select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.entry .fld {
+  width: 6.5rem;
+}
+
+.row-error {
+  flex-basis: 100%;
+  color: var(--error);
+  font-size: 0.9rem;
+}
+
+.row-error:empty {
+  display: none;
+}
+
+.group-summary {
+  margin: 0.5rem 0 0;
+}
+
+.group-actions {
+  margin-top: 0.5rem;
+}
+
+.group .layout-errors {
+  margin-top: 0.25rem;
+}
+
+.group .layout-errors:empty {
+  display: none;
+}
+
+.advanced {
+  margin-top: 1rem;
+}
+
+.advanced summary {
+  cursor: pointer;
+  font-weight: 600;
+}

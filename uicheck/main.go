@@ -48,7 +48,7 @@ func main() {
 
 	failed := false
 
-	for _, w := range []width{{"wide", 1280, 900, false}, {"narrow", 390, 844, true}} {
+	for _, w := range []width{{"wide", 1280, 900, false}, {"narrow", 360, 800, true}} {
 		for _, p := range []page{
 			{
 				name: "landing", url: strings.TrimSuffix(*keyforge, "/") + "/",

@@ -609,6 +609,8 @@ func (c *checker) amasserScan() {
 		c.expect("the sync page has no horizontal scroll with the layout", over == "false", over)
 	}
 
+	c.amasserEditor()
+
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
 	if !c.withScript(
@@ -631,6 +633,7 @@ func (c *checker) amasserScan() {
 			got == "true | true | No box layout: scans are not filed. Set one under Sort decks into locations.",
 			got,
 		)
+		c.amasserGroups()
 
 		// Master Vault without site access: the status says so and Allow asks the extension.
 		got = c.eval(`new Promise(r => {
@@ -646,4 +649,148 @@ func (c *checker) amasserScan() {
 			got,
 		)
 	}
+}
+
+// amasserEditor checks the structured layout editor of the sync page: an old
+// text layout stays text and converts, and the groups, their previews and
+// their messages.
+func (c *checker) amasserEditor() {
+	// The fake extension holds the old text layout.
+	c.dropScript()
+	if !c.withScript(fakeScan()) || !c.open("/sync") {
+		return
+	}
+
+	c.wait(1200 * time.Millisecond)
+	got := c.eval(`(() => {
+		const shown = (id) => getComputedStyle(document.getElementById(id)).display !== 'none';
+		return [shown('amasser-layout-text-note'), shown('amasser-layout-convert'), shown('amasser-layout-form'),
+			document.getElementById('amasser-layout-advanced').open,
+			[...document.querySelectorAll('#amasser-layout-preview li')].length].join(' ');
+	})()`)
+	c.expect(
+		"an old text layout shows as text, with Convert to groups",
+		got == "true true false true 3",
+		got,
+	)
+
+	got = c.eval(`new Promise(r => {
+		document.getElementById('amasser-layout-convert').click();
+		setTimeout(() => r([document.querySelectorAll('#amasser-groups > li').length,
+			[...document.querySelectorAll('.group-summary')].map(p => p.textContent).join(';'),
+			window.amasserLayoutSaved.layout,
+			document.getElementById('amasser-layout').value.startsWith('{'),
+			getComputedStyle(document.getElementById('amasser-layout-form')).display !== 'none'].join(' | ')), 900);
+	})`)
+	c.expect("Convert to groups makes the groups of the text and saves the JSON",
+		got == "2 | 1 box · A1 A100 to A159;2 boxes · B1 B100 to B199 · B2 B200 to B299 | "+
+			`{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"A"},"secondary":{"from":1,"to":1},"capacity":60,"reserved":true},`+
+			`{"primary":{"kind":"letters","from":"B","to":"B"},"secondary":{"from":1,"to":2},"capacity":100}]} | true | true`, got)
+}
+
+const jsEditor = `
+	const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
+	const row = (n) => document.querySelectorAll('#amasser-groups > li')[n - 1];
+	const f = (n, name) => row(n).querySelector('[data-f=' + name + ']');
+	const err = (n) => row(n).querySelector('.layout-errors').textContent;
+	const sum = () => [...document.querySelectorAll('.group-summary')].map(p => p.textContent);
+	const saved = () => window.amasserLayoutSaved.layout;
+	const want = '` + exampleJSON + `';
+`
+
+const exampleJSON = `{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"A"},"secondary":{"from":1,"to":2},"capacity":100,"perBox":{"A1":60}},` +
+	`{"primary":{"kind":"letters","from":"B","to":"B"},"secondary":{"from":3,"to":4},"capacity":100},` +
+	`{"primary":{"kind":"letters","from":"C","to":"C"},"secondary":{"from":1,"to":5},"capacity":100},` +
+	`{"primary":{"kind":"letters","from":"D","to":"D"},"secondary":{"from":1,"to":6},"capacity":100},` +
+	`{"primary":{"kind":"letters","from":"E","to":"E"},"secondary":{"from":1,"to":6},"capacity":100}]}`
+
+// amasserGroups checks the group rows on a page with a blank layout: the
+// example, the previews, the messages next to a row, the blocked ranges, the
+// order and the controls.
+func (c *checker) amasserGroups() {
+	got := c.eval(`new Promise(r => {` + jsEditor + `
+		document.getElementById('amasser-layout-example').click();
+		document.getElementById('scan-file').click();
+		setTimeout(() => r([sum().join(';'), saved() === undefined ? 'unsaved' : saved(),
+			getComputedStyle(document.getElementById('amasser-layout-example')).display,
+			getComputedStyle(document.getElementById('scan-nolayout')).display,
+			document.getElementById('amasser-layout').value.startsWith('{')].join(' | ')), 900);
+	})`)
+	c.expect(
+		"the example fills the groups of the real layout, previews them, saves the JSON, and the scan hint goes",
+		got == "2 boxes · A1 A100 to A159 · A2 A200 to A299;2 boxes · B3 B300 to B399 · B4 B400 to B499;"+
+			"5 boxes · C1 C100 to C199 · C5 C500 to C599;6 boxes · D1 D100 to D199 · D6 D600 to D699;"+
+			"6 boxes · E1 E100 to E199 · E6 E600 to E699 | "+exampleJSON+" | none | none | true",
+		got,
+	)
+	c.shot("scan-editor")
+
+	// A message is next to its row, and a bad layout is not saved.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		set(f(2, 'capacity'), '0');
+		const a = [err(2), row(2).querySelector('.group').hasAttribute('data-invalid')].join(' / ');
+		set(f(2, 'capacity'), '100');
+		set(f(5, 'from'), 'd'); set(f(5, 'to'), 'D');
+		const b = err(5);
+		setTimeout(() => {
+			const keptBad = saved() === want;
+			set(f(5, 'from'), 'E'); set(f(5, 'to'), 'E');
+			setTimeout(() => r([a, b, keptBad, err(5) === '', saved() === want].join(' | ')), 900);
+		}, 900);
+	})`)
+	c.expect(
+		"a message shows next to its group, a bad layout is not saved, and the fix is",
+		got == "the capacity is a number from 1 to 10000 / true | box D1 is already in the layout | true | true | true",
+		got,
+	)
+
+	// A blocked range: the message is next to its row, and the preview leaves the positions out.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		document.getElementById('amasser-blocked-add').click();
+		const b = () => document.querySelector('#amasser-blocked > li');
+		const bf = (n) => b().querySelector('[data-f=' + n + ']');
+		set(bf('box'), 'a1'); set(bf('bfrom'), '50'); set(bf('bto'), '70');
+		const bad = b().querySelector('.row-error').textContent;
+		set(bf('bto'), '59');
+		setTimeout(() => r([bad, b().querySelector('.row-error').textContent === '', sum()[0], saved().includes(
+			'"blocked":[{"box":"A1","from":50,"to":59}]')].join(' | ')), 900);
+	})`)
+	c.expect(
+		"a blocked range shows its message next to the row, and is saved and left out of the preview",
+		got == "positions are from 0 to 59, and do not go down | true | 2 boxes · A1 A100 to A149 · A2 A200 to A299 | true",
+		got,
+	)
+
+	// The order of the groups: the buttons move a group and keep the focus.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		document.querySelector('#amasser-blocked > li button').click();
+		row(1).querySelectorAll('.group-actions button')[1].click();
+		const order = [f(1, 'from').value, f(2, 'from').value].join('');
+		const focus = document.activeElement.getAttribute('aria-label');
+		const titles = [...document.querySelectorAll('.group-title')].map(h => h.textContent).join(',');
+		const first = row(1).querySelectorAll('.group-actions button')[0].disabled;
+		row(2).querySelectorAll('.group-actions button')[2].click();
+		setTimeout(() => r([order, focus, titles, first, document.querySelectorAll('#amasser-groups > li').length,
+			saved().startsWith('{"v":2,"groups":[{"primary":{"kind":"letters","from":"B"')].join(' | ')), 900);
+	})`)
+	c.expect(
+		"a group moves down and up with the buttons, keeps the focus, and can be removed",
+		got == "BA | Move group 2 down | Group 1,Group 2,Group 3,Group 4,Group 5 | true | 4 | true",
+		got,
+	)
+
+	// The controls: each has a label, a size to touch, and the editor fits the screen.
+	got = c.eval(
+		`[...document.querySelectorAll('#amasser-layout-form input, #amasser-layout-form select, #amasser-layout-form button')]
+		.filter(e => e.offsetParent !== null && ((e.type !== 'checkbox' && e.tagName !== 'BUTTON' && (!e.labels || e.labels.length === 0) && !e.getAttribute('aria-label')) ||
+			(e.type !== 'checkbox' && e.getBoundingClientRect().height < 24))).map(e => e.id || e.dataset.f || e.textContent).join(',')`,
+	)
+	c.expect(
+		"each control of the layout editor has a label and is 24px tall or more",
+		got == "",
+		got,
+	)
+	got = c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
+	c.expect("the layout editor has no horizontal scroll", got == "false", got)
+	c.shot("scan-editor-blocked")
 }

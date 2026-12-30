@@ -58,61 +58,646 @@
 
   // ---- the layout on the sync page ----
 
+  // The example is the layout of the person who asked for the editor: A1 and
+  // A2 hold 100 decks, A1 only 60 (sleeved), then B3 to E6.
+  const example = () => ({
+    v: 2,
+    groups: [
+      {
+        primary: { kind: "letters", from: "A", to: "A" },
+        secondary: { from: 1, to: 2 },
+        capacity: 100,
+        perBox: { A1: 60 },
+      },
+      {
+        primary: { kind: "letters", from: "B", to: "B" },
+        secondary: { from: 3, to: 4 },
+        capacity: 100,
+      },
+      {
+        primary: { kind: "letters", from: "C", to: "C" },
+        secondary: { from: 1, to: 5 },
+        capacity: 100,
+      },
+      {
+        primary: { kind: "letters", from: "D", to: "D" },
+        secondary: { from: 1, to: 6 },
+        capacity: 100,
+      },
+      {
+        primary: { kind: "letters", from: "E", to: "E" },
+        secondary: { from: 1, to: 6 },
+        capacity: 100,
+      },
+    ],
+  });
+
+  // The setting holds at most 20000 characters.
+  const maxLayoutText = 20000;
+
   const initLayout = () => {
     const area = $("amasser-layout");
     if (!area) {
       return;
     }
-    const errors = $("amasser-layout-errors");
+    const areaErrors = $("amasser-layout-errors");
+    const general = $("amasser-layout-general");
     const preview = $("amasser-layout-preview");
     const gaps = $("amasser-fillgaps");
+    const groupsEl = $("amasser-groups");
+    const blockedEl = $("amasser-blocked");
+    const formEl = $("amasser-layout-form");
+    const textNote = $("amasser-layout-text-note");
+    const convert = $("amasser-layout-convert");
+    const advanced = $("amasser-layout-advanced");
     // The inputs are in the settings form: their change is not a setting.
     for (const input of [area, gaps]) {
       input.addEventListener("change", (e) => e.stopPropagation());
     }
 
     // The last layout that the extension has, so that the switch can save
-    // while the text has an error.
+    // while the layout has an error.
     let savedLayout = "";
+    // The layout that the next save sends, or null while the layout has an error.
+    let candidate = "";
+    // "form": the groups are the layout. "text": an old text layout, or text
+    // that is not a layout yet, lives in the text area.
+    let mode = "form";
+    let uid = 0;
 
-    const show = () => {
-      errors.replaceChildren();
+    const num = (v) => (String(v).trim() === "" ? NaN : Number(v));
+    const field = (label, input, extra) => {
+      const id = "lay" + ++uid;
+      input.id = id;
+      return el(
+        "div",
+        { className: "fld" + (extra ? " " + extra : "") },
+        el("label", { htmlFor: id, textContent: label }),
+        input,
+      );
+    };
+    const text = (props) =>
+      el("input", {
+        type: "text",
+        autocomplete: "off",
+        spellcheck: false,
+        autocapitalize: "characters",
+        maxLength: 12,
+        ...props,
+      });
+    const small = (label, onClick, secondary = true) => {
+      const b = el("button", {
+        type: "button",
+        className: secondary ? "button small secondary" : "button small",
+        textContent: label,
+      });
+      b.addEventListener("click", onClick);
+      return b;
+    };
+
+    // ---- reading and writing the form ----
+
+    // readGroup makes the spec of one row. A field that is empty or not a
+    // number becomes NaN: the check says so next to the row.
+    const readGroup = (li) => {
+      const q = (name) => li.querySelector(`[data-f="${name}"]`);
+      const upper = (name) => q(name).value.trim().toUpperCase();
+      const g = {};
+      const prefix = upper("prefix");
+      if (prefix) {
+        g.prefix = prefix;
+      }
+      const zeros = (name) => (q(name).value.trim() === "" ? undefined : num(q(name).value));
+      if (q("kind").value === "letters") {
+        g.primary = { kind: "letters", from: upper("from"), to: upper("to") };
+      } else {
+        g.primary = { kind: "numbers", from: num(q("from").value), to: num(q("to").value) };
+        const z = zeros("zeros");
+        if (z) {
+          g.primary.leadingZeros = z;
+        }
+      }
+      if (q("second").checked) {
+        g.secondary = { from: num(q("sfrom").value), to: num(q("sto").value) };
+        const z = zeros("szeros");
+        if (z) {
+          g.secondary.leadingZeros = z;
+        }
+      }
+      const suffix = upper("suffix");
+      if (suffix) {
+        g.suffix = suffix;
+      }
+      g.capacity = num(q("capacity").value);
+      const perBox = {};
+      for (const row of li.querySelectorAll(".entries li")) {
+        const id = row.querySelector('[data-f="pid"]').value.trim().toUpperCase();
+        if (id) {
+          perBox[id] = num(row.querySelector('[data-f="pcap"]').value);
+        }
+      }
+      if (Object.keys(perBox).length > 0) {
+        g.perBox = perBox;
+      }
+      if (q("reserved").checked) {
+        g.reserved = true;
+      }
+      return g;
+    };
+
+    const readForm = () => {
+      const spec = { v: 2, groups: [...groupsEl.children].map(readGroup) };
+      // The rows as they are, for the message of each row; an empty row is no range.
+      const raw = [...blockedEl.children].map((row) => ({
+        box: row.querySelector('[data-f="box"]').value.trim().toUpperCase(),
+        from: num(row.querySelector('[data-f="bfrom"]').value),
+        to: num(row.querySelector('[data-f="bto"]').value),
+      }));
+      const blocked = raw.filter((r) => r.box || !Number.isNaN(r.from) || !Number.isNaN(r.to));
+      if (blocked.length > 0) {
+        spec.blocked = blocked;
+      }
+      Object.defineProperty(spec, "raw", { value: raw });
+      return spec;
+    };
+
+    const set = (el1, name, value) => {
+      el1.querySelector(`[data-f="${name}"]`).value = value === undefined ? "" : String(value);
+    };
+
+    const entryRow = (id, cap, list) => {
+      const li = el(
+        "li",
+        { className: "entry" },
+        field("Box", text(), "narrow"),
+        field("Capacity", text({ inputMode: "numeric", maxLength: 5 }), "narrow"),
+      );
+      const inputs = li.querySelectorAll("input");
+      inputs[0].dataset.f = "pid";
+      inputs[1].dataset.f = "pcap";
+      inputs[0].value = id;
+      inputs[1].value = cap;
+      li.append(
+        small("Remove", () => {
+          const next = li.nextElementSibling || li.previousElementSibling;
+          li.remove();
+          changed();
+          (next ? next.querySelector("input") : list.nextElementSibling).focus();
+        }),
+      );
+      return li;
+    };
+
+    const groupRow = (g) => {
+      const li = el("li", { className: "group-row" });
+      const fs1 = el("div", { className: "group", role: "group" });
+      const legend = el("h4", { className: "group-title", textContent: "Group" });
+      legend.id = "lay" + ++uid;
+      fs1.setAttribute("aria-labelledby", legend.id);
+      const kind = el("select");
+      kind.append(
+        el("option", { value: "letters", textContent: "Letters" }),
+        el("option", { value: "numbers", textContent: "Numbers" }),
+      );
+      const prefix = text({ maxLength: 8, placeholder: "none" });
+      const from = text({ maxLength: 8 });
+      const to = text({ maxLength: 8 });
+      const zeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
+      const second = el("input", { type: "checkbox" });
+      const sfrom = text({ inputMode: "numeric", maxLength: 6 });
+      const sto = text({ inputMode: "numeric", maxLength: 6 });
+      const szeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
+      const suffix = text({ maxLength: 8, placeholder: "none" });
+      const capacity = text({ inputMode: "numeric", maxLength: 5 });
+      const reserved = el("input", { type: "checkbox" });
+      for (const [name, input] of Object.entries({
+        kind,
+        prefix,
+        from,
+        to,
+        zeros,
+        second,
+        sfrom,
+        sto,
+        szeros,
+        suffix,
+        capacity,
+        reserved,
+      })) {
+        input.dataset.f = name;
+      }
+      const secondId = "lay" + ++uid;
+      second.id = secondId;
+      const reservedId = "lay" + ++uid;
+      reserved.id = reservedId;
+      const secondFields = el(
+        "div",
+        { className: "fields" },
+        field("Second number from", sfrom, "narrow"),
+        field("To", sto, "narrow"),
+        field("Leading zeros", szeros, "narrow"),
+      );
+      const entries = el("ul", { className: "entries" });
+      const errs = el("ul", { className: "layout-errors", role: "status" });
+      errs.id = "lay" + ++uid;
+      fs1.setAttribute("aria-describedby", errs.id);
+      const sum = el("p", { className: "hint group-summary" });
+      sum.dataset.part = "summary";
+      fs1.append(
+        legend,
+        el(
+          "div",
+          { className: "fields" },
+          field("Prefix", prefix, "narrow"),
+          field("Boxes are", kind),
+          field("From", from, "narrow"),
+          field("To", to, "narrow"),
+          field("Leading zeros", zeros, "narrow zeros"),
+          field("Suffix", suffix, "narrow"),
+          field("Capacity", capacity, "narrow"),
+        ),
+        el(
+          "label",
+          { className: "check", htmlFor: secondId },
+          second,
+          " ",
+          el("span", { textContent: "Each box also has a second number" }),
+        ),
+        secondFields,
+        el(
+          "label",
+          { className: "check", htmlFor: reservedId },
+          reserved,
+          " ",
+          el("span", { textContent: "Reserved: keep these boxes out of the automatic fill" }),
+        ),
+        el(
+          "div",
+          { className: "per-box" },
+          el("p", { className: "hint", textContent: "Boxes with their own capacity" }),
+          entries,
+        ),
+        small("Add a box capacity", () => {
+          const row = entryRow("", "", entries);
+          entries.append(row);
+          row.querySelector("input").focus();
+          changed();
+        }),
+        sum,
+        errs,
+        el(
+          "div",
+          { className: "row group-actions" },
+          small("Move up", () => move(li, -1)),
+          small("Move down", () => move(li, 1)),
+          small("Remove group", () => {
+            const next = li.nextElementSibling || li.previousElementSibling;
+            li.remove();
+            numberRows();
+            changed();
+            (next ? next.querySelector("input") : $("amasser-group-add")).focus();
+          }),
+        ),
+      );
+      const sync = () => {
+        fs1.querySelector(".zeros").hidden = kind.value !== "numbers";
+        secondFields.hidden = !second.checked;
+      };
+      kind.addEventListener("change", sync);
+      second.addEventListener("change", sync);
+      // Fill the row from a group of the spec.
+      const p = g.primary || { kind: "letters" };
+      kind.value = p.kind === "numbers" ? "numbers" : "letters";
+      prefix.value = g.prefix || "";
+      from.value = p.from === undefined ? "" : p.from;
+      to.value = p.to === undefined ? "" : p.to;
+      zeros.value = p.leadingZeros || "";
+      if (g.secondary) {
+        second.checked = true;
+        sfrom.value = g.secondary.from;
+        sto.value = g.secondary.to;
+        szeros.value = g.secondary.leadingZeros || "";
+      }
+      suffix.value = g.suffix || "";
+      capacity.value = g.capacity === undefined ? "" : g.capacity;
+      reserved.checked = g.reserved === true;
+      for (const [id, cap] of Object.entries(g.perBox || {})) {
+        entries.append(entryRow(id, cap, entries));
+      }
+      sync();
+      li.append(fs1);
+      return li;
+    };
+
+    const blockedRow = (r) => {
+      const li = el(
+        "li",
+        { className: "entry" },
+        field("Box", text(), "narrow"),
+        field("From position", text({ inputMode: "numeric", maxLength: 5 }), "narrow"),
+        field("To position", text({ inputMode: "numeric", maxLength: 5 }), "narrow"),
+      );
+      const inputs = li.querySelectorAll("input");
+      ["box", "bfrom", "bto"].forEach((n, i) => {
+        inputs[i].dataset.f = n;
+      });
+      inputs[0].value = r.box || "";
+      inputs[1].value = r.from === undefined || Number.isNaN(r.from) ? "" : r.from;
+      inputs[2].value = r.to === undefined || Number.isNaN(r.to) ? "" : r.to;
+      const msg = el("span", { className: "row-error", role: "status" });
+      msg.dataset.part = "error";
+      li.append(
+        small("Remove", () => {
+          const next = li.nextElementSibling || li.previousElementSibling;
+          li.remove();
+          changed();
+          (next ? next.querySelector("input") : $("amasser-blocked-add")).focus();
+        }),
+        msg,
+      );
+      return li;
+    };
+
+    // numberRows gives each group its number: the legend and the button names.
+    const numberRows = () => {
+      [...groupsEl.children].forEach((li, i) => {
+        const n = i + 1;
+        li.querySelector(".group-title").textContent = "Group " + n;
+        const [up, down, remove] = li.querySelectorAll(".group-actions button");
+        up.disabled = i === 0;
+        down.disabled = i === groupsEl.children.length - 1;
+        up.setAttribute("aria-label", "Move group " + n + " up");
+        down.setAttribute("aria-label", "Move group " + n + " down");
+        remove.setAttribute("aria-label", "Remove group " + n);
+        li.querySelector('[data-f="prefix"]').setAttribute("aria-label", "Prefix of group " + n);
+      });
+    };
+
+    const move = (li, by) => {
+      const other = by < 0 ? li.previousElementSibling : li.nextElementSibling;
+      if (!other) {
+        return;
+      }
+      if (by < 0) {
+        groupsEl.insertBefore(li, other);
+      } else {
+        groupsEl.insertBefore(other, li);
+      }
+      numberRows();
+      changed();
+      // A disabled button cannot keep the focus: use the one that can move again.
+      const buttons = li.querySelectorAll(".group-actions button");
+      (buttons[by < 0 ? 0 : 1].disabled
+        ? buttons[by < 0 ? 1 : 0]
+        : buttons[by < 0 ? 0 : 1]
+      ).focus();
+    };
+
+    // load puts a spec in the rows.
+    const load = (spec) => {
+      groupsEl.replaceChildren(...spec.groups.map(groupRow));
+      blockedEl.replaceChildren(...(spec.blocked || []).map(blockedRow));
+      numberRows();
+    };
+
+    // ---- checking and showing ----
+
+    const messages = (errs, label) =>
+      errs.map((e) =>
+        el("li", { textContent: e.line ? label + " " + e.line + ": " + e.message : e.message }),
+      );
+
+    // showForm checks the rows: the message of a group is next to the group,
+    // and the preview of a group shows its boxes. It returns the layout text
+    // to save, or null while a row has an error.
+    const showForm = () => {
+      const spec = readForm();
+      const rows = [...groupsEl.children];
+      const whole = spec.groups.length === 0 ? null : amasserLayout.compile(spec);
+      const byLine = new Map();
+      const rest = [];
+      for (const e of (whole && whole.errors) || []) {
+        if (e.line > 0) {
+          byLine.set(e.line, e.message);
+        } else {
+          rest.push(e);
+        }
+      }
+      const ids = new Set();
+      const made = new Map();
+      rows.forEach((li, i) => {
+        // The preview of a group does not need the other groups.
+        const one = amasserLayout.compile({ v: 2, groups: [spec.groups[i]] });
+        const errs = li.querySelector(".layout-errors");
+        const message = byLine.get(i + 1) || (one.errors ? one.errors[0].message : "");
+        errs.replaceChildren(...(message ? [el("li", { textContent: message })] : []));
+        li.querySelector(".group").toggleAttribute("data-invalid", Boolean(message));
+        const sum = li.querySelector('[data-part="summary"]');
+        if (one.boxes) {
+          for (const b of one.boxes) {
+            ids.add(b.id);
+            made.set(b.id, b);
+            for (const r of spec.blocked || []) {
+              if (r.box === b.id && Number.isInteger(r.from) && Number.isInteger(r.to)) {
+                b.blocked.push([r.from, r.to]);
+              }
+            }
+          }
+          sum.textContent = amasserLayout.summary(one.boxes);
+        } else {
+          sum.textContent = "";
+        }
+      });
+      // A blocked range: the message is next to its row.
+      let blockedBad = false;
+      [...blockedEl.children].forEach((li, i) => {
+        const r = spec.raw[i];
+        let message = "";
+        if (r && (r.box || !Number.isNaN(r.from) || !Number.isNaN(r.to))) {
+          const box = made.get(r.box);
+          if (r.box === "" || (ids.size > 0 && !ids.has(r.box))) {
+            message = r.box === "" ? "name a box" : "box " + r.box + " is not in the layout";
+          } else if (
+            box &&
+            !(
+              Number.isInteger(r.from) &&
+              Number.isInteger(r.to) &&
+              r.from >= 0 &&
+              r.to >= r.from &&
+              r.to < box.capacity
+            )
+          ) {
+            message = "positions are from 0 to " + (box.capacity - 1) + ", and do not go down";
+          } else if (!box && !(Number.isInteger(r.from) && Number.isInteger(r.to))) {
+            message = "the positions are numbers";
+          }
+        }
+        blockedBad ||= message !== "";
+        li.querySelector('[data-part="error"]').textContent = message;
+      });
+      general.replaceChildren(
+        ...messages(
+          rest.filter((e) => !/blocked range/.test(e.message)),
+          "Group",
+        ),
+      );
+      preview.hidden = true;
+      preview.replaceChildren();
+      if (spec.groups.length === 0 && !spec.blocked) {
+        return "";
+      }
+      if (!whole || whole.errors || blockedBad) {
+        return null;
+      }
+      return JSON.stringify(spec);
+    };
+
+    // showText checks the text area: JSON, the old text, or nothing.
+    const showText = () => {
+      areaErrors.replaceChildren();
       preview.replaceChildren();
       area.removeAttribute("aria-invalid");
-      // An empty layout is valid: it turns the filing off.
-      if (area.value.trim() === "") {
-        return true;
+      const v = area.value;
+      general.replaceChildren();
+      if (v.trim() === "") {
+        preview.hidden = true;
+        return "";
       }
-      const r = layoutLib.parseLayout(area.value);
+      const r = amasserLayout.parseLayout(v);
       if (r.errors) {
         area.setAttribute("aria-invalid", "true");
-        for (const e of r.errors) {
-          errors.append(
-            el("li", { textContent: e.line ? `Line ${e.line}: ${e.message}` : e.message }),
+        const label = amasserLayout.isJSON(v) ? "Group" : "Line";
+        areaErrors.append(...messages(r.errors, label));
+        preview.hidden = true;
+        return null;
+      }
+      if (v.length > maxLayoutText) {
+        area.setAttribute("aria-invalid", "true");
+        areaErrors.append(
+          el("li", { textContent: "the layout is longer than " + maxLayoutText + " characters" }),
+        );
+        return null;
+      }
+      return v;
+    };
+
+    const showMode = () => {
+      const text1 = mode === "text";
+      formEl.hidden = text1;
+      textNote.hidden = !text1;
+      $("amasser-layout-example").hidden = groupsEl.children.length > 0;
+      if (text1) {
+        const v = area.value;
+        const r = v.trim() === "" ? null : amasserLayout.parseLayout(v);
+        convert.hidden = !(r && r.boxes && !amasserLayout.isJSON(v));
+        preview.hidden = !(r && r.boxes);
+        if (r && r.boxes) {
+          preview.replaceChildren(
+            ...r.boxes.map((b) => el("li", { textContent: amasserLayout.describe(b) })),
           );
         }
-        return false;
+        advanced.open = true;
       }
+    };
+
+    // The text area shows the layout as JSON while the groups are the layout.
+    const mirror = (layoutText) => {
+      if (layoutText === null) {
+        return;
+      }
+      area.value = layoutText === "" ? "" : JSON.stringify(JSON.parse(layoutText), null, 2);
+      areaErrors.replaceChildren();
       area.removeAttribute("aria-invalid");
-      for (const b of r.boxes) {
-        preview.append(el("li", { textContent: layoutLib.describe(b) }));
-      }
-      return true;
     };
 
     let timer = 0;
     const save = () => {
       // A bad layout is not saved: the switch saves with the last good one.
-      const layout = show() ? area.value : savedLayout;
+      const layout = candidate === null ? savedLayout : candidate;
       ask({ type: "SCAN_SETTINGS", settings: { layout, fillGaps: gaps.checked } }).then(() => {
         savedLayout = layout;
+        dispatchEvent(new CustomEvent("amasser-layout-saved", { detail: layout }));
         showError(null);
       }, showError);
     };
-    area.addEventListener("input", () => {
-      show();
+    const later = () => {
       clearTimeout(timer);
       timer = setTimeout(save, 600);
+    };
+
+    // changed runs after each edit of a row.
+    function changed() {
+      candidate = showForm();
+      mirror(candidate);
+      showMode();
+      later();
+    }
+
+    groupsEl.addEventListener("input", changed);
+    blockedEl.addEventListener("input", changed);
+    groupsEl.addEventListener("change", changed);
+    for (const el1 of [groupsEl, blockedEl, formEl]) {
+      el1.addEventListener("focusout", (e) => {
+        if (!formEl.contains(e.relatedTarget)) {
+          clearTimeout(timer);
+          save();
+        }
+      });
+    }
+    $("amasser-group-add").addEventListener("click", () => {
+      const li = groupRow({
+        primary: { kind: "letters", from: "A", to: "A" },
+        capacity: 100,
+      });
+      groupsEl.append(li);
+      numberRows();
+      changed();
+      li.querySelector("input").focus();
+    });
+    $("amasser-blocked-add").addEventListener("click", () => {
+      const li = blockedRow({});
+      blockedEl.append(li);
+      changed();
+      li.querySelector("input").focus();
+    });
+    $("amasser-layout-example").addEventListener("click", () => {
+      load(example());
+      changed();
+      groupsEl.querySelector("input").focus();
+    });
+    convert.addEventListener("click", () => {
+      const r = amasserLayout.textToLayout(area.value);
+      if (!r.spec) {
+        return;
+      }
+      mode = "form";
+      load(r.spec);
+      changed();
+      groupsEl.querySelector("input").focus();
+    });
+
+    // The text area: JSON that is a layout goes into the rows; the old text
+    // stays text.
+    const fromArea = () => {
+      const v = area.value;
+      if (v.trim() === "" || (amasserLayout.isJSON(v) && !amasserLayout.parseLayout(v).errors)) {
+        mode = "form";
+        load(v.trim() === "" ? { v: 2, groups: [] } : JSON.parse(v));
+        candidate = showForm();
+        areaErrors.replaceChildren();
+        area.removeAttribute("aria-invalid");
+        showMode();
+        return;
+      }
+      if (!amasserLayout.isJSON(v)) {
+        mode = "text";
+      }
+      candidate = showText();
+      showMode();
+    };
+    area.addEventListener("input", () => {
+      fromArea();
+      later();
     });
     area.addEventListener("blur", () => {
       clearTimeout(timer);
@@ -121,10 +706,26 @@
     gaps.addEventListener("change", save);
 
     readLayout().then((s) => {
-      area.value = s.layout || "";
-      savedLayout = area.value;
+      const v = s.layout || "";
+      savedLayout = v;
       gaps.checked = !!s.fillGaps;
-      show();
+      area.value = v;
+      const r = v.trim() === "" ? null : amasserLayout.parseLayout(v);
+      if (v.trim() === "") {
+        mode = "form";
+        load({ v: 2, groups: [] });
+        candidate = "";
+      } else if (r.boxes && amasserLayout.isJSON(v)) {
+        mode = "form";
+        load(r.spec);
+        candidate = showForm();
+        mirror(candidate);
+      } else {
+        // The old text, or a layout with an error: the text area keeps it.
+        mode = "text";
+        candidate = showText();
+      }
+      showMode();
       $("amasser-scan-section").hidden = false;
     }, showError);
   };
@@ -384,16 +985,23 @@
       nolayout.hidden = !(layoutBlank && fileAway.checked);
     };
     fileAway.addEventListener("change", showNoLayout);
-    readLayout().then((s) => {
-      layoutBlank = (s.layout || "").trim() === "";
+    // The layout editor is on the same page: the hint and the box picker follow
+    // the layout that it saves.
+    const useLayout = (layout) => {
+      layoutBlank = (layout || "").trim() === "";
       showNoLayout();
-      const r = layoutLib.parseLayout(s.layout || "");
+      const keep = box.value;
+      box.replaceChildren(box.firstElementChild);
+      const r = layoutLib.parseLayout(layout || "");
       for (const b of r.boxes || []) {
         if (b.reserved) {
           box.append(el("option", { value: b.id, textContent: `${b.id} (reserved)` }));
         }
       }
-    }, showError);
+      box.value = [...box.options].some((o) => o.value === keep) ? keep : "";
+    };
+    readLayout().then((s) => useLayout(s.layout), showError);
+    addEventListener("amasser-layout-saved", (e) => useLayout(e.detail));
 
     const showClone = (item) => {
       cloneFor = item;
