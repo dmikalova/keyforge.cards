@@ -571,7 +571,7 @@ func (c *checker) amasserScan() {
 				setTimeout(() => {
 					document.getElementById('scan-dismiss-all').click();
 					setTimeout(() => r([before, rows[1].includes('Dragon Tamer'), rows[0].includes('Error: Master Vault is down'),
-						/h\\d+|NAMEDX|FAILX/.test(text), mid, counted, document.querySelectorAll('#scan-queue li').length,
+						/h\d+|NAMEDX|FAILX/.test(text), mid, counted, document.querySelectorAll('#scan-queue li').length,
 						window.amasserDismissAll === true, shown('scan-bulk')].join(' | ')), 400);
 				}, 400);
 			}, 400);
@@ -1022,7 +1022,7 @@ func (c *checker) amasserOldScan() {
 		document.getElementById('scan-add').click();
 		setTimeout(() => r([document.querySelector('#scan-queue li .name').textContent,
 			getComputedStyle(document.getElementById('scan-dismiss-all')).display,
-			/h\\d/.test(document.getElementById('scan-queue').textContent)].join(' | ')), 500);
+			/h\d/.test(document.getElementById('scan-queue').textContent)].join(' | ')), 500);
 	})`)
 	c.expect("an Amasser with only scan shows the row without a name or hash, and no Dismiss all",
 		got == "Deck | none | false", got)
