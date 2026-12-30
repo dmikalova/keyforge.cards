@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
@@ -132,6 +133,26 @@ func (c *checker) amasserScan() {
 				got == "true true 0",
 				got,
 			)
+		}
+
+		c.dropScript()
+	}
+
+	// A deferred kf.c connect keeps the page polling the state.
+	if c.withScript(
+		strings.Replace(
+			fakeAmasser,
+			"reportsAllowed: false,",
+			"connecting: true, reportsAllowed: false,",
+			1,
+		),
+	) {
+		if c.open("/sync") {
+			got := c.eval(
+				`new Promise(r => setTimeout(() => r(String(window.amasserSent.filter(t => t === 'GET_STATE').length)), 4500))`,
+			)
+			n, _ := strconv.Atoi(got)
+			c.expect("the sync page keeps polling the state while a connect waits", n >= 3, got)
 		}
 
 		c.dropScript()

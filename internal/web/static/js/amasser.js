@@ -605,7 +605,9 @@
     renderLog(st.log);
     renderReports(st);
     clearTimeout(poll);
-    if (st.status.state === "running") {
+    // A kf.c connect waits for the running sync: look until it has run. An old
+    // extension has no "connecting".
+    if (st.status.state === "running" || st.connecting === true) {
       poll = setTimeout(refresh, 2000);
     }
   };
