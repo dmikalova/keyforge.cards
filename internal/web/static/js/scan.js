@@ -135,13 +135,12 @@
     if (!list) {
       return;
     }
-    const render = (clones, force) => {
+    const section = $("amasser-clones-section");
+    const render = (clones) => {
       // A change of the queue must not erase a code that the person types.
-      // After a link the list must change, so that the row cannot be linked twice.
       if (
-        !force &&
-        (list.contains(document.activeElement) ||
-          [...list.querySelectorAll("input")].some((i) => i.value !== ""))
+        list.contains(document.activeElement) ||
+        [...list.querySelectorAll("input")].some((i) => i.value !== "")
       ) {
         pending = clones;
         return;
@@ -179,10 +178,19 @@
             return;
           }
           code.value = "";
-          ask({ type: "CLONE_LINK", copyId: c.copyId, to: { code: text } }).then(
-            () => load(true),
-            showError,
-          );
+          ask({ type: "CLONE_LINK", copyId: c.copyId, to: { code: text } }).then(() => {
+            // Remove only this row: the codes typed in the other rows stay.
+            const row = code.closest("li");
+            const next = row.nextElementSibling || row.previousElementSibling;
+            row.remove();
+            $("amasser-clones-section").hidden = list.children.length === 0;
+            const target = (next && next.querySelector("input")) || section.querySelector("h2");
+            if (target) {
+              target.tabIndex = target.tabIndex < 0 ? -1 : target.tabIndex;
+              target.focus();
+            }
+            load();
+          }, showError);
         };
         link.addEventListener("click", link1);
         code.addEventListener("keydown", (e) => {
@@ -209,8 +217,7 @@
       }
     };
     let pending = null;
-    const load = (force) =>
-      ask({ type: "CLONES_UNLINKED" }).then((clones) => render(clones, force === true), showError);
+    const load = () => ask({ type: "CLONES_UNLINKED" }).then(render, showError);
     load();
     onChange(() => load());
     // The rows that waited for the typing are rebuilt when it ends.
@@ -238,7 +245,7 @@
     const mute = $("scan-mute");
     let cloneFor = null; // The queue item of the clone that waits for its original.
     const cloneQueue = []; // The clones that wait for the dialog, first in first out.
-    let linking = false;
+    let linkingFor = null; // The clone whose link is on its way.
 
     const mode = () => document.querySelector("input[name=scan-mode]:checked").value;
     // The refile button of a clone on the sync page comes here: the page has
@@ -383,6 +390,13 @@
     // A clone that comes while the dialog is open waits: the typed original
     // must go to the clone that the dialog shows.
     const askClone = (item) => {
+      // A second read of the same clone (a USB scanner, a double Enter) is no new clone.
+      if (
+        (cloneFor && cloneFor.copyId === item.copyId) ||
+        cloneQueue.some((q) => q.copyId === item.copyId)
+      ) {
+        return;
+      }
       if (cloneFor) {
         cloneQueue.push(item);
       } else {
@@ -399,11 +413,26 @@
     $("scan-clone-dialog").addEventListener("close", () => {
       $("scan-clone-code").value = "";
       cloneFor = null;
-      const next = cloneQueue.shift();
-      if (next) {
-        showClone(next);
+      // A queued clone may be linked meanwhile (another tab, the sync page).
+      const advance = (unlinked) => {
+        if (unlinked) {
+          const keep = cloneQueue.filter((q) => unlinked.some((c) => c.copyId === q.copyId));
+          cloneQueue.splice(0, cloneQueue.length, ...keep);
+        }
+        if (cloneFor) {
+          return; // A new clone took the dialog while the list came.
+        }
+        const next = cloneQueue.shift();
+        if (next) {
+          showClone(next);
+        } else {
+          code.focus();
+        }
+      };
+      if (cloneQueue.length === 0) {
+        advance(null);
       } else {
-        code.focus();
+        ask({ type: "CLONES_UNLINKED" }).then(advance, () => advance(null));
       }
     });
     // A reload with ?dialog= must not leave a modal open without a clone.
@@ -470,10 +499,10 @@
     $("scan-clone-link").addEventListener("click", () => {
       const target = cloneFor;
       const text = $("scan-clone-code").value.trim();
-      if (!text || !target || linking) {
+      if (!text || !target || linkingFor === target) {
         return;
       }
-      linking = true;
+      linkingFor = target;
       $("scan-clone-code").value = "";
       // Link exactly the clone of the scan, and only while it is still unlinked.
       // Never fall back to another clone.
@@ -486,13 +515,17 @@
         })
         .then(
           () => {
-            linking = false;
+            if (linkingFor === target) {
+              linkingFor = null;
+            }
             if (cloneFor === target) {
               closeClone();
             }
           },
           (err) => {
-            linking = false;
+            if (linkingFor === target) {
+              linkingFor = null;
+            }
             if (cloneFor === target) {
               $("scan-clone-error").textContent = String(err.message || err);
               $("scan-clone-error").hidden = false;

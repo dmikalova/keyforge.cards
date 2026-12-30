@@ -20,10 +20,10 @@ const scanHandler = `
 				const o = d.request.opts;
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
-				const item = {id: String(n), hash: 'h' + n, copyId: 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
+				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
 					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: ''};
 				q.push({...item});
-				if (clone && item.deckId === null) clones.push({copyId: 'h' + n + 'copy', slot: item.slot, status: 'clone'});
+				if (clone && item.deckId === null) if (!clones.some(c => c.copyId === item.copyId)) clones.push({copyId: item.copyId, slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
 				reply(item);
 				setTimeout(() => { q[q.length - 1].status = clone ? 'clone' : 'owned'; push(); }, 50);
@@ -52,7 +52,8 @@ const scanNetSpy = `
 	XMLHttpRequest.prototype.send = function (b) { rec(this.responseURL, b); return ox.call(this, b); };
 	const ob = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
 	if (ob) navigator.sendBeacon = (u, b) => { rec(u, b); return ob(u, b); };
-	let q = [], clones = [{copyId: 'h3copy', slot: 'B102', status: 'clone'}], seq = 0;
+	let q = [], clones = [{copyId: 'h3copy', slot: 'B102', status: 'clone'}, {copyId: 'h4copy', slot: 'B103', status: 'clone'}], seq = 0;
+	window.amasserUnlink = (id) => { clones = clones.filter(c => c.copyId !== id); };
 	let layout = {layout: 'A1 60 reserved\nB1-B2 100\n', fillGaps: false};
 `
 
@@ -286,6 +287,32 @@ func (c *checker) amasserScan() {
 		got,
 	)
 
+	// The same clone read twice is queued once; a clone linked meanwhile gets no dialog.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		const dlg = document.getElementById('scan-clone-dialog');
+		const text = () => document.getElementById('scan-clone-text').textContent;
+		const sub = (t) => { f.value = t; f.form.requestSubmit(); };
+		sub('C-QQQQQ-DUPAA-BBBBB');
+		sub('C-QQQQQ-DUPAA-BBBBB');
+		sub('C-QQQQQ-EEEEE-FFFFF');
+		sub('C-QQQQQ-GGGGG-HHHHH');
+		setTimeout(() => {
+			window.amasserUnlink('h12copy');
+			document.getElementById('scan-clone-code').value = 'WWWWW-XXXXX-YYYYY';
+			document.getElementById('scan-clone-link').click();
+			setTimeout(() => {
+				const linked = window.amasserLinked.copyId;
+				const second = text();
+				document.getElementById('scan-clone-skip').click();
+				setTimeout(() => r([linked, second.includes('h11'), dlg.open,
+					document.getElementById('scan-clone-dialog').getAttribute('aria-describedby')].join(' | ')), 400);
+			}, 400);
+		}, 700);
+	})`)
+	c.expect("a duplicate read is queued once, and a clone linked meanwhile gets no dialog",
+		got == "dupcopy | true | false | scan-clone-text", got)
+
 	// No code in any request of the page, and no code on the page after the scan.
 	got = c.eval(`(() => {
 		const all = window.amasserNet.join('\n') + '\n' + performance.getEntriesByType('resource').map(e => e.name).join('\n');
@@ -389,7 +416,7 @@ func (c *checker) amasserScan() {
 			[...li.querySelectorAll('button')].map(b => b.textContent).join('+')).join(',')].join(' | ')`)
 	c.expect(
 		"the sync page lists the clones without a deck, with Link and Refile",
-		got == "false | B102:Link+Refile",
+		got == "false | B102:Link+Refile,B103:Link+Refile",
 		got,
 	)
 
@@ -398,12 +425,17 @@ func (c *checker) amasserScan() {
 		// The focus stays in the list: the linked row must still go.
 		li.querySelector('input').focus();
 		li.querySelector('input').value = 'MMMMM-NNNNN-OOOOO';
+		const other = document.querySelectorAll('#amasser-clones li input')[1];
+		other.value = 'KEEP-ME';
 		li.querySelector('button').click();
 		setTimeout(() => r([window.amasserLinked.copyId, JSON.stringify(window.amasserLinked.to),
+			document.querySelectorAll('#amasser-clones li').length,
+			document.querySelector('#amasser-clones li input').value,
+			document.activeElement === document.querySelector('#amasser-clones li input'),
 			document.getElementById('amasser-clones-section').hidden].join(' | ')), 500);
 	})`)
 	c.expect("Link sends the clone and the original, and the clone leaves the list", got ==
-		`h3copy | {"code":"MMMMM-NNNNN-OOOOO"} | true`, got)
+		`h3copy | {"code":"MMMMM-NNNNN-OOOOO"} | 1 | KEEP-ME | true | false`, got)
 	c.shot("sync-boxes")
 
 	if c.w.mobile {
