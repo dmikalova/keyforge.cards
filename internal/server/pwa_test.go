@@ -75,7 +75,10 @@ func TestPWAIcon(t *testing.T) {
 
 func TestLandingLinksManifest(t *testing.T) {
 	body := get(t, "keyforge.cards", "/").Body.String()
-	if !strings.Contains(body, `<link rel="manifest" href="/manifest.webmanifest">`) {
+	if !strings.Contains(
+		body,
+		`<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`,
+	) {
 		t.Error("landing page has no manifest link")
 	}
 }
@@ -91,5 +94,15 @@ func TestAmasserHostJoinsTheApp(t *testing.T) {
 			!bytes.Contains(w.Body.Bytes(), []byte(`"https://keyforge.cards/"`)) {
 			t.Errorf("%s: %d %s", host, w.Code, w.Body)
 		}
+	}
+}
+
+// TestAcceptCH checks that the pages ask for the color scheme of the browser,
+// so the manifest request carries it.
+func TestAcceptCH(t *testing.T) {
+	t.Parallel()
+
+	if got := get(t, "keyforge.cards", "/").Header().Get("Accept-CH"); got != kfui.PWAClientHint {
+		t.Errorf("Accept-CH = %q", got)
 	}
 }

@@ -208,7 +208,13 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", s.notFound())
 
 	// Headers is the outer wrap, so the redirects get the headers too.
-	h := httpx.Headers(wwwRedirect(httpx.TrimSlash(mux)), httpx.WithFunc("X-Robots-Tag", robotsTag))
+	// Accept-CH makes the browser send its color scheme with the manifest
+	// request, so the manifest follows a reader in the mode System.
+	h := httpx.Headers(
+		wwwRedirect(httpx.TrimSlash(mux)),
+		httpx.WithFunc("X-Robots-Tag", robotsTag),
+		httpx.With("Accept-CH", kfui.PWAClientHint),
+	)
 
 	return ratelimit.Wrap(compress.Wrap(h, compress.Default), "/theme/")
 }
