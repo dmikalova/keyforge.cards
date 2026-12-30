@@ -238,6 +238,10 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 							<input id="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="scan-hint"/>
 							<button type="button" id="scan-add" class="button">Add</button>
 						</div>
+						<p id="scan-refile-note" class="hint scan-refile" role="status" hidden>
+							<span>Refile mode: each scan gives the deck a new slot.</span>
+							<button type="button" id="scan-back-add" class="button small secondary">Back to Add</button>
+						</p>
 						<p id="scan-hint" class="hint">Type or use a USB scanner to register a deck code.</p>
 					</div>
 					<div class="scan-camera">

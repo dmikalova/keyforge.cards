@@ -556,6 +556,13 @@ html.amasser-syncing .amasser-glow {
   margin-bottom: 0.5rem;
 }
 
+.scan-refile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .scan-mv-text {
   margin-right: auto;
 }
@@ -564,6 +571,11 @@ html.amasser-syncing .amasser-glow {
    the text in the middle. The video replaces it, with an X to stop. */
 .scan-camera {
   margin-top: 1rem;
+}
+
+/* A display rule beats the hidden attribute: say it for the whole section. */
+#scan-app [hidden] {
+  display: none;
 }
 
 .scan-tile {

@@ -52,6 +52,21 @@ const scanNetSpy = `
 	XMLHttpRequest.prototype.send = function (b) { rec(this.responseURL, b); return ox.call(this, b); };
 	const ob = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
 	if (ob) navigator.sendBeacon = (u, b) => { rec(u, b); return ob(u, b); };
+	// A fake camera: a canvas stream, and a detector that reads nothing.
+	window.amasserGum = 0;
+	window.amasserTracks = [];
+	window.BarcodeDetector = class { async detect() { return []; } };
+	Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: async () => {
+		window.amasserGum++;
+		const cv = document.createElement('canvas');
+		cv.width = 64; cv.height = 48;
+		const g = cv.getContext('2d');
+		const st = cv.captureStream(10);
+		let n = 0;
+		const draw = setInterval(() => { g.fillStyle = n++ % 2 ? '#888' : '#444'; g.fillRect(0, 0, 64, 48); }, 100);
+		for (const t of st.getTracks()) { t.addEventListener('ended', () => clearInterval(draw)); window.amasserTracks.push(t); }
+		return st;
+	}}});
 	let q = [], clones = [{copyId: 'h3copy', slot: 'B102', status: 'clone'}, {copyId: 'h4copy', slot: 'B103', status: 'clone'}], seq = 0;
 	window.amasserUnlink = (id) => { clones = clones.filter(c => c.copyId !== id); };
 	let layout = {layout: 'A1 60 reserved\nB1-B2 100\n', fillGaps: false};
@@ -135,9 +150,13 @@ func (c *checker) amasserScan() {
 
 	c.wait(800 * time.Millisecond)
 	got := c.eval(`[location.pathname + location.search + location.hash,
-		document.querySelector('input[name=scan-mode][value=refile]').checked].join(' ')`)
-	c.expect("the old scan URL opens the scan section in refile mode",
-		got == "/sync?refile=1#scan-app true", got)
+		document.querySelector('input[name=scan-mode][value=refile]').checked,
+		document.activeElement.id, getComputedStyle(document.getElementById('scan-refile-note')).display].join(' ')`)
+	c.expect(
+		"the old scan URL opens the scan section in refile mode, with the code field focused and the note shown",
+		got == "/sync?refile=1#scan-app true scan-code flex",
+		got,
+	)
 
 	if !c.open("/sync") {
 		return
@@ -155,6 +174,38 @@ func (c *checker) amasserScan() {
 		strings.HasPrefix(got, "false true false true ,A1 ") && strings.Contains(got, "noindex"),
 		got,
 	)
+
+	// The camera: the tile goes, the X shows and has the focus, a second click starts no second stream.
+	got = c.eval(`new Promise(r => {
+		const d = (id) => getComputedStyle(document.getElementById(id)).display;
+		const before = [d('scan-stage'), d('scan-camera'), d('scan-nolayout'), d('scan-refile-note'),
+			d('scan-camera-note'), d('scan-banner'), d('amasser-scan-section')].join(',');
+		document.getElementById('scan-camera').click();
+		setTimeout(() => {
+			document.getElementById('scan-camera').click();
+			setTimeout(() => {
+				const running = [d('scan-stage') !== 'none', d('scan-camera'), document.activeElement.id,
+					window.amasserGum].join(',');
+				window.scrollTo(0, document.getElementById('scan-stage').getBoundingClientRect().top + scrollY - 60);
+				document.getElementById('scan-camera-stop').click();
+				setTimeout(() => r([before, running, d('scan-stage'), d('scan-camera') !== 'none',
+					document.activeElement.id, window.amasserTracks.map(t => t.readyState).join('+')].join(' | ')), 200);
+			}, 500);
+		}, 800);
+	})`)
+	c.expect(
+		"the camera tile goes while the camera runs, one stream, focus follows, and the stream ends",
+		got == "none,flex,none,none,none,none,block | true,none,scan-camera-stop,1 | none | true | scan-camera | ended",
+		got,
+	)
+	c.shot("scan-camera-off")
+
+	got = c.eval(`new Promise(r => {
+		document.getElementById('scan-camera').click();
+		setTimeout(() => r('started'), 800);
+	})`)
+	c.shot("scan-camera-on")
+	c.eval(`document.getElementById('scan-camera-stop').click()`)
 
 	got = c.eval(`(() => {
 		const q = (id) => document.getElementById(id);
@@ -421,6 +472,21 @@ func (c *checker) amasserScan() {
 		got == "false | B102:Link+Refile,B103:Link+Refile",
 		got,
 	)
+
+	// Refile on the clone list selects the refile mode in view of the code field, and Back to Add leaves it.
+	got = c.eval(`new Promise(r => {
+		const d = (id) => getComputedStyle(document.getElementById(id)).display;
+		const radio = (v) => document.querySelector('input[name=scan-mode][value=' + v + ']').checked;
+		const before = d('scan-refile-note');
+		document.querySelector('#amasser-clones li button.secondary').click();
+		setTimeout(() => {
+			const on = [radio('refile'), d('scan-refile-note'), document.activeElement.id].join(',');
+			document.getElementById('scan-back-add').click();
+			r([before, on, radio('add'), d('scan-refile-note'), document.activeElement.id].join(' | '));
+		}, 300);
+	})`)
+	c.expect("Refile shows the refile note, and Back to Add leaves the refile mode",
+		got == "none | true,flex,scan-code | true | none | scan-code", got)
 
 	got = c.eval(`new Promise(r => {
 		const li = document.querySelector('#amasser-clones li');

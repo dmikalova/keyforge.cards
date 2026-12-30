@@ -204,6 +204,7 @@
         // the code, the page does not. The page asks the person to scan it.
         refile.addEventListener("click", () => {
           document.querySelector("input[name=scan-mode][value=refile]").checked = true;
+          $("scan-refile-note").hidden = false;
           const target = $("scan-code");
           if (target) {
             target.scrollIntoView({ block: "center" });
@@ -254,11 +255,24 @@
     let linkingFor = null; // The clone whose link is on its way.
 
     const mode = () => document.querySelector("input[name=scan-mode]:checked").value;
+    // Refile mode stays until the person leaves it: say so next to the code field.
+    const showMode = () => {
+      $("scan-refile-note").hidden = mode() !== "refile";
+    };
+    for (const r of document.querySelectorAll("input[name=scan-mode]")) {
+      r.addEventListener("change", showMode);
+    }
+    $("scan-back-add").addEventListener("click", () => {
+      document.querySelector("input[name=scan-mode][value=add]").checked = true;
+      showMode();
+      $("scan-code").focus();
+    });
     // The refile button of a clone on the sync page comes here: the page has
     // no code, so the person scans the clone again in refile mode.
     if (new URLSearchParams(location.search).has("refile")) {
       document.querySelector("input[name=scan-mode][value=refile]").checked = true;
     }
+    showMode();
 
     // The sound and the vibration of a scan. The person can mute them.
     let audio = null;
@@ -560,7 +574,10 @@
     let stream = null;
     let timer = 0;
     const lastSeen = new Map();
+    let starting = false;
     const stopCamera = () => {
+      const stage = $("scan-stage");
+      const hadFocus = stage.contains(document.activeElement);
       clearInterval(timer);
       if (stream) {
         for (const t of stream.getTracks()) {
@@ -568,11 +585,18 @@
         }
       }
       stream = null;
-      $("scan-stage").hidden = true;
+      stage.hidden = true;
       $("scan-camera").hidden = false;
+      if (hadFocus) {
+        $("scan-camera").focus();
+      }
     };
     $("scan-camera-stop").addEventListener("click", stopCamera);
     $("scan-camera").addEventListener("click", async () => {
+      // One stream at a time: a second start would orphan the first.
+      if (stream || starting) {
+        return;
+      }
       note.hidden = true;
       if (!("BarcodeDetector" in globalThis) || !navigator.mediaDevices) {
         note.textContent =
@@ -580,6 +604,8 @@
         note.hidden = false;
         return;
       }
+      starting = true;
+      $("scan-camera").disabled = true;
       try {
         const detector = new BarcodeDetector({ formats: ["qr_code"] });
         stream = await navigator.mediaDevices.getUserMedia({
@@ -589,6 +615,7 @@
         await video.play();
         $("scan-stage").hidden = false;
         $("scan-camera").hidden = true;
+        $("scan-camera-stop").focus();
         let busy = false;
         timer = setInterval(async () => {
           if (busy || video.readyState < 2) {
@@ -619,6 +646,9 @@
         stopCamera();
         note.textContent = "The camera did not start: " + String(err.message || err);
         note.hidden = false;
+      } finally {
+        starting = false;
+        $("scan-camera").disabled = false;
       }
     });
 
@@ -708,5 +738,28 @@
     initScan();
     initMV();
     app.hidden = false;
+    // /scan sends the person here: the section was hidden when the browser jumped.
+    // The form around it shows when amasser.js has the state: wait for it.
+    if (location.hash === "#scan-app") {
+      let tries = 0;
+      const go = () => {
+        app.scrollIntoView();
+        $("scan-code").focus();
+      };
+      const jump = () => {
+        if (app.offsetParent) {
+          go();
+          // The browser's own jump to the fragment ends in a blur: focus again after it.
+          if (document.readyState !== "complete") {
+            addEventListener("load", () => setTimeout(go, 0), { once: true });
+          } else {
+            setTimeout(go, 100);
+          }
+        } else if (++tries < 50) {
+          setTimeout(jump, 100);
+        }
+      };
+      jump();
+    }
   });
 })();
