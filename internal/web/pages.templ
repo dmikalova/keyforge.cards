@@ -177,77 +177,6 @@ templ Amasser(s *layout.Site, p layout.Page) {
 	}
 }
 
-// AmasserScan is the scan page of Amasser at /scan. It has no state of its
-// own: scan.js asks the extension for the queue and shows it. A scan needs
-// the capability "scan"; without it the page says how to get Amasser.
-templ AmasserScan(s *layout.Site, p layout.Page) {
-	@layout.Shell(s, p) {
-		<main class="amasser amasser-scan" id="amasser-scan">
-			<div class="amasser-glow" aria-hidden="true"></div>
-			<h1>Scan decks</h1>
-			<div id="scan-missing" class="notice" role="status">
-				<p id="scan-looking">Looking for the Amasser extension…</p>
-			</div>
-			<div id="scan-app" hidden>
-				<p id="scan-banner" class="notice" role="status" hidden></p>
-				<p id="scan-slot" class="scan-slot" aria-live="polite"></p>
-				<form id="scan-form" class="scan-form" autocomplete="off">
-					<label for="scan-code">Deck code</label>
-					<div class="row">
-						<input id="scan-code" name="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="scan-hint"/>
-						<button type="submit" class="button">Add</button>
-					</div>
-					<p id="scan-hint" class="hint">
-						Type or scan a deck code, then press Enter. A USB scanner types the
-						code for you. The code goes only to Master Vault, never to this site.
-					</p>
-				</form>
-				<p id="scan-nolayout" class="hint" role="status" hidden>
-					No box layout: scans are not filed. Set one in <a href="/sync">Settings</a>.
-				</p>
-				<div class="row scan-camera">
-					<button type="button" id="scan-camera" class="button secondary">Scan with the camera</button>
-					<button type="button" id="scan-camera-stop" class="button secondary" hidden>Stop the camera</button>
-				</div>
-				<video id="scan-video" class="scan-video" playsinline muted hidden></video>
-				<p id="scan-camera-note" class="hint" role="status" hidden></p>
-				<fieldset class="scan-options">
-					<legend>Options</legend>
-					<label class="check"><input type="radio" name="scan-mode" value="add" checked/> <span>Add: keep the slot of a deck that is filed</span></label>
-					<label class="check"><input type="radio" name="scan-mode" value="refile"/> <span>Refile: give the deck a new slot</span></label>
-					<label class="check"><input type="checkbox" id="scan-file" checked/> <span>File away: give each deck a slot</span></label>
-					<label for="scan-box">Box</label>
-					<select id="scan-box"><option value="">Next free slot</option></select>
-					<label class="check"><input type="checkbox" id="scan-mute"/> <span>Mute the sound and the vibration</span></label>
-				</fieldset>
-				<section aria-labelledby="scan-h-queue">
-					<h2 id="scan-h-queue">Queue</h2>
-					<p id="scan-status" role="status"></p>
-					<div class="row">
-						<button type="button" id="scan-retry-all" class="button small secondary">Retry all</button>
-					</div>
-					<ul id="scan-queue" class="scan-queue"></ul>
-				</section>
-				<dialog id="scan-clone-dialog" class="mk-dialog" aria-labelledby="scan-clone-title" aria-describedby="scan-clone-text">
-					<div class="mk-dialog-head">
-						<h2 id="scan-clone-title">Clone</h2>
-					</div>
-					<div class="mk-dialog-body">
-						<p id="scan-clone-text">This is a clone. Scan the original deck, or skip.</p>
-						<label for="scan-clone-code">Code of the original</label>
-						<input id="scan-clone-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200"/>
-						<p id="scan-clone-error" class="hint" role="status" hidden></p>
-						<div class="row">
-							<button type="button" id="scan-clone-skip" class="button secondary">Skip</button>
-							<button type="button" id="scan-clone-link" class="button">Link</button>
-						</div>
-					</div>
-				</dialog>
-			</div>
-		</main>
-	}
-}
-
 // AmasserSettings is the page of the Amasser extension at /sync, which the
 // toolbar button of the extension opens. The page talks to the extension
 // through the bridge of its content script (amasser.js). Without Amasser 2,
@@ -297,6 +226,81 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 							<button type="button" id="amasser-clear-log" class="button small secondary">Clear</button>
 						</div>
 					</details>
+				</section>
+				<section id="scan-app" aria-labelledby="amasser-h-scan" hidden>
+					<h2 id="amasser-h-scan">Scan decks</h2>
+					<div id="scan-mv" class="scan-mv" role="status"></div>
+					<p id="scan-banner" class="notice" role="status" hidden></p>
+					<p id="scan-slot" class="scan-slot" aria-live="polite"></p>
+					<div class="scan-form">
+						<label for="scan-code">Deck code</label>
+						<div class="row">
+							<input id="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="scan-hint"/>
+							<button type="button" id="scan-add" class="button">Add</button>
+						</div>
+						<p id="scan-hint" class="hint">Type or use a USB scanner to register a deck code.</p>
+					</div>
+					<div class="scan-camera">
+						<button type="button" id="scan-camera" class="scan-tile">
+							<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+							<span>Scan with camera</span>
+						</button>
+						<div id="scan-stage" class="scan-stage" hidden>
+							<video id="scan-video" class="scan-video" playsinline muted></video>
+							<button type="button" id="scan-camera-stop" class="scan-stop" aria-label="Stop the camera">
+								<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+							</button>
+						</div>
+					</div>
+					<p id="scan-camera-note" class="hint" role="status" hidden></p>
+					<div class="scan-queue-box">
+						<h3 id="scan-h-queue">Queue</h3>
+						<p id="scan-status" role="status"></p>
+						<div class="row">
+							<button type="button" id="scan-retry-all" class="button small secondary">Retry all</button>
+						</div>
+						<ul id="scan-queue" class="scan-queue"></ul>
+					</div>
+					<div class="scan-options" role="group" aria-labelledby="scan-h-options">
+						<h3 id="scan-h-options">Location options</h3>
+						<p id="scan-nolayout" class="hint" role="status" hidden>
+							No box layout: scans are not filed. Set one under Sort decks into locations.
+						</p>
+						<label class="check"><input type="radio" name="scan-mode" value="add" checked/> <span>Add: keep the slot of a deck that is filed</span></label>
+						<label class="check"><input type="radio" name="scan-mode" value="refile"/> <span>Refile: give the deck a new slot</span></label>
+						<label class="check"><input type="checkbox" id="scan-file" checked/> <span>File away: give each deck a slot</span></label>
+						<label for="scan-box">Box</label>
+						<select id="scan-box"><option value="">Next free slot</option></select>
+						<label class="check"><input type="checkbox" id="scan-mute"/> <span>Mute the sound and the vibration</span></label>
+						<div id="amasser-scan-section" class="scan-layout" role="group" aria-labelledby="amasser-h-boxes" hidden>
+							<h4 id="amasser-h-boxes">Sort decks into locations</h4>
+							<p class="hint">
+								One line for a box or a range of boxes, its capacity, and the flag
+								reserved for a box that stays out of the automatic fill. A slot is
+								the box and the position, such as B215. Start a comment with #.
+							</p>
+							<label for="amasser-layout">Layout</label>
+							<textarea id="amasser-layout" class="layout" rows="8" spellcheck="false" autocomplete="off" aria-describedby="amasser-layout-errors amasser-layout-preview"></textarea>
+							<ul id="amasser-layout-errors" class="layout-errors" role="status"></ul>
+							<ul id="amasser-layout-preview" class="layout-preview" aria-label="Boxes and slots"></ul>
+							<label class="check"><input type="checkbox" id="amasser-fillgaps"/> <span>Fill the empty slots first instead of adding after the last deck</span></label>
+						</div>
+					</div>
+					<dialog id="scan-clone-dialog" class="mk-dialog" aria-labelledby="scan-clone-title" aria-describedby="scan-clone-text">
+						<div class="mk-dialog-head">
+							<h2 id="scan-clone-title">Clone</h2>
+						</div>
+						<div class="mk-dialog-body">
+							<p id="scan-clone-text">This is a clone. Scan the original deck, or skip.</p>
+							<label for="scan-clone-code">Code of the original</label>
+							<input id="scan-clone-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200"/>
+							<p id="scan-clone-error" class="hint" role="status" hidden></p>
+							<div class="row">
+								<button type="button" id="scan-clone-skip" class="button secondary">Skip</button>
+								<button type="button" id="scan-clone-link" class="button">Link</button>
+							</div>
+						</div>
+					</dialog>
 				</section>
 				<section aria-labelledby="amasser-h-accounts">
 					<h2 id="amasser-h-accounts">Accounts</h2>
@@ -372,20 +376,6 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<label class="check"><input type="checkbox" name="links.kfc"/> <span>Add a @site("kfc") link to each @site("mvShort") deck page</span></label>
 					<label class="check"><input type="checkbox" name="links.dokKfc"/> <span>Add a @site("kfc") link to each @site("dokShort") deck page</span></label>
 				</fieldset>
-				<section id="amasser-scan-section" aria-labelledby="amasser-h-boxes" hidden>
-					<h2 id="amasser-h-boxes">Boxes for deck scanning</h2>
-					<p class="hint">
-						One line for a box or a range of boxes, its capacity, and the flag
-						reserved for a box that stays out of the automatic fill. A slot is
-						the box and the position, such as B215. Start a comment with #.
-						<a href="/scan">Scan decks</a>
-					</p>
-					<label for="amasser-layout">Layout</label>
-					<textarea id="amasser-layout" class="layout" rows="8" spellcheck="false" autocomplete="off" aria-describedby="amasser-layout-errors amasser-layout-preview"></textarea>
-					<ul id="amasser-layout-errors" class="layout-errors" role="status"></ul>
-					<ul id="amasser-layout-preview" class="layout-preview" aria-label="Boxes and slots"></ul>
-					<label class="check"><input type="checkbox" id="amasser-fillgaps"/> <span>Fill the empty slots first instead of adding after the last deck</span></label>
-				</section>
 				<section id="amasser-clones-section" aria-labelledby="amasser-h-clones" hidden>
 					<h2 id="amasser-h-clones">Clones without a deck</h2>
 					<p class="hint">

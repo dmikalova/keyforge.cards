@@ -63,18 +63,6 @@ func AmasserSettingsPage() layout.Page {
 	}
 }
 
-// AmasserScanPage is what the scan page of Amasser (/scan) adds to the
-// frame. The page works only with the extension, so search engines leave it
-// out.
-func AmasserScanPage() layout.Page {
-	return layout.Page{
-		FullTitle: "Scan decks · Amasser · keyforge.cards",
-		Path:      "/scan",
-		OG:        appOG(kfui.Amasser, "Scan decks"),
-		NoIndex:   true,
-	}
-}
-
 // appOG returns the link preview of an app with a title: the preview image
 // of keyforge-ui, at its versioned URL on the host of the app.
 func appOG(id, title string) layout.OG {

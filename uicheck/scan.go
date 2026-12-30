@@ -108,7 +108,7 @@ func (c *checker) amasserScan() {
 	if c.withScript(fakeAmasser) {
 		if c.open("/sync") {
 			got := c.eval(`new Promise(r => setTimeout(() => r([
-				document.getElementById('amasser-scan-section').hidden,
+				document.getElementById('scan-app').hidden,
 				document.getElementById('amasser-clones-section').hidden,
 				window.amasserSent.filter(t => t.startsWith('SCAN') || t.startsWith('CLONE')).length,
 			].join(' ')), 1500))`)
@@ -119,35 +119,7 @@ func (c *checker) amasserScan() {
 			)
 		}
 
-		if c.open("/scan") {
-			got := c.eval(`new Promise(r => setTimeout(() => r([
-				document.getElementById('scan-app').hidden,
-				document.getElementById('scan-missing').textContent.includes('Amasser 2.5'),
-				window.amasserSent.filter(t => t.startsWith('SCAN')).length,
-				document.querySelector('meta[name=robots]')?.content,
-			].join(' ')), 2200))`)
-			c.expect(
-				"an old extension gets the update notice on the scan page",
-				strings.HasPrefix(got, "true true 0"),
-				got,
-			)
-		}
-
 		c.dropScript()
-	}
-
-	if c.open("/scan") {
-		c.wait(2500 * time.Millisecond)
-		got := c.eval(
-			`[document.getElementById('scan-app').hidden, document.getElementById('scan-missing').hidden,
-			document.getElementById('scan-missing').textContent.includes('needs the Amasser extension')].join(' ')`,
-		)
-		c.expect(
-			"the scan page without the extension says how to get Amasser",
-			got == "true false true",
-			got,
-		)
-		c.shot("scan-off")
 	}
 
 	if !c.withScript(fakeScan()) {
@@ -156,19 +128,49 @@ func (c *checker) amasserScan() {
 
 	defer c.dropScript()
 
-	if !c.open("/scan") {
+	// The old scan URL goes to the section of the sync page.
+	if !c.open("/scan?refile=1") {
 		return
 	}
 
 	c.wait(800 * time.Millisecond)
-	got := c.eval(`[document.getElementById('scan-app').hidden,
-		document.getElementById('scan-video').hidden,
-		document.getElementById('scan-camera-stop').hidden,
+	got := c.eval(`[location.pathname + location.search + location.hash,
+		document.querySelector('input[name=scan-mode][value=refile]').checked].join(' ')`)
+	c.expect("the old scan URL opens the scan section in refile mode",
+		got == "/sync?refile=1#scan-app true", got)
+
+	if !c.open("/sync") {
+		return
+	}
+
+	c.wait(800 * time.Millisecond)
+	got = c.eval(`[document.getElementById('scan-app').hidden,
+		document.getElementById('scan-stage').hidden,
+		document.getElementById('scan-camera').hidden,
 		document.getElementById('scan-nolayout').hidden,
-		[...document.querySelectorAll('#scan-box option')].map(o => o.value).join(',')].join(' ')`)
+		[...document.querySelectorAll('#scan-box option')].map(o => o.value).join(','),
+		document.querySelector('meta[name=robots]')?.content].join(' ')`)
 	c.expect(
-		"the scan page shows with the capability, the camera is off, reserved boxes are listed, no layout hint with a layout",
-		got == "false true true true ,A1",
+		"the scan section shows with the capability, the camera is off, reserved boxes are listed, no layout hint with a layout, noindex",
+		strings.HasPrefix(got, "false true false true ,A1 ") && strings.Contains(got, "noindex"),
+		got,
+	)
+
+	got = c.eval(`(() => {
+		const q = (id) => document.getElementById(id);
+		const heads = [...document.querySelectorAll('#amasser-form > section > h2')].slice(0, 3).map(h => h.textContent).join(',');
+		const after = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
+		return [heads, q('scan-hint').textContent.trim(), q('scan-camera').textContent.trim(),
+			q('scan-h-options').textContent, q('amasser-h-boxes').textContent,
+			after('scan-queue', 'scan-h-options'), after('scan-h-options', 'scan-nolayout'),
+			after('scan-h-options', 'amasser-layout'), after('scan-h-options', 'scan-box'),
+			after('scan-h-options', 'scan-mute'), after('scan-h-options', 'amasser-fillgaps'),
+			q('scan-mv').textContent.replace(/\s+/g, ' ')].join(' | ');
+	})()`)
+	c.expect(
+		"the scan section is under Sync, has the new texts and the options at the bottom",
+		got == "Sync,Scan decks,Accounts | Type or use a USB scanner to register a deck code. | Scan with camera | "+
+			"Location options | Sort decks into locations | true | true | true | true | true | true | Master Vault: signed in as ada, bob",
 		got,
 	)
 
@@ -176,7 +178,7 @@ func (c *checker) amasserScan() {
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'AAAAA-BBBBB-CCCCC';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => r([f.value === '' ? 'cleared' : 'kept',
 			document.getElementById('scan-slot').textContent,
 			[...document.querySelectorAll('#scan-queue li')].map(li => li.querySelector('.slot').textContent + ':' + li.querySelector('.state').textContent).join(','),
@@ -192,7 +194,7 @@ func (c *checker) amasserScan() {
 		document.getElementById('scan-box').value = 'A1';
 		const f = document.getElementById('scan-code');
 		f.value = 'DDDDD-EEEEE-FFFFF';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => r(JSON.stringify(window.amasserOpts[1])), 400);
 	})`)
 	c.expect(
@@ -206,7 +208,7 @@ func (c *checker) amasserScan() {
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'XC-GGGGG-HHHHH-IIIII';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => r([document.getElementById('scan-clone-dialog').open,
 			window.amasserLinked === undefined].join(' ')), 400);
 	})`)
@@ -216,7 +218,7 @@ func (c *checker) amasserScan() {
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'C-GGGGG-HHHHH-IIIII';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => {
 			const open = document.getElementById('scan-clone-dialog').open;
 			document.getElementById('scan-clone-code').value = 'PPPPP-QQQQQ-RRRRR';
@@ -234,7 +236,7 @@ func (c *checker) amasserScan() {
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'C-GGGGG-HHHHH-SSSSS';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => {
 			document.getElementById('scan-clone-code').value = 'JJJJJ-KKKKK-LLLLL';
 			document.getElementById('scan-clone-link').click();
@@ -250,7 +252,7 @@ func (c *checker) amasserScan() {
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'C-LLLLL-MMMMM-NNNNN LINKED';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => r([document.getElementById('scan-clone-dialog').open,
 			document.querySelector('#scan-queue li .state').textContent].join(' | ')), 500);
 	})`)
@@ -263,9 +265,9 @@ func (c *checker) amasserScan() {
 		const dlg = document.getElementById('scan-clone-dialog');
 		const text = () => document.getElementById('scan-clone-text').textContent;
 		f.value = 'C-QQQQQ-AAAAA-BBBBB';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		f.value = 'C-QQQQQ-CCCCC-DDDDD';
-		f.form.requestSubmit();
+		document.getElementById('scan-add').click();
 		setTimeout(() => {
 			const first = text();
 			document.getElementById('scan-clone-code').value = 'TTTTT-UUUUU-VVVVV';
@@ -292,7 +294,7 @@ func (c *checker) amasserScan() {
 		const f = document.getElementById('scan-code');
 		const dlg = document.getElementById('scan-clone-dialog');
 		const text = () => document.getElementById('scan-clone-text').textContent;
-		const sub = (t) => { f.value = t; f.form.requestSubmit(); };
+		const sub = (t) => { f.value = t; document.getElementById('scan-add').click(); };
 		sub('C-QQQQQ-DUPAA-BBBBB');
 		sub('C-QQQQQ-DUPAA-BBBBB');
 		sub('C-QQQQQ-EEEEE-FFFFF');
@@ -446,22 +448,37 @@ func (c *checker) amasserScan() {
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
 	if !c.withScript(
-		strings.Replace(fakeScan(), `layout: 'A1 60 reserved\nB1-B2 100\n'`, `layout: ''`, 1),
+		strings.Replace(
+			strings.Replace(fakeScan(), `layout: 'A1 60 reserved\nB1-B2 100\n'`, `layout: ''`, 1),
+			`access: {mv: true`, `access: {mv: false`, 1),
 	) {
 		return
 	}
-	if c.open("/scan") {
+	if c.open("/sync") {
 		c.wait(800 * time.Millisecond)
 		c.shot("scan-nolayout")
 		got = c.eval(`new Promise(r => {
 			const h = document.getElementById('scan-nolayout'), on = !h.hidden;
-			const link = h.querySelector('a').getAttribute('href');
 			document.getElementById('scan-file').click();
-			setTimeout(() => r([on, h.hidden, link, h.textContent.trim()].join(' | ')), 100);
+			setTimeout(() => r([on, h.hidden, h.textContent.trim()].join(' | ')), 100);
 		})`)
 		c.expect(
 			"a blank layout with File away on shows the hint, and File away off hides it",
-			got == "true | true | /sync | No box layout: scans are not filed. Set one in Settings.",
+			got == "true | true | No box layout: scans are not filed. Set one under Sort decks into locations.",
+			got,
+		)
+
+		// Master Vault without site access: the status says so and Allow asks the extension.
+		got = c.eval(`new Promise(r => {
+			const box = document.getElementById('scan-mv');
+			const text = box.textContent.replace(/\\s+/g, ' ');
+			const allow = [...box.querySelectorAll('button')].find(b => b.textContent === 'Allow');
+			allow.click();
+			setTimeout(() => r([text, window.amasserSent.includes('ALLOW_SITE')].join(' | ')), 300);
+		})`)
+		c.expect(
+			"the scan section shows Master Vault as not allowed, and Allow asks for the access",
+			got == "Master Vault: signed in as ada, bob · not allowedAllow | true",
 			got,
 		)
 	}

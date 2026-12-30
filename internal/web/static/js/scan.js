@@ -1,6 +1,7 @@
-// The scan page (/scan), and the box layout and the clone list of the sync
-// page (/sync). They show the state of the scan queue that runs in the
-// Amasser extension. The page keeps nothing: a deck code goes to the
+// The Scan decks section of the sync page (/sync): the Master Vault status,
+// the code field, the camera, the queue, the location options and the box
+// layout, and the clone list. They show the state of the scan queue that runs
+// in the Amasser extension. The page keeps nothing: a deck code goes to the
 // extension and never to a keyforge.cards URL, and the answers of the
 // extension have no code and no token. The options show only when the
 // extension has the capability "scan" (Amasser 2.5 and later).
@@ -202,7 +203,12 @@
         // Refile is a scan of the clone again, in refile mode: the extension has
         // the code, the page does not. The page asks the person to scan it.
         refile.addEventListener("click", () => {
-          location.href = "/scan?refile=1";
+          document.querySelector("input[name=scan-mode][value=refile]").checked = true;
+          const target = $("scan-code");
+          if (target) {
+            target.scrollIntoView({ block: "center" });
+            target.focus();
+          }
         });
         list.append(
           el(
@@ -481,8 +487,8 @@
       );
     };
 
-    $("scan-form").addEventListener("submit", (e) => {
-      e.preventDefault();
+    // The section is in the settings form: Enter must not submit the form.
+    const add = () => {
       const text = code.value.trim();
       if (!text) {
         return;
@@ -490,6 +496,13 @@
       // The code leaves the field at once: the page keeps nothing of it.
       code.value = "";
       submit(text).then(() => code.focus());
+    };
+    $("scan-add").addEventListener("click", add);
+    code.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        add();
+      }
     });
 
     $("scan-retry-all").addEventListener("click", () =>
@@ -555,9 +568,8 @@
         }
       }
       stream = null;
-      video.hidden = true;
+      $("scan-stage").hidden = true;
       $("scan-camera").hidden = false;
-      $("scan-camera-stop").hidden = true;
     };
     $("scan-camera-stop").addEventListener("click", stopCamera);
     $("scan-camera").addEventListener("click", async () => {
@@ -575,9 +587,8 @@
         });
         video.srcObject = stream;
         await video.play();
-        video.hidden = false;
+        $("scan-stage").hidden = false;
         $("scan-camera").hidden = true;
-        $("scan-camera-stop").hidden = false;
         let busy = false;
         timer = setInterval(async () => {
           if (busy || video.readyState < 2) {
@@ -616,38 +627,86 @@
       renderStatus(s);
       ask({ type: "SCAN_QUEUE" }).then(render, showError);
     });
-    code.focus();
   };
 
-  // The missing notice: say how to get Amasser, or how to update it.
+  // ---- the Master Vault status at the top of the section ----
+
+  const initMV = () => {
+    const box = $("scan-mv");
+    const button = (text, secondary, onClick) => {
+      const b = el("button", {
+        type: "button",
+        className: secondary ? "button small secondary" : "button small",
+        textContent: text,
+      });
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    const render = (st) => {
+      const mv = (st.accounts || []).filter((a) => a.site === "mv");
+      const out = mv.filter((a) => a.signedOut);
+      const denied = Boolean(st.access) && st.access.mv !== true;
+      let text = "Master Vault: no account yet";
+      if (mv.length > 0) {
+        text =
+          out.length > 0
+            ? "Master Vault: signed out"
+            : `Master Vault: signed in as ${mv.map((a) => a.username || a.id).join(", ")}`;
+      }
+      if (denied) {
+        text += " · not allowed";
+      }
+      const kids = [el("span", { className: "scan-mv-text", textContent: text })];
+      if (mv.length === 0 || out.length > 0) {
+        kids.push(
+          button("Sign in", true, () =>
+            window.open("https://www.keyforgegame.com/my-decks", "_blank", "noopener"),
+          ),
+        );
+      }
+      // The extension opens its own page for the grant: only a click there can grant it.
+      if (denied) {
+        const allow = button("Allow", false, () =>
+          ask({ type: "ALLOW_SITE", site: "mv" }).catch(showError),
+        );
+        allow.setAttribute("aria-label", "Allow Amasser to use Master Vault");
+        kids.push(allow);
+      }
+      box.replaceChildren(...kids);
+    };
+    const load = () => ask({ type: "GET_STATE" }).then(render, () => {});
+    load();
+    // The grant and the sign-in happen in other tabs: look again on return.
+    addEventListener("focus", load);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        load();
+      }
+    });
+  };
+
+  // Without the capability "scan" the section stays hidden.
   const gate = (ready) =>
-    Promise.all([bridge.found, capabilities]).then(([version, caps]) => {
-      const missing = $("scan-missing");
+    Promise.all([bridge.found, capabilities]).then(([, caps]) => {
       if (caps.includes("scan")) {
         ready();
         return true;
       }
-      if (missing) {
-        const text = version
-          ? "Scanning needs Amasser 2.5 or later. Your browser updates extensions on its own within a day."
-          : "Scanning needs the Amasser extension.";
-        missing.replaceChildren(
-          el("p", { textContent: text }),
-          el("a", { href: "/", className: "button", textContent: "Get Amasser" }),
-        );
-      }
+      // The section stays hidden: the sync page has its own notice for an old Amasser.
       return false;
     });
 
   gate(() => {
+    const app = $("scan-app");
+    if (!app) {
+      return;
+    }
+    // The section is in the settings form: nothing in it is a setting.
+    app.addEventListener("change", (e) => e.stopPropagation());
     initLayout();
     initClones();
     initScan();
-    const app = $("scan-app");
-    if (app) {
-      $("scan-missing").hidden = true;
-      app.hidden = false;
-      $("scan-code").focus();
-    }
+    initMV();
+    app.hidden = false;
   });
 })();

@@ -329,7 +329,12 @@ func TestAmasserSettingsPage(t *testing.T) {
 		t.Errorf("settings: %d to %q", w.Code, w.Header().Get("Location"))
 	}
 
-	for _, path := range []string{"/settings", "/sync"} {
+	w = get(t, "amasser.keyforge.cards", "/scan?refile=1")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/sync?refile=1#scan-app" {
+		t.Errorf("scan: %d to %q", w.Code, w.Header().Get("Location"))
+	}
+
+	for _, path := range []string{"/settings", "/sync", "/scan"} {
 		if w := get(t, "keyforge.cards", path); w.Code != http.StatusNotFound {
 			t.Errorf("%s on the landing host: %d", path, w.Code)
 		}

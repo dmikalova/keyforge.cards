@@ -521,7 +521,9 @@
     $("amasser-last-report").textContent = last ? JSON.stringify(last, null, 2) : "";
   };
 
-  const fields = () => form.querySelectorAll("input[name]");
+  // The Scan decks section has inputs with names that are not settings.
+  const fields = () =>
+    [...form.querySelectorAll("input[name]")].filter((i) => !i.closest("#scan-app"));
 
   const read = (o, path) => path.split(".").reduce((v, k) => (v ? v[k] : undefined), o);
 

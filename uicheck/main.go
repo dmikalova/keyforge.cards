@@ -864,8 +864,13 @@ func (c *checker) menu() {
 	got := c.eval(
 		`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
 	)
-	c.expect("the menu button opens the menu with Sign in first",
-		got == "true Sign in|About|Theme" || got == "true Sign in|Feedback|About|Theme", got)
+	c.expect(
+		"the menu button opens the menu with Sign in first",
+		got == "true Sign in|Install app|About|Theme" || got == "true Sign in|Install app|Feedback|About|Theme" ||
+			got == "true Sign in|About|Theme" ||
+			got == "true Sign in|Feedback|About|Theme",
+		got,
+	)
 
 	if c.w.mobile {
 		c.shot("menu")

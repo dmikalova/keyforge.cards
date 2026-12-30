@@ -474,9 +474,9 @@ html.amasser-syncing .amasser-glow {
   cursor: pointer;
 }
 
-/* The scan page and the layout and clone parts of the sync page. */
+/* The Scan decks section and the clone part of the sync page. */
 
-.amasser-scan .notice {
+#scan-app .notice {
   margin: 1.5rem 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--outline-variant);
@@ -484,7 +484,7 @@ html.amasser-syncing .amasser-glow {
   background: var(--surface-container);
 }
 
-.amasser-scan .row,
+#scan-app .row,
 .clones li {
   display: flex;
   flex-wrap: wrap;
@@ -492,8 +492,8 @@ html.amasser-syncing .amasser-glow {
   gap: 0.5rem;
 }
 
-.amasser-scan input[type="text"],
-.amasser-scan select,
+#scan-app input[type="text"],
+#scan-app select,
 .layout,
 .clones input[type="text"] {
   min-height: 32px;
@@ -548,20 +548,93 @@ html.amasser-syncing .amasser-glow {
   line-height: 1.1;
 }
 
-.scan-video {
+.scan-mv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.scan-mv-text {
+  margin-right: auto;
+}
+
+/* The camera tile takes the space of the video: grayed, with the icon and
+   the text in the middle. The video replaces it, with an X to stop. */
+.scan-camera {
+  margin-top: 1rem;
+}
+
+.scan-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   width: 100%;
+  min-height: 12rem;
+  border: 1px dashed var(--outline);
+  border-radius: 10px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scan-tile:hover {
+  background: var(--surface-container-highest);
+}
+
+.scan-stage {
+  position: relative;
+}
+
+.scan-video {
+  display: block;
+  width: 100%;
+  min-height: 12rem;
   max-height: 60vh;
-  margin-top: 0.75rem;
   border-radius: 10px;
   background: var(--surface-container-lowest);
 }
 
-.scan-options {
-  margin: 1rem 0;
-  padding: 0.75rem 1.25rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: 10px;
+.scan-stop {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--outline);
+  border-radius: 50%;
   background: var(--surface-container);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+.scan-queue-box {
+  margin-top: 1.25rem;
+}
+
+.scan-options {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--outline-variant);
+}
+
+#scan-app h3,
+#scan-app h4 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.scan-layout {
+  margin-top: 1rem;
 }
 
 .scan-queue,
