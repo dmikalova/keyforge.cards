@@ -681,13 +681,20 @@ html.amasser-syncing .amasser-glow {
   gap: 0.25rem 0.75rem;
 }
 
-.scan-item .slot,
+.scan-item .name,
 .clones .slot {
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   font-weight: 700;
 }
 
-.scan-item .hash,
+.scan-item .slot::before {
+  content: "— ";
+}
+
+.scan-item .slot {
+  color: var(--on-surface-variant);
+}
+
 .scan-item .message {
   color: var(--on-surface-variant);
   font-size: 0.85rem;

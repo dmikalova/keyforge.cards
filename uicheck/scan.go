@@ -17,24 +17,26 @@ const scanHandler = `
 		if (t.startsWith('SCAN') || t.startsWith('CLONE')) {
 			const reply = (r) => postMessage({source: 'amasser-ext', id: d.id, result: r}, location.origin);
 			const push = () => postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED',
-				status: {left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
+				status: {...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
 			if (t === 'SCAN') {
 				const o = d.request.opts;
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
-					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: ''};
+					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: '', name: /NAMED/.test(d.request.text) ? 'Dragon Tamer' : undefined};
 				q.push({...item});
 				if (clone && item.deckId === null) if (!clones.some(c => c.copyId === item.copyId)) clones.push({copyId: item.copyId, slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
 				reply(item);
-				setTimeout(() => { q[q.length - 1].status = clone ? 'clone' : 'owned'; push(); }, 50);
+				const last = q[q.length - 1];
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : clone ? 'clone' : 'owned'; if (last.status === 'error') last.message = 'Master Vault is down'; push(); }, 50);
 			} else if (t === 'SCAN_QUEUE') reply(q);
-			else if (t === 'SCAN_STATUS') reply({left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
+			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
 			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
-			else if (t === 'SCAN_RETRY' || t === 'SCAN_RETRY_ALL' || t === 'SCAN_DISMISS') {
+			else if (t === 'SCAN_DISMISS_ALL') { window.amasserDismissAll = true; q = q.filter(i => i.status === 'queued' || i.status === 'working'); reply({ok: true}); push(); }
+				else if (t === 'SCAN_RETRY' || t === 'SCAN_RETRY_ALL' || t === 'SCAN_DISMISS') {
 				if (t === 'SCAN_DISMISS') q = q.filter(i => i.id !== d.request.id);
 				reply({ok: true});
 			} else reply({error: 'bad request'});
@@ -328,11 +330,14 @@ func (c *checker) amasserScan() {
 		document.getElementById('scan-add').click();
 		setTimeout(() => r([f.value === '' ? 'cleared' : 'kept',
 			document.getElementById('scan-slot').textContent,
-			[...document.querySelectorAll('#scan-queue li')].map(li => li.querySelector('.slot').textContent + ':' + li.querySelector('.state').textContent).join(','),
+			[...document.querySelectorAll('#scan-queue li')].map(li => li.querySelector('.name').textContent + ' ' + li.querySelector('.slot').textContent + ':' + li.querySelector('.state').textContent).join(','),
 			JSON.stringify(window.amasserOpts[0])].join(' | ')), 600);
 	})`)
-	c.expect("typing a code and Enter queues it, clears the field and shows the slot big",
-		got == `cleared | → B100 | B100:Registered | {"mode":"add","fileAway":true}`, got)
+	c.expect(
+		"typing a code and Enter queues it, clears the field and shows the slot big",
+		got == `cleared | → B100 | Deck Location B100:Registered | {"mode":"add","fileAway":true}`,
+		got,
+	)
 
 	// Options: refile mode, file away off, a reserved box.
 	got = c.eval(`new Promise(r => {
@@ -488,6 +493,39 @@ func (c *checker) amasserScan() {
 	})`)
 	c.expect("a camera read during a link does not reach the clone dialog",
 		got == ` | {"code":"ORIGINAL-ONE"} |  | false`, got)
+
+	// A row shows the deck name and the location, never the hash or the code. The buttons for all rows show when they can act.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		const shown = (id) => getComputedStyle(document.getElementById(id)).display !== 'none';
+		const before = [shown('scan-retry-all'), shown('scan-dismiss-all')].join(',');
+		f.value = 'NAMEDX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		f.value = 'FAILX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')].map(li => li.textContent);
+			const text = document.getElementById('scan-queue').textContent;
+			const mid = [shown('scan-retry-all'), shown('scan-dismiss-all')].join(',');
+			window.amasserCounts = {retryable: 0, dismissable: 0};
+			document.getElementById('scan-add').click();
+			f.value = 'COUNTS-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+			setTimeout(() => {
+				const counted = [shown('scan-retry-all'), shown('scan-dismiss-all')].join(',');
+				window.amasserCounts = null;
+				f.value = 'PLAIN-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+				setTimeout(() => {
+					document.getElementById('scan-dismiss-all').click();
+					setTimeout(() => r([before, rows[1].includes('Dragon Tamer'), rows[0].includes('Error: Master Vault is down'),
+						/h\\d+|NAMEDX|FAILX/.test(text), mid, counted, document.querySelectorAll('#scan-queue li').length,
+						window.amasserDismissAll === true, shown('scan-bulk')].join(' | ')), 400);
+				}, 400);
+			}, 400);
+		}, 500);
+	})`)
+	c.expect(
+		"rows show the name and the location, Retry all and Dismiss all show only when they can act, and Dismiss all clears the rows",
+		got == "false,true | true | true | false | true,true | false,false | 0 | true | false",
+		got,
+	)
 
 	// No code in any request of the page, and no code on the page after the scan.
 	got = c.eval(`(() => {

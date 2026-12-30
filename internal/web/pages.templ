@@ -261,8 +261,9 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<div class="scan-queue-box">
 						<h3 id="scan-h-queue">Queue</h3>
 						<p id="scan-status" role="status"></p>
-						<div class="row">
-							<button type="button" id="scan-retry-all" class="button small secondary">Retry all</button>
+						<div id="scan-bulk" class="row" hidden>
+							<button type="button" id="scan-retry-all" class="button small secondary" hidden>Retry all</button>
+							<button type="button" id="scan-dismiss-all" class="button small secondary" hidden>Dismiss all</button>
 						</div>
 						<ul id="scan-queue" class="scan-queue"></ul>
 					</div>

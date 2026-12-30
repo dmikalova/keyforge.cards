@@ -952,33 +952,68 @@
       }
     };
 
+    // The words of a status. An owned deck that the message calls known is "Already yours".
     const label = {
       queued: "Waiting",
       working: "Working",
       owned: "Registered",
-      claimed: "Claimed by another user",
-      invalid: "Not a deck code",
-      error: "Failed",
+      claimed: "Claimed by someone else",
+      invalid: "Not found",
+      error: "Error",
       clone: "Clone",
       linked: "Already linked",
       filed: "Filed",
     };
 
-    const render = (items) => {
+    const stateWord = (it) => {
+      if (it.clone === true && it.deckId) {
+        return label.linked;
+      }
+      if (it.status === "error") {
+        return it.message ? `Error: ${it.message}` : "Error";
+      }
+      if (it.status === "owned" && /already/i.test(it.message || "")) {
+        return "Already yours";
+      }
+      return label[it.status] || it.status;
+    };
+
+    // The buttons for all rows show only when a row can use them. The extension
+    // may count them (retryable, dismissable); an older one does not.
+    let items = [];
+    let counts = {};
+    const updateBulk = () => {
+      const retry =
+        typeof counts.retryable === "number"
+          ? counts.retryable
+          : items.filter((i) => i.status === "error").length;
+      const drop =
+        typeof counts.dismissable === "number"
+          ? counts.dismissable
+          : items.filter((i) => i.status !== "queued" && i.status !== "working").length;
+      $("scan-retry-all").hidden = retry === 0;
+      $("scan-dismiss-all").hidden = drop === 0;
+      $("scan-bulk").hidden = retry === 0 && drop === 0;
+    };
+
+    const render = (list) => {
+      items = list;
+      updateBulk();
       queue.replaceChildren();
-      for (const it of [...items].reverse()) {
+      for (const it of [...list].reverse()) {
+        // The name and the location, never the hash or the code. An older
+        // extension has no name.
         const line = el(
           "li",
           { className: `scan-item ${it.status}` },
-          el("span", { className: "slot", textContent: it.slot || "No slot" }),
+          el("span", { className: "name", textContent: it.name || "Deck" }),
           el("span", {
-            className: "state",
-            textContent:
-              it.clone === true && it.deckId ? label.linked : label[it.status] || it.status,
+            className: "slot",
+            textContent: it.slot ? `Location ${it.slot}` : "No location",
           }),
-          el("span", { className: "hash", textContent: it.hash }),
+          el("span", { className: "state", textContent: stateWord(it) }),
         );
-        if (it.message) {
+        if (it.message && it.status !== "error") {
           line.append(el("span", { className: "message", textContent: it.message }));
         }
         if (it.status === "error") {
@@ -1008,6 +1043,8 @@
     };
 
     const renderStatus = (s) => {
+      counts = s;
+      updateBulk();
       const banner = $("scan-banner");
       banner.textContent = s.banner || "";
       banner.hidden = !s.banner;
@@ -1178,6 +1215,9 @@
 
     $("scan-retry-all").addEventListener("click", () =>
       ask({ type: "SCAN_RETRY_ALL" }).catch(showError),
+    );
+    $("scan-dismiss-all").addEventListener("click", () =>
+      ask({ type: "SCAN_DISMISS_ALL" }).then(refresh, showError),
     );
     $("scan-clone-skip").addEventListener("click", closeClone);
     $("scan-clone-link").addEventListener("click", () => {
