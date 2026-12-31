@@ -636,9 +636,37 @@ func amasserAccess(c *checker) {
 	c.expect(
 		"a site without an account has one card, with Allow, Sign in or Connect",
 		got == "Master Vault:Not allowed · 1,200 decks:Allow+Remove,Master Vault:Not allowed · 34 decks:Allow+Remove,"+
-			"KF Cards:Not connected:Connect,Decks of KeyForge:No account yet:Sign in,The Crucible Online:Not allowed:Allow",
+			"KF Cards:Not connected:Connect,Decks of KeyForge:Not signed in. Sign in on Decks of KeyForge in this browser; Amasser then picks it up.:Sign in,The Crucible Online:Not allowed:Allow",
 		got,
 	)
+	c.dropScript()
+
+	// A newer extension lists only the sites that a sync uses, and says which
+	// DoK options DoK refused.
+	newer := strings.Replace(
+		fake,
+		"access: {mv: false",
+		"needsSignIn: [], dokFeatures: {notes: false, tags: true}, access: {mv: false",
+		1,
+	)
+	if !c.withScript(newer) || !c.open("/sync") {
+		return
+	}
+
+	got = c.eval(`new Promise(r => setTimeout(() => r(
+		[...document.querySelectorAll('#amasser-accounts > li')].map(li =>
+			li.querySelector('.site').textContent).join(',')), 500))`)
+	c.expect("a site that no sync uses has no card",
+		got == "Master Vault,Master Vault,KF Cards", got)
+
+	got = c.eval(`new Promise(r => setTimeout(() => {
+		const n = document.querySelector('input[name="notes.sync"]');
+		const t = document.querySelector('input[name="notes.tags"]');
+		r([n.disabled, !!n.closest('label').querySelector('.warn-mark'),
+			t.disabled, !!t.closest('label').querySelector('.warn-mark')].join(' '));
+	}, 500))`)
+	c.expect("a refused DoK option has a warning sign, and is grayed out only when unticked",
+		got == "false true false false", got)
 	c.dropScript()
 }
 

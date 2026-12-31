@@ -907,3 +907,14 @@ html.amasser-syncing .amasser-glow {
 .scan-scanner label {
   font-weight: 600;
 }
+
+/* An option that Decks of KeyForge refused: grayed out, with a warning sign. */
+.check.unavailable {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.check .warn-mark {
+  color: var(--error);
+  cursor: help;
+}
