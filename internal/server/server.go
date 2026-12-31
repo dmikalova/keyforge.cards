@@ -186,6 +186,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
 	mux.HandleFunc("GET "+sitemap.Path, s.serveSitemap)
 	mux.HandleFunc("GET "+sitemap.PartPattern, s.serveSitemap)
+	// The vendored scanner files are precompressed, so they have their own route.
+	mux.Handle("GET "+VendorPath, newVendorFiles(web.Static))
 	mux.Handle("GET /static/", files.Handler())
 	mux.Handle("GET /favicon.svg", files.File(web.LandingSite.Theme.DefaultFavicon()))
 	// The theme files at /theme/ are the URLs from before the move to Go.

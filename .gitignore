@@ -37,6 +37,7 @@ node_modules/
 .deno/
 .npm/
 vendor/
+!/internal/web/static/js/vendor/
 .cache/
 .vite/
 *.tsbuildinfo
