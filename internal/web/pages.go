@@ -63,6 +63,14 @@ func AmasserSettingsPage() layout.Page {
 	}
 }
 
+// The files of the enhanced camera scanner: the barcode-detector script and
+// the zxing-wasm reader that it loads, on this site (see VENDOR.md in
+// static/js/vendor). The names carry the versions.
+const (
+	ScannerScript = "/static/js/vendor/barcode-detector-3.2.6.min.js"
+	ScannerWasm   = "/static/js/vendor/zxing_reader-3.1.9.wasm"
+)
+
 // AmasserScanPage is what the scan page of Amasser (/scan) adds to the
 // frame. The page works only with the extension, so search engines leave it
 // out.

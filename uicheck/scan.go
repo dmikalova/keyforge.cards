@@ -20,6 +20,7 @@ const scanHandler = `
 				status: {...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
 			if (t === 'SCAN') {
 				const o = d.request.opts;
+				(window.amasserTexts ||= []).push(d.request.text);
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
@@ -59,17 +60,32 @@ const scanNetSpy = `
 	// A fake camera: a canvas stream, and a detector that reads nothing.
 	window.amasserGum = 0;
 	window.amasserTracks = [];
-	window.BarcodeDetector = class { async detect() { return (window.amasserSeen || []).map(v => ({rawValue: v})); } };
-	Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: async () => {
+	window.BarcodeDetector = class { static async getSupportedFormats() { return ['qr_code']; } async detect() { return (window.amasserSeen || []).map(v => ({rawValue: v})); } };
+	Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: async (arg) => {
+		window.amasserGumArg = JSON.stringify(arg);
 		if (window.amasserDeny) throw new Error('Permission denied');
 		window.amasserGum++;
 		const cv = document.createElement('canvas');
-		cv.width = 64; cv.height = 48;
+		cv.width = window.amasserQR ? 640 : 64; cv.height = window.amasserQR ? 480 : 48;
 		const g = cv.getContext('2d');
 		const st = cv.captureStream(10);
 		let n = 0;
-		const draw = setInterval(() => { g.fillStyle = n++ % 2 ? '#888' : '#444'; g.fillRect(0, 0, 64, 48); }, 100);
-		for (const t of st.getTracks()) { t.addEventListener('ended', () => clearInterval(draw)); window.amasserTracks.push(t); }
+		const draw = setInterval(() => {
+			if (!window.amasserQR) { g.fillStyle = n++ % 2 ? '#888' : '#444'; g.fillRect(0, 0, 64, 48); return; }
+			// A QR code in the middle on white, with a pixel that flips so that each frame is new.
+			const m = window.amasserQR, k = m.length, cell = Math.floor(360 / (k + 8)), size = cell * k, ox = Math.floor((640 - size) / 2), oy = Math.floor((480 - size) / 2);
+			g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480);
+			g.fillStyle = '#000';
+			for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (m[y][x] === '1') g.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+			g.fillStyle = n++ % 2 ? '#fefefe' : '#fff'; g.fillRect(0, 0, 2, 2);
+		}, 100);
+		for (const t of st.getTracks()) {
+			t.addEventListener('ended', () => clearInterval(draw)); window.amasserTracks.push(t);
+			if (window.amasserCaps) {
+				t.getCapabilities = () => window.amasserCaps;
+				t.applyConstraints = async (c) => { (window.amasserApplied ||= []).push(JSON.stringify(c)); if (window.amasserApplyThrows) throw new Error('not supported'); };
+			}
+		}
 		return st;
 	}}});
 	let q = [], clones = [{copyId: 'h3copy', slot: 'B102', status: 'clone'}, {copyId: 'h4copy', slot: 'B103', status: 'clone'}], seq = 0;

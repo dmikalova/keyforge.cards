@@ -1297,100 +1297,103 @@
       }
     });
 
-    // The camera starts only after a click. A scan code is read with the
-    // BarcodeDetector of the browser; a browser without it uses the field.
+    // The camera starts only after a click. camera.js picks the reader (the
+    // built-in one or the enhanced one), sets the camera up and reads the
+    // frames; here a code goes to the queue, or to the clone dialog.
     const video = $("scan-video");
     const note = $("scan-camera-note");
-    let stream = null;
-    let timer = 0;
+    const focusHint = $("scan-focus-hint");
+    const scanner = $("scan-scanner");
+    const urls = { script: $("scan-app").dataset.zxingJs, wasm: $("scan-app").dataset.zxingWasm };
+    let session = null;
     const lastSeen = new Map();
     let starting = false;
     const stopCamera = () => {
       lastSeen.clear();
       const stage = $("scan-stage");
       const hadFocus = stage.contains(document.activeElement);
-      clearInterval(timer);
-      if (stream) {
-        for (const t of stream.getTracks()) {
-          t.stop();
-        }
-      }
-      stream = null;
+      session?.stop();
+      session = null;
       stage.hidden = true;
+      focusHint.hidden = true;
+      note.hidden = true;
       $("scan-camera").hidden = false;
       if (hadFocus) {
         $("scan-camera").focus();
       }
     };
+    scanner.value = globalThis.scanCamera.mode();
+    scanner.addEventListener("change", () => {
+      globalThis.scanCamera.setMode(scanner.value);
+      // A change while the camera is on starts it again with the other reader.
+      if (session) {
+        stopCamera();
+        $("scan-camera").click();
+      }
+    });
+    const handle = (codes) => {
+      const now = Date.now();
+      for (const [k, t] of lastSeen) {
+        if (now - t > 3000) {
+          lastSeen.delete(k);
+        }
+      }
+      for (const code of codes) {
+        if (!session) {
+          break;
+        }
+        if (now - (lastSeen.get(code) || 0) > 3000) {
+          if (cloneFor && linkingFor === cloneFor) {
+            // A link is on its way: this read is not for it, and not for the next clone.
+          } else if (cloneFor) {
+            // The clone dialog is open: this is the original, not a new scan.
+            $("scan-clone-code").value = code;
+            $("scan-clone-link").click();
+          } else {
+            submit(code);
+          }
+        }
+        lastSeen.set(code, now);
+      }
+    };
     $("scan-camera-stop").addEventListener("click", stopCamera);
     $("scan-camera").addEventListener("click", async () => {
       // One stream at a time: a second start would orphan the first.
-      if (stream || starting) {
+      if (session || starting) {
         return;
       }
       note.hidden = true;
-      if (!("BarcodeDetector" in globalThis) || !navigator.mediaDevices) {
+      if (!navigator.mediaDevices) {
         note.textContent =
-          "This browser cannot read a QR code from the camera. Type the code, or use a USB scanner.";
+          "This browser cannot use the camera. Type the code, or use a USB scanner.";
         note.hidden = false;
         return;
       }
       starting = true;
       try {
-        const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
+        const s = await globalThis.scanCamera.open({
+          video,
+          urls,
+          onStatus: (t) => {
+            note.textContent = t;
+            note.hidden = false;
+          },
+          // A track that ends (the camera is taken, unplugged) ends the scan.
+          onEnded: stopCamera,
         });
-        // A track that ends (the camera is taken, unplugged) ends the scan.
-        for (const t of stream.getTracks()) {
-          t.addEventListener("ended", stopCamera);
-        }
-        video.srcObject = stream;
-        await video.play();
         if (document.hidden) {
-          stopCamera();
+          s.stop();
+          note.hidden = true;
           return;
         }
+        session = s;
         $("scan-stage").hidden = false;
         $("scan-camera").hidden = true;
+        note.textContent = "Scanner: " + s.name;
+        note.hidden = false;
+        focusHint.hidden = !s.canFocus;
         $("scan-camera-stop").focus();
-        let busy = false;
-        timer = setInterval(async () => {
-          if (busy || video.readyState < 2) {
-            return;
-          }
-          busy = true;
-          try {
-            const codes = await detector.detect(video);
-            const now = Date.now();
-            for (const [k, t] of lastSeen) {
-              if (now - t > 3000) {
-                lastSeen.delete(k);
-              }
-            }
-            for (const b of codes) {
-              if (!stream) {
-                break;
-              }
-              if (now - (lastSeen.get(b.rawValue) || 0) > 3000) {
-                if (cloneFor && linkingFor === cloneFor) {
-                  // A link is on its way: this read is not for it, and not for the next clone.
-                } else if (cloneFor) {
-                  // The clone dialog is open: this is the original, not a new scan.
-                  $("scan-clone-code").value = b.rawValue;
-                  $("scan-clone-link").click();
-                } else {
-                  submit(b.rawValue);
-                }
-              }
-              lastSeen.set(b.rawValue, now);
-            }
-          } catch {
-            // A frame that cannot be read is skipped.
-          } finally {
-            busy = false;
-          }
-        }, 300);
+        s.run(handle);
       } catch (err) {
         stopCamera();
         note.textContent = "The camera did not start: " + String(err.message || err);
@@ -1401,7 +1404,7 @@
     });
     // A hidden tab or a closed page must not keep the camera on.
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && stream) {
+      if (document.hidden && session) {
         stopCamera();
       }
     });

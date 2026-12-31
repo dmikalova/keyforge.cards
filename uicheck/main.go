@@ -580,6 +580,7 @@ func (c *checker) amasserSettings() {
 	amasserSync(c)
 	amasserAccess(c)
 	c.amasserScan()
+	c.amasserScanner()
 }
 
 // amasserAccess checks the account list: one card for each account, the
@@ -1138,7 +1139,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-24 | /privacy /terms / | " + mode
+			want := l.h1 + " | 2026-12-31 | /privacy /terms / | " + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {

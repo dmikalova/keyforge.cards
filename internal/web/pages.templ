@@ -214,7 +214,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					<p id="scan-looking">Looking for the Amasser extension…</p>
 				</div>
 				<div class="settings">
-			<section id="scan-app" aria-labelledby="amasser-h-scan" hidden>
+			<section id="scan-app" aria-labelledby="amasser-h-scan" data-zxing-js={ ScannerScript } data-zxing-wasm={ ScannerWasm } hidden>
 			<h2 id="amasser-h-scan">Scan decks</h2>
 			<div id="scan-mv" class="scan-mv" role="status"></div>
 			<p id="scan-banner" class="notice" role="status" hidden></p>
@@ -243,7 +243,17 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					</button>
 				</div>
 			</div>
+			<div class="scan-scanner">
+				<label for="scan-scanner">Scanner</label>
+				<select id="scan-scanner" aria-describedby="scan-scanner-hint">
+					<option value="auto">Auto</option>
+					<option value="builtin">Built-in</option>
+					<option value="enhanced">Enhanced</option>
+				</select>
+			</div>
+			<p id="scan-scanner-hint" class="hint">Auto uses the reader of your browser when it has one. Enhanced loads a reader of about 340 KB the first time you use it.</p>
 			<p id="scan-camera-note" class="hint" role="status" hidden></p>
+			<p id="scan-focus-hint" class="hint" hidden>Tap the picture to focus.</p>
 			<div class="scan-queue-box">
 				<h3 id="scan-h-queue">Queue</h3>
 				<p id="scan-status" role="status"></p>
