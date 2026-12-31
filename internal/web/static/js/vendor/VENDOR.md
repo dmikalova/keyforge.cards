@@ -71,3 +71,7 @@ The script: 50,622 bytes plain, 14,135 brotli 11.
 
 The file names carry the versions, so the server gives them a cache lifetime
 of one year, and a new version is a new URL.
+
+The three `LICENSE-*.txt` files are served from the same route as plain text,
+and the privacy page links to them. The script file itself stays byte for byte
+as it came from npm, so it has no notice of its own.

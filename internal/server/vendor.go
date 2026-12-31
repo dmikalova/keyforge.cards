@@ -16,10 +16,11 @@ import (
 // camera scanner.
 const VendorPath = "/static/js/vendor/"
 
-// vendorFiles serves the vendored files of the camera scanner (the .js and
-// the .wasm files in js/vendor). Each file has a brotli copy next to it
-// (the .br file, made by `mage static:brotli`), so a browser that accepts
-// brotli gets it without any work on the server. A browser that accepts only
+// vendorFiles serves the vendored files of the camera scanner: the .js and
+// the .wasm files in js/vendor, and the LICENSE-*.txt files next to them (the
+// privacy page links to them). Each .js and .wasm file has a brotli copy next
+// to it (the .br file, made by `mage static:brotli`), so a browser that
+// accepts brotli gets it without any work on the server. A browser that accepts only
 // gzip gets a gzip copy, made once on the first request. Any other browser
 // gets the file as it is. The file name carries the version, so a file never
 // changes for its URL and its cache lifetime is a year.
@@ -43,7 +44,7 @@ func (v *vendorFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name := path.Base(r.URL.Path)
 
 	ext := path.Ext(name)
-	if ext != ".js" && ext != ".wasm" {
+	if ext != ".js" && ext != ".wasm" && (ext != ".txt" || !strings.HasPrefix(name, "LICENSE-")) {
 		http.NotFound(w, r)
 
 		return
@@ -58,7 +59,12 @@ func (v *vendorFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	body, enc := raw, ""
 
-	switch acceptEncoding(r.Header.Get("Accept-Encoding")) {
+	pick := ""
+	if ext != ".txt" { // The licence texts are small: the compress middleware handles them.
+		pick = acceptEncoding(r.Header.Get("Accept-Encoding"))
+	}
+
+	switch pick {
 	case "br":
 		if br, err := fs.ReadFile(v.fsys, name+".br"); err == nil {
 			body, enc = br, "br"
@@ -70,7 +76,13 @@ func (v *vendorFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", vendorType(ext))
 	h.Set("Vary", "Accept-Encoding")
-	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+
+	if ext == ".txt" {
+		// A licence text can change with a new version, and it has no version in its name.
+		h.Set("Cache-Control", "public, max-age=3600")
+	} else {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
 
 	if enc != "" {
 		h.Set("Content-Encoding", enc)
@@ -106,38 +118,52 @@ func (v *vendorFiles) gzipped(name string, raw []byte) []byte {
 }
 
 func vendorType(ext string) string {
-	if ext == ".wasm" {
+	switch ext {
+	case ".wasm":
 		return "application/wasm"
+	case ".txt":
+		return "text/plain; charset=utf-8"
 	}
 
 	return mime.TypeByExtension(ext)
 }
 
-// acceptEncoding picks "br", "gzip" or "" from an Accept-Encoding header. It
-// honors q=0 and "*".
+// acceptEncoding picks "br", "gzip" or "" from an Accept-Encoding header. A
+// coding that the header names with q=0 is refused, even when "*" follows.
 func acceptEncoding(header string) string {
-	var br, gz, star bool
+	named := map[string]float64{}
+	star := 0.0
 
 	for part := range strings.SplitSeq(header, ",") {
 		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
-		if q, ok := quality(params); ok && q <= 0 {
-			continue
+
+		q, ok := quality(params)
+		if !ok {
+			q = 1
 		}
 
-		switch strings.ToLower(strings.TrimSpace(name)) {
-		case "br":
-			br = true
-		case "gzip":
-			gz = true
-		case "*":
-			star = true
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name == "*" {
+			star = q
+		} else if name != "" {
+			named[name] = q
 		}
 	}
 
+	// A coding that the header names has its own q. "*" is for the codings
+	// that it does not name (RFC 9110, 12.5.3).
+	allowed := func(coding string) bool {
+		if q, ok := named[coding]; ok {
+			return q > 0
+		}
+
+		return star > 0
+	}
+
 	switch {
-	case br || star:
+	case allowed("br"):
 		return "br"
-	case gz:
+	case allowed("gzip"):
 		return "gzip"
 	default:
 		return ""
