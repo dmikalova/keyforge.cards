@@ -301,7 +301,7 @@
     const cards = [];
     for (const site of order) {
       const mine = accounts.filter((a) => a.site === site);
-      if (mine.length === 0) {
+      if (mine.length === 0 && !unused(site)) {
         cards.push(emptyCard(site));
       }
       for (const a of mine) {
@@ -342,6 +342,15 @@
   const allow = (site) =>
     accountButton("Allow", false, () => ask({ type: "ALLOW_SITE", site }).catch(showError));
 
+  // unused is true for a DoK or TCO that no sync uses: it has no card, and
+  // it gets one when the person picks it as a target. An extension without
+  // needsSignIn (before 2.5) lists each site.
+  const unused = (site) =>
+    (site === "dok" || site === "tco") &&
+    Boolean(state) &&
+    Array.isArray(state.needsSignIn) &&
+    !state.needsSignIn.includes(site);
+
   // emptyCard is the card of a site without an account.
   const emptyCard = (site) => {
     const head = el(
@@ -358,7 +367,7 @@
       text = "Not allowed";
       actions.append(allow(site));
     } else {
-      text = "No account yet";
+      text = `Not signed in. Sign in on ${names[site]} in this browser; Amasser then picks it up.`;
       actions.append(
         accountButton("Sign in", false, () => window.open(signIn[site], "_blank", "noopener")),
       );
@@ -579,13 +588,46 @@
 
   const read = (o, path) => path.split(".").reduce((v, k) => (v ? v[k] : undefined), o);
 
-  const renderSettings = (s) => {
+  // The DoK options that DoK can refuse (they need a Patreon tier), by input name.
+  const dokOptions = { "notes.sync": "notes", "notes.tags": "tags" };
+
+  // markRefused grays out an option that DoK refused, with a warning sign
+  // next to it, and undoes that when DoK lets the account use it again.
+  const markRefused = (input, refused) => {
+    const label = input.closest("label");
+    input.disabled = refused;
+    if (!label) {
+      return;
+    }
+    label.classList.toggle("unavailable", refused);
+    const mark = label.querySelector(".warn-mark");
+    if (!refused) {
+      mark?.remove();
+    } else if (!mark) {
+      label.append(
+        el("span", {
+          className: "warn-mark",
+          textContent: "\u26A0",
+          title:
+            "Decks of KeyForge did not allow this for your account. It may need a Patreon tier on Decks of KeyForge.",
+          role: "img",
+          ariaLabel: "Not available on your Decks of KeyForge account",
+        }),
+      );
+    }
+  };
+
+  const renderSettings = (s, features) => {
     for (const input of fields()) {
       const v = read(s, input.name);
       if (input.type === "radio") {
         input.checked = v === input.value;
       } else {
         input.checked = v === true;
+      }
+      const option = dokOptions[input.name];
+      if (option) {
+        markRefused(input, Boolean(features) && features[option] === false);
       }
     }
   };
@@ -665,7 +707,7 @@
     checkVersion(st);
     renderStatus(st.status);
     renderAccounts(st.accounts);
-    renderSettings(st.settings);
+    renderSettings(st.settings, st.dokFeatures);
     renderMapping(st);
     renderLog(st.log);
     renderReports(st);
