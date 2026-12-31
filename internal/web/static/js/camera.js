@@ -137,8 +137,8 @@
       }
     }
     return {
-      canFocus:
-        modes.includes("single-shot") || modes.includes("continuous") || "pointsOfInterest" in caps,
+      // Only a camera that can focus once, or on a point, answers a tap.
+      canFocus: modes.includes("single-shot") || "pointsOfInterest" in caps,
       caps,
     };
   };
@@ -185,7 +185,8 @@
   };
 
   // open starts the camera and the reader. It returns a session with stop(),
-  // run(onCode), name (the reader in use), canFocus. onEnded runs when the
+  // run(onCode), name (the reader in use), mode (the choice it was opened
+  // with), ended, canFocus. onEnded runs when the
   // camera ends by itself. It throws a message for the person when it cannot.
   const open = async ({ video, urls, onStatus, onEnded }) => {
     const want = mode();
@@ -205,10 +206,16 @@
     });
     const track = stream.getVideoTracks()[0];
     let stopped = false;
+    let ended = false;
     let timer = 0;
     let frame = 0;
+    let onTap = null;
+    let starting = true;
     const stop = () => {
       stopped = true;
+      if (onTap) {
+        video.removeEventListener("click", onTap);
+      }
       clearInterval(timer);
       if (frame && video.cancelVideoFrameCallback) {
         video.cancelVideoFrameCallback(frame);
@@ -220,8 +227,13 @@
     };
     for (const t of stream.getTracks()) {
       t.addEventListener("ended", () => {
-        stop();
-        onEnded?.();
+        ended = true;
+        // During the start the caller finds this out from session.ended: a stop
+        // now would break the play() that is on its way.
+        if (!starting) {
+          stop();
+          onEnded?.();
+        }
       });
     }
     try {
@@ -232,21 +244,26 @@
       throw err;
     }
     const { canFocus, caps } = track ? await setUp(track) : { canFocus: false, caps: {} };
-    const onTap = (e) => {
+    onTap = (e) => {
       if (canFocus && track) {
         const p = pointOf(video, e);
         tapFocus(track, caps, p.x, p.y);
       }
     };
-    video.addEventListener("click", onTap);
+    if (!stopped) {
+      video.addEventListener("click", onTap);
+    }
+    starting = false;
 
     return {
       name: detector.name,
+      mode: want,
       canFocus,
-      stop() {
-        video.removeEventListener("click", onTap);
-        stop();
+      // ended is true when a track ended by itself, for example during the start.
+      get ended() {
+        return ended;
       },
+      stop,
       // run reads frames until stop. A read waits for the one before it, and
       // the enhanced reader also waits 150 ms between two reads.
       run(onCode) {

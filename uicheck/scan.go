@@ -65,6 +65,7 @@ const scanNetSpy = `
 		window.amasserGumArg = JSON.stringify(arg);
 		if (window.amasserDeny) throw new Error('Permission denied');
 		window.amasserGum++;
+		if (window.amasserGumDelay) await new Promise(r => setTimeout(r, window.amasserGumDelay));
 		const cv = document.createElement('canvas');
 		cv.width = window.amasserQR ? 640 : 64; cv.height = window.amasserQR ? 480 : 48;
 		const g = cv.getContext('2d');
@@ -80,7 +81,8 @@ const scanNetSpy = `
 			g.fillStyle = n++ % 2 ? '#fefefe' : '#fff'; g.fillRect(0, 0, 2, 2);
 		}, 100);
 		for (const t of st.getTracks()) {
-			t.addEventListener('ended', () => clearInterval(draw)); window.amasserTracks.push(t);
+			t.addEventListener('ended', () => { if (!window.amasserEndAtOpen) clearInterval(draw); }); window.amasserTracks.push(t);
+			if (window.amasserEndAtOpen) setTimeout(() => t.dispatchEvent(new Event('ended')), 0);
 			if (window.amasserCaps) {
 				t.getCapabilities = () => window.amasserCaps;
 				t.applyConstraints = async (c) => { (window.amasserApplied ||= []).push(JSON.stringify(c)); if (window.amasserApplyThrows) throw new Error('not supported'); };

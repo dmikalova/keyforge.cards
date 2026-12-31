@@ -1370,6 +1370,7 @@
         return;
       }
       starting = true;
+      let restart = false;
       try {
         const s = await globalThis.scanCamera.open({
           video,
@@ -1381,6 +1382,14 @@
           // A track that ends (the camera is taken, unplugged) ends the scan.
           onEnded: stopCamera,
         });
+        if (s.ended) {
+          // The camera was taken or unplugged while it started.
+          s.stop();
+          stopCamera();
+          note.textContent = "The camera stopped. Start it again.";
+          note.hidden = false;
+          return;
+        }
         if (document.hidden) {
           s.stop();
           note.hidden = true;
@@ -1394,12 +1403,19 @@
         focusHint.hidden = !s.canFocus;
         $("scan-camera-stop").focus();
         s.run(handle);
+        // The choice changed while the camera started: start again with it.
+        restart = s.mode !== scanner.value;
       } catch (err) {
         stopCamera();
         note.textContent = "The camera did not start: " + String(err.message || err);
         note.hidden = false;
       } finally {
         starting = false;
+      }
+      if (restart) {
+        restart = false;
+        stopCamera();
+        $("scan-camera").click();
       }
     });
     // A hidden tab or a closed page must not keep the camera on.

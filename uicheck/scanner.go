@@ -125,6 +125,39 @@ func (c *checker) amasserScanner() {
 	)
 	stop()
 
+	// The tap hint shows only where a tap does something: a single focus or a point of interest.
+	got = start(
+		`window.amasserApplied = []; window.amasserApplyThrows = false; window.amasserCaps = {focusMode: ['continuous']};`,
+	)
+	c.eval(
+		`document.getElementById('scan-video').dispatchEvent(new MouseEvent('click', {clientX: 50, clientY: 50, bubbles: true}))`,
+	)
+	c.wait(200 * time.Millisecond)
+	applied = c.eval(`window.amasserApplied.join(' ')`)
+	c.expect(
+		"a camera with only continuous focus shows no tap hint, and a tap changes nothing",
+		got == "Scanner: built-in | true" && !strings.Contains(applied, "single-shot") &&
+			!strings.Contains(applied, "pointsOfInterest"),
+		got+" / "+applied,
+	)
+	stop()
+
+	got = start(`window.amasserApplied = []; window.amasserCaps = {focusMode: ['single-shot']};`)
+	c.expect(
+		"a camera that can focus once shows the tap hint",
+		got == "Scanner: built-in | false",
+		got,
+	)
+	stop()
+
+	got = start(`window.amasserApplied = []; window.amasserCaps = {pointsOfInterest: {}};`)
+	c.expect(
+		"a camera with a point of interest shows the tap hint",
+		got == "Scanner: built-in | false",
+		got,
+	)
+	stop()
+
 	got = start(
 		`window.amasserApplied = []; window.amasserApplyThrows = false; window.amasserCaps = {};`,
 	)
@@ -207,4 +240,95 @@ func (c *checker) amasserScanner() {
 		got == "true | ended | true | 0",
 		got,
 	)
+
+	// A fresh page for the start and restart checks: the built-in reader of the fake.
+	if !c.open("/scan") {
+		return
+	}
+
+	c.wait(800 * time.Millisecond)
+
+	// A change of the reader while the camera runs starts it again with the other one: the first camera
+	// ends, and one loop reads, not two.
+	got = c.eval(`new Promise(r => {
+		const sel = document.getElementById('scan-scanner'), note = document.getElementById('scan-camera-note');
+		const pick = (v) => { sel.value = v; sel.dispatchEvent(new Event('change')); };
+		pick('builtin');
+		document.getElementById('scan-camera').click();
+		setTimeout(() => {
+			const first = window.amasserTracks.slice(-1)[0], before = note.textContent;
+			pick('enhanced');
+			const t0 = Date.now();
+			const wait = () => {
+				if (note.textContent === 'Scanner: enhanced' || Date.now() - t0 > 10000) {
+					let builtin = 0, enhanced = 0, frames = 0;
+					const od = BarcodeDetector.prototype.detect;
+					BarcodeDetector.prototype.detect = function () { builtin++; return od.apply(this, arguments); };
+					const oe = BarcodeDetectionAPI.BarcodeDetector.prototype.detect;
+					BarcodeDetectionAPI.BarcodeDetector.prototype.detect = function () { enhanced++; return oe.apply(this, arguments); };
+					const video = document.getElementById('scan-video');
+					const count = () => { frames++; video.requestVideoFrameCallback(count); };
+					video.requestVideoFrameCallback(count);
+					setTimeout(() => r([first.readyState, before, note.textContent, window.amasserGum, builtin, enhanced >= 3, enhanced <= frames + 2,
+						getComputedStyle(document.getElementById('scan-camera')).display].join(' | ')), 2000);
+				} else setTimeout(wait, 100);
+			};
+			wait();
+		}, 800);
+	})`)
+	c.expect(
+		"a change of the scanner while the camera runs restarts it: first track ended, one loop reads",
+		got == "ended | Scanner: built-in | Scanner: enhanced | 2 | 0 | true | true | none",
+		got,
+	)
+	stop()
+
+	// A track that ends while the camera starts leaves no camera on the screen, and the tap does nothing.
+	got = c.eval(`new Promise(r => {
+		const sel = document.getElementById('scan-scanner'), note = document.getElementById('scan-camera-note');
+		sel.value = 'builtin'; sel.dispatchEvent(new Event('change'));
+		window.amasserEndAtOpen = true; window.amasserApplied = []; window.amasserCaps = {focusMode: ['single-shot']};
+		document.getElementById('scan-camera').click();
+		setTimeout(() => {
+			window.amasserEndAtOpen = false;
+			const video = document.getElementById('scan-video');
+			video.dispatchEvent(new MouseEvent('click', {clientX: 50, clientY: 50, bubbles: true}));
+			setTimeout(() => {
+				delete window.amasserCaps;
+				r([getComputedStyle(document.getElementById('scan-stage')).display, getComputedStyle(document.getElementById('scan-camera')).display,
+					note.textContent, window.amasserTracks.slice(-1)[0].readyState, window.amasserApplied.length, video.srcObject === null].join(' | '));
+			}, 200);
+		}, 1000);
+	})`)
+	c.expect(
+		"a track that ends while the camera starts leaves the tile, a message, and no tap handler",
+		got == "none | flex | The camera stopped. Start it again. | ended | 0 | true",
+		got,
+	)
+
+	// A change of the scanner while the camera starts is not lost.
+	got = c.eval(`new Promise(r => {
+		const sel = document.getElementById('scan-scanner'), note = document.getElementById('scan-camera-note');
+		const pick = (v) => { sel.value = v; sel.dispatchEvent(new Event('change')); };
+		pick('builtin');
+		const gum = window.amasserGum, first = () => window.amasserTracks[window.amasserTracks.length - 1];
+		window.amasserGumDelay = 800;
+		document.getElementById('scan-camera').click();
+		const firstTrack = () => window.amasserTracks.find((t, i) => i === window.amasserTracks.length - 1);
+		setTimeout(() => {
+			pick('enhanced');
+			const t0 = Date.now();
+			const wait = () => {
+				if (note.textContent === 'Scanner: enhanced' || Date.now() - t0 > 12000) {
+					window.amasserGumDelay = 0;
+					r([window.amasserGum - gum, window.amasserTracks[window.amasserTracks.length - 2].readyState, note.textContent,
+						getComputedStyle(document.getElementById('scan-stage')).display !== 'none'].join(' | '));
+				} else setTimeout(wait, 100);
+			};
+			wait();
+		}, 150);
+	})`)
+	c.expect("a change of the scanner while the camera starts starts it again with the new one",
+		got == "2 | ended | Scanner: enhanced | true", got)
+	stop()
 }
