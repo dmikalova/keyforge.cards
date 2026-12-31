@@ -175,8 +175,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /og.webp", s.og)
 	mux.HandleFunc("GET /og.jpg", ogMoved)
 	for _, a := range kfui.Apps {
-		// The Discord bot page is a page of this site, not a redirect.
-		if a.ID != kfui.Landing && "/"+a.ID != web.DiscordBotPath {
+		// An app with a Path is a page of this site, such as /discord-bot, so it
+		// has its own route and no redirect.
+		if a.ID != kfui.Landing && a.IsSite() {
 			mux.Handle("GET /"+a.ID, appRedirect(a))
 		}
 	}

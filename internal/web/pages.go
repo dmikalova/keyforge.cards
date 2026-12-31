@@ -114,7 +114,8 @@ func websiteLD() templ.Component {
 	var parts []map[string]string
 
 	for _, a := range kfui.Apps {
-		if a.Group == "" {
+		// A page of this site (a Path) is not a site of the registry.
+		if a.Group == "" || !a.IsSite() {
 			continue
 		}
 
@@ -239,7 +240,7 @@ func DiscordBotPage(path string) layout.Page {
 		FullTitle:   "Discord Bot · keyforge.cards",
 		Description: "The KeyForge Discord bot: look up cards and decks in your server with /card, /deck and [card name], and add it to your server.",
 		Path:        path,
-		OG:          appOG(kfui.Landing, "Discord Bot · keyforge.cards"),
+		OG:          appOG("discord-bot", "Discord Bot · keyforge.cards"),
 	}
 }
 

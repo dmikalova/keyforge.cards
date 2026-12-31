@@ -22,6 +22,7 @@ func TestDiscordBotPage(t *testing.T) {
 		`<link rel="canonical" href="https://keyforge.cards/discord-bot">`,
 		`<meta property="og:url" content="https://keyforge.cards/discord-bot">`,
 		`<meta property="og:title" content="Discord Bot · keyforge.cards">`,
+		`<meta property="og:image" content="https://keyforge.cards/static/kfui/previews/discord-bot.webp?v=`,
 		`id="mk-header"`,
 		`<h1>Discord Bot</h1>`,
 		`href="https://bots.keyforge.cards/invite/keyforge"`,
@@ -44,5 +45,16 @@ func TestDiscordBotPage(t *testing.T) {
 func TestDiscordBotApexOnly(t *testing.T) {
 	if w := get(t, "amasser.keyforge.cards", "/discord-bot"); w.Code != http.StatusNotFound {
 		t.Errorf("amasser.keyforge.cards/discord-bot: %d", w.Code)
+	}
+}
+
+// The tile and link preview pictures of the bot are served like the other
+// previews.
+func TestDiscordBotPreviews(t *testing.T) {
+	for _, f := range []string{"discord-bot", "discord-bot-tile", "discord-bot-mask"} {
+		w := get(t, "keyforge.cards", "/static/kfui/previews/"+f+".webp")
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/webp" {
+			t.Errorf("%s: %d %s", f, w.Code, w.Header().Get("Content-Type"))
+		}
 	}
 }

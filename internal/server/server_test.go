@@ -155,14 +155,14 @@ func TestLandingPage(t *testing.T) {
 // The landing page groups the apps in the order of the registry.
 func TestLandingGroups(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
-	got := regexp.MustCompile(`data-app="([a-z]+)"`).FindAllStringSubmatch(page, -1)
+	got := regexp.MustCompile(`data-app="([a-z-]+)"`).FindAllStringSubmatch(page, -1)
 
 	var ids []string
 	for _, m := range got {
 		ids = append(ids, m[1])
 	}
 
-	want := "learn codex local decks gallery amasser keyfordle chains bingo"
+	want := "learn codex local decks gallery amasser discord-bot keyfordle chains bingo"
 	if strings.Join(ids, " ") != want {
 		t.Errorf("apps = %v, want %s", ids, want)
 	}
