@@ -38,6 +38,9 @@ not ask it. The check fails on a request to it, local or live.
   script (`static/js/amasser.js`). The page never sees a token: the
   extension gets its keyforge.cards token itself. The page has a noindex
   and is not in the sitemap. `mage ui:check` checks it with a fake bridge.
+- **The Discord bot page is on the apex host only.** `/discord-bot` has its own
+  route (the app registry entry of the same ID must not add a redirect) and is
+  in the sitemap.
 - **The legal pages cover every keyforge.cards site.** `/privacy` and
   `/terms` are on the apex host only. Keep the privacy policy true: change
   it in the same change as a new cookie, storage key or server data on any
@@ -60,7 +63,7 @@ not ask it. The check fails on a request to it, local or live.
 - **The crawler policy is shared.** The `robots` package of
   `github.com/dmikalova/mklv-ui` holds the policy. Change it there. Each
   host adds its own `Sitemap:` line.
-- **Each host has its own sitemap.** `/sitemap.xml` lists the one page of the
+- **Each host has its own sitemap.** `/sitemap.xml` lists the public pages of the
   host. It has no `lastmod`, because the service has no real content date.
   Do not add a fake date.
 - **Each page has one canonical link.** Use `web.Canonical`. The canonical

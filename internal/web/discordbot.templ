@@ -1,0 +1,79 @@
+package web
+
+import "github.com/dmikalova/mklv-ui/layout"
+
+// DiscordBot is the page of the KeyForge Discord bot: what it does, how to
+// add it and how to set it up.
+templ DiscordBot(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="legal">
+			<h1>Discord Bot</h1>
+			<p class="tagline">Look up KeyForge cards and decks without leaving Discord.</p>
+			<p>
+				<a class="bot-add" href={ templ.SafeURL(discordBotInvite) }>Add to Discord</a>
+			</p>
+			<h2>What it does</h2>
+			<ul>
+				<li>
+					<code>/card</code> shows a card image and links to its page in the
+					<a href="https://gallery.keyforge.cards">card gallery</a>. You can
+					also type <code>[card name]</code> in a message. The command has
+					options for house, type, set, rarity, trait, keyword, text, power,
+					armor and æmber, and a free gallery query. When several cards
+					match, the bot lists their names and shows a grid image of the
+					first 18.
+				</li>
+				<li>
+					<code>/deck</code> shows decks from
+					<a href="https://decks.keyforge.cards">decks.keyforge.cards</a>. You
+					can also type <code>d[deck name]</code> in a message. The deck
+					query has autocomplete.
+				</li>
+				<li><code>/settings</code> is for server admins. It turns the bracket lookups off, or sets the card language.</li>
+				<li><code>/help</code> lists the commands.</li>
+			</ul>
+			<p>A bracket matches from the start of a card title, not from the middle.</p>
+			<h2>Add it to your server</h2>
+			<p>
+				Use the button above, pick your server and approve the
+				permissions. The bot asks for these:
+			</p>
+			<div class="table-wrap fit">
+				<table>
+					<thead>
+						<tr><th scope="col">Permission</th><th scope="col">Why</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>View Channels</td><td>To see the channels where people look up cards</td></tr>
+						<tr><td>Send Messages</td><td>To answer in the channel</td></tr>
+						<tr><td>Send Messages in Threads</td><td>To answer in threads too</td></tr>
+						<tr><td>Embed Links</td><td>To show a card or a deck as an embed</td></tr>
+						<tr><td>Attach Files</td><td>To attach the card images and the grid image</td></tr>
+						<tr><td>Read Message History</td><td>To reply to the message that asked</td></tr>
+						<tr><td>Use Application Commands</td><td>To run <code>/card</code>, <code>/deck</code>, <code>/settings</code> and <code>/help</code></td></tr>
+					</tbody>
+				</table>
+			</div>
+			<h2>Set it up</h2>
+			<ol>
+				<li>Add the bot to your server.</li>
+				<li>Try <code>/card Anger</code>, or type <code>[Anger]</code> in a message.</li>
+				<li>Use <code>/settings</code> to set the card language or to turn the bracket lookups off.</li>
+			</ol>
+			<p>
+				The bracket lookups need the bot to read messages in that channel.
+				If <code>[Anger]</code> gets no answer, check that the bot can view
+				the channel.
+			</p>
+			<h2>Source code</h2>
+			<p>
+				The bot is open source:
+				<a href={ templ.SafeURL(discordBotSource) }>github.com/dmikalova/discord-bots</a>.
+				The <a href="/privacy">privacy policy</a> says what it keeps.
+			</p>
+			<p class="legal-links">
+				<a href="/">All KF Cards sites</a>
+			</p>
+		</main>
+	}
+}

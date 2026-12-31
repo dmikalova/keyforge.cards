@@ -49,7 +49,13 @@ func newSite(
 	page func(*layout.Site, layout.Page) templ.Component,
 	meta func(string) layout.Page,
 	og string,
+	more ...string,
 ) site {
+	urls := []sitemap.URL{{Loc: web.Canonical(host, "/")}}
+	for _, path := range more {
+		urls = append(urls, sitemap.URL{Loc: web.Canonical(host, path)})
+	}
+
 	return site{
 		host:  host,
 		frame: frame,
@@ -61,7 +67,7 @@ func newSite(
 			robots.Extra("Allow: /og.webp"),
 			robots.Sitemap("https://"+host+sitemap.Path),
 		),
-		sitemap: sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Canonical(host, "/")})),
+		sitemap: sitemap.Handler(sitemap.Static(urls...)),
 	}
 }
 
@@ -127,6 +133,7 @@ func (s *Server) setSites() {
 			},
 			web.LandingPage,
 			previewFile(kfui.Landing),
+			web.DiscordBotPath,
 		),
 		"amasser": newSite(
 			web.AmasserHost,
@@ -164,10 +171,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+web.AccountPath, s.account)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
+	mux.HandleFunc("GET "+web.DiscordBotPath, s.legal(web.DiscordBot, web.DiscordBotPage))
 	mux.HandleFunc("GET /og.webp", s.og)
 	mux.HandleFunc("GET /og.jpg", ogMoved)
 	for _, a := range kfui.Apps {
-		if a.ID != kfui.Landing {
+		// The Discord bot page is a page of this site, not a redirect.
+		if a.ID != kfui.Landing && "/"+a.ID != web.DiscordBotPath {
 			mux.Handle("GET /"+a.ID, appRedirect(a))
 		}
 	}
@@ -291,9 +300,9 @@ func (s *Server) serveRandomOG(w http.ResponseWriter, r *http.Request) {
 	s.randomOG.ServeHTTP(w, r)
 }
 
-// legal returns the handler of a legal page of the landing site. The
-// privacy policy and the terms of use cover every keyforge.cards site, so
-// only the apex host serves them. Another host gets its 404 page.
+// legal returns the handler of a static page of the landing site: the
+// privacy policy, the terms of use and the Discord bot page. Only the apex
+// host serves them. Another host gets its 404 page.
 func (s *Server) legal(
 	page func(*layout.Site, layout.Page) templ.Component,
 	meta func(string) layout.Page,

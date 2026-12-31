@@ -1144,13 +1144,14 @@ func (c *checker) accountPage() {
 	c.clearCookies()
 }
 
-// legalPages checks the privacy policy and the terms of use in dark and in
+// legalPages checks the privacy policy, the terms of use and the Discord bot page in dark and in
 // light: the heading, the date, the links between them, and no horizontal
 // scroll on a phone. The cookie table scrolls in its own box.
 func (c *checker) legalPages() {
-	for _, l := range []struct{ path, name, h1 string }{
-		{"/privacy", "privacy", "Privacy"},
-		{"/terms", "terms", "Terms of use"},
+	for _, l := range []struct{ path, name, h1, rest string }{
+		{"/privacy", "privacy", "Privacy", " | 2026-12-31 | /privacy /terms / | "},
+		{"/terms", "terms", "Terms of use", " | 2026-12-31 | /privacy /terms / | "},
+		{"/discord-bot", "discord-bot", "Discord Bot", " |  | / | "},
 	} {
 		for _, mode := range []string{"dark", "light"} {
 			c.clearCookies()
@@ -1167,7 +1168,7 @@ func (c *checker) legalPages() {
 				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
 				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
-			want := l.h1 + " | 2026-12-31 | /privacy /terms / | " + mode
+			want := l.h1 + l.rest + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
 
 			if c.w.mobile {

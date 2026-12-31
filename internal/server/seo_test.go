@@ -50,7 +50,7 @@ func TestCanonicalNotFound(t *testing.T) {
 	}
 }
 
-// Each host serves its own sitemap with its one page.
+// Each host serves its own sitemap with its public pages.
 func TestSitemap(t *testing.T) {
 	for host, prod := range canonicalHosts {
 		w := get(t, host, "/sitemap.xml")
@@ -81,7 +81,12 @@ func TestSitemap(t *testing.T) {
 			}
 		}
 
-		if want := []string{"https://" + prod + "/"}; !slices.Equal(locs, want) {
+		want := []string{"https://" + prod + "/"}
+		if prod == "keyforge.cards" {
+			want = append(want, "https://keyforge.cards/discord-bot")
+		}
+
+		if !slices.Equal(locs, want) {
 			t.Errorf("%s/sitemap.xml: %v, want %v", host, locs, want)
 		}
 	}

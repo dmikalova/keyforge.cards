@@ -224,6 +224,25 @@ func TermsPage(path string) layout.Page {
 	}
 }
 
+// DiscordBotPath is the page of the KeyForge Discord bot on keyforge.cards.
+const DiscordBotPath = "/discord-bot"
+
+// Where the Discord bot is added from and where its code is.
+const (
+	discordBotInvite = "https://bots.keyforge.cards/invite/keyforge"
+	discordBotSource = "https://github.com/dmikalova/discord-bots"
+)
+
+// DiscordBotPage is what the Discord bot page adds to the frame.
+func DiscordBotPage(path string) layout.Page {
+	return layout.Page{
+		FullTitle:   "Discord Bot · keyforge.cards",
+		Description: "The KeyForge Discord bot: look up cards and decks in your server with /card, /deck and [card name], and add it to your server.",
+		Path:        path,
+		OG:          appOG(kfui.Landing, "Discord Bot · keyforge.cards"),
+	}
+}
+
 // localGroupsURL is the local groups page of Learn, and mapImage is the
 // picture of its tile on the landing page.
 const localGroupsURL = "https://learn.keyforge.cards/local"
