@@ -595,7 +595,8 @@
   // next to it, and undoes that when DoK lets the account use it again.
   const markRefused = (input, refused) => {
     const label = input.closest("label");
-    input.disabled = refused;
+    // A box that is still ticked stays usable, so the person can untick it.
+    input.disabled = refused && !input.checked;
     if (!label) {
       return;
     }
@@ -766,13 +767,22 @@
     for (const input of $("amasser-mapping").querySelectorAll("input[data-target]")) {
       (mapping[input.dataset.target] ||= []).push(...(input.checked ? [input.dataset.mv] : []));
     }
-    s.off = [...$("amasser-accounts").querySelectorAll("input[data-off]")]
-      .filter((input) => !input.checked)
-      .map((input) => input.dataset.off);
+    // An account that the extension hides (its site is unused) has no input,
+    // and keeps its entries.
+    const shown = new Set(state.accounts.map((a) => `${a.site}:${a.id}`));
+    s.off = [
+      ...(state.settings.off || []).filter((key) => !shown.has(key)),
+      ...[...$("amasser-accounts").querySelectorAll("input[data-off]")]
+        .filter((input) => !input.checked)
+        .map((input) => input.dataset.off),
+    ];
     const mvCount = state.accounts.filter((a) => a.site === "mv").length;
-    s.mapping = Object.fromEntries(
-      Object.entries(mapping).filter(([, ids]) => ids.length < mvCount),
-    );
+    s.mapping = {
+      ...Object.fromEntries(
+        Object.entries(state.settings.mapping || {}).filter(([key]) => !shown.has(key)),
+      ),
+      ...Object.fromEntries(Object.entries(mapping).filter(([, ids]) => ids.length < mvCount)),
+    };
     return s;
   };
 

@@ -665,8 +665,8 @@ func amasserAccess(c *checker) {
 		r([n.disabled, !!n.closest('label').querySelector('.warn-mark'),
 			t.disabled, !!t.closest('label').querySelector('.warn-mark')].join(' '));
 	}, 500))`)
-	c.expect("a refused DoK option is grayed out with a warning sign",
-		got == "true true false false", got)
+	c.expect("a refused DoK option has a warning sign, and is grayed out only when unticked",
+		got == "false true false false", got)
 	c.dropScript()
 }
 
