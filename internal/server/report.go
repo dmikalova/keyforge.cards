@@ -31,6 +31,8 @@ const (
 	// made-up reports cannot grow the memory.
 	reportMaxKinds    = 200
 	reportDeckSamples = 5
+	reportMaxMs       = 600_000
+	reportMaxTries    = 99
 )
 
 var (
@@ -71,6 +73,9 @@ type reportError struct {
 	Status  *int   `json:"status,omitempty"`
 	Route   string `json:"route,omitempty"`
 	Deck    string `json:"deck,omitempty"`
+	// Ms is the time of the request with all its tries, and Tries the calls of it.
+	Ms    *int `json:"ms,omitempty"`
+	Tries *int `json:"tries,omitempty"`
 }
 
 // valid checks each field against its fixed form, so a report can carry
@@ -102,6 +107,8 @@ func (e reportError) valid() bool {
 		e.Status == nil || (*e.Status >= 0 && *e.Status < 600),
 		e.Route == "" || reportRoute.MatchString(e.Route),
 		e.Deck == "" || reportDeck.MatchString(e.Deck),
+		e.Ms == nil || (*e.Ms >= 0 && *e.Ms <= reportMaxMs),
+		e.Tries == nil || (*e.Tries >= 1 && *e.Tries <= reportMaxTries),
 	}
 	for _, ok := range checks {
 		if !ok {
@@ -141,6 +148,14 @@ func (e reportError) line() string {
 
 	if e.Route != "" {
 		parts = append(parts, "`"+e.Route+"`")
+	}
+
+	if e.Tries != nil && *e.Tries > 1 {
+		parts = append(parts, strconv.Itoa(*e.Tries)+" tries")
+	}
+
+	if e.Ms != nil {
+		parts = append(parts, fmt.Sprintf("%.1f s", float64(*e.Ms)/1000))
 	}
 
 	return strings.Join(parts, " · ")

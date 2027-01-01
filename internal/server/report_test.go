@@ -113,3 +113,31 @@ func TestReportRefusesOtherFields(t *testing.T) {
 		t.Fatalf("a refused report posted: %+v", sender.got)
 	}
 }
+
+func TestReportShowsTriesAndTime(t *testing.T) {
+	t.Parallel()
+
+	sender := &fakeSender{}
+	r := NewReports(sender, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	body := `{"version":"2.4.0","browser":"chrome","errors":[{"site":"kfc","step":"settings",` +
+		`"kind":"http","status":503,"route":"decks.keyforge.cards/api/amasser/settings",` +
+		`"ms":5018,"tries":3}]}`
+	if code := postReport(t, r, body); code != http.StatusNoContent {
+		t.Fatalf("status %d, want 204", code)
+	}
+
+	if got := sender.got[0].Body; !strings.Contains(
+		got,
+		"HTTP 503 · `decks.keyforge.cards/api/amasser/settings` · 3 tries · 5.0 s",
+	) {
+		t.Errorf("body %q lacks the tries and the time", got)
+	}
+
+	for _, bad := range []string{`"ms":-1`, `"ms":600001`, `"tries":0`, `"tries":100`} {
+		b := `{"version":"2.4.0","browser":"chrome","errors":[{"site":"mv",` + bad + `}]}`
+		if code := postReport(t, r, b); code != http.StatusBadRequest {
+			t.Errorf("status %d for %s, want 400", code, bad)
+		}
+	}
+}
