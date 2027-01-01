@@ -168,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /settings", s.amasserSettingsMoved)
 	mux.HandleFunc("GET /sync", s.amasserSettings)
 	mux.HandleFunc("GET /scan", s.amasserScan)
+	mux.HandleFunc("GET /import", s.amasserImport)
 	mux.HandleFunc("GET "+web.AccountPath, s.account)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
@@ -359,6 +360,26 @@ func (s *Server) amasserScan(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 
 	if err := web.AmasserScan(site.frame, web.AmasserScanPage()).
+		Render(r.Context(), w); err != nil {
+		s.log.Warn("render the page", "error", err)
+	}
+}
+
+// amasserImport serves the import page of the Amasser extension on the
+// Amasser host. Another host gets its 404 page. The page keeps nothing: the
+// file goes to the extension.
+func (s *Server) amasserImport(w http.ResponseWriter, r *http.Request) {
+	site := s.siteOf(r)
+	if site.host != web.AmasserHost {
+		s.notFound().ServeHTTP(w, r)
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+
+	if err := web.AmasserImport(site.frame, web.AmasserImportPage()).
 		Render(r.Context(), w); err != nil {
 		s.log.Warn("render the page", "error", err)
 	}

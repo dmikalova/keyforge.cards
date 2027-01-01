@@ -931,3 +931,111 @@ html.amasser-syncing .amasser-glow {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/* The import page: the notice without the extension, the form and the preview. */
+#import-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+#import-missing[hidden],
+#import-app [hidden] {
+  display: none;
+}
+
+#import-missing p {
+  margin: 0;
+}
+
+.import-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 1rem 0;
+}
+
+.import-field label {
+  font-weight: 600;
+}
+
+.import-error {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--error);
+  border-radius: 10px;
+  color: var(--error);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The warning that the import replaces text: before the table, and plain to see. */
+.import-warn {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--error);
+  border-radius: 10px;
+  background: var(--surface-container);
+  font-weight: 600;
+}
+
+.import-counts {
+  margin: 0.5rem 0;
+}
+
+.import-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.import-table th,
+.import-table td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--outline-variant);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.import-progress {
+  margin-top: 1.25rem;
+}
+
+.import-progress progress {
+  display: block;
+  width: 100%;
+}
+
+.import-progress details {
+  margin-top: 0.75rem;
+}
+
+.import-progress summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+#import-app .table-wrap {
+  overflow-x: auto;
+}
+
+#import-file {
+  min-height: 2.5rem;
+  max-width: 100%;
+  font: inherit;
+}
+
+/* A header word does not break in the middle; a long name in a cell does. */
+.import-table th {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.import-table th,
+.import-table td {
+  padding: 0.35rem 0.4rem;
+}
+
+.import-table {
+  margin-bottom: 0.75rem;
+}

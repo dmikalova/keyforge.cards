@@ -243,7 +243,7 @@ func (c *checker) amasserScan() {
 			document.getElementById('scan-app') === null].join(' | ')`,
 		)
 		c.expect("the sync page marks Sync in the navigation and sends no scan message",
-			got == "Sync:page,Scan:- | 0 | true", got)
+			got == "Sync:page,Scan:-,Import:- | 0 | true", got)
 		c.shot("sync-nav")
 	}
 
@@ -401,7 +401,7 @@ func (c *checker) amasserScan() {
 	}, 500))`)
 	c.expect(
 		"the scan page marks Scan in the navigation, sits beside or under it, and asks only for the scan and the state",
-		got == "Sync:-,Scan:page | Amasser | true | true | GET_STATE | false",
+		got == "Sync:-,Scan:page,Import:- | Amasser | true | true | GET_STATE | false",
 		got,
 	)
 	c.shot("scan-page")

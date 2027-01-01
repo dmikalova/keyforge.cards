@@ -350,15 +350,16 @@ func TestAmasserSettingsPage(t *testing.T) {
 
 	// Each part marks itself in the navigation.
 	for path, want := range map[string]string{
-		"/sync": `<a href="/sync" aria-current="page">Sync</a>`,
-		"/scan": `<a href="/scan" aria-current="page">Scan</a>`,
+		"/sync":   `<a href="/sync" aria-current="page">Sync</a>`,
+		"/scan":   `<a href="/scan" aria-current="page">Scan</a>`,
+		"/import": `<a href="/import" aria-current="page">Import</a>`,
 	} {
 		if !bytes.Contains(get(t, "amasser.keyforge.cards", path).Body.Bytes(), []byte(want)) {
 			t.Errorf("%s does not mark its entry: %s", path, want)
 		}
 	}
 
-	for _, path := range []string{"/settings", "/sync", "/scan"} {
+	for _, path := range []string{"/settings", "/sync", "/scan", "/import"} {
 		if w := get(t, "keyforge.cards", path); w.Code != http.StatusNotFound {
 			t.Errorf("%s on the landing host: %d", path, w.Code)
 		}
@@ -369,6 +370,26 @@ func TestAmasserSettingsPage(t *testing.T) {
 		[]byte("/sync"),
 	) {
 		t.Error("the sitemap lists the sync page")
+	}
+
+	// The import page is noindex, has its own canonical link, and is not in the sitemap.
+	imp := get(t, "amasser.keyforge.cards", "/import")
+	if imp.Code != http.StatusOK ||
+		!bytes.Contains(
+			imp.Body.Bytes(),
+			[]byte(`<link rel="canonical" href="https://amasser.keyforge.cards/import">`),
+		) ||
+		!bytes.Contains(imp.Body.Bytes(), []byte(`<meta name="robots" content="noindex`)) ||
+		!bytes.Contains(imp.Body.Bytes(), []byte(`id="import-app"`)) ||
+		!bytes.Contains(imp.Body.Bytes(), []byte(`href="https://jtrussell.me/the-archivist/"`)) {
+		t.Errorf("import page: %d", imp.Code)
+	}
+
+	if bytes.Contains(
+		get(t, "amasser.keyforge.cards", "/sitemap.xml").Body.Bytes(),
+		[]byte("/import"),
+	) {
+		t.Error("the sitemap lists the import page")
 	}
 }
 

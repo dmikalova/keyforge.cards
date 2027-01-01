@@ -200,6 +200,13 @@ templ amasserNav(active string) {
 					<a href="/scan">Scan</a>
 				}
 			</li>
+			<li>
+				if active == "import" {
+					<a href="/import" aria-current="page">Import</a>
+				} else {
+					<a href="/import">Import</a>
+				}
+			</li>
 		</ul>
 	</nav>
 }
@@ -360,6 +367,93 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 			</p>
 			<ul id="amasser-clones" class="clones"></ul>
 		</section>
+				</div>
+			</div>
+		</main>
+	}
+}
+
+// AmasserImport is the import page of Amasser at /import: the locations of
+// The Archivist, from its CSV export. The file is read in the browser (import.js)
+// and goes only to the extension. Without the capability "import-archivist"
+// the page says how to get Amasser.
+templ AmasserImport(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="amasser amasser-settings amasser-app">
+			<div class="amasser-glow" aria-hidden="true"></div>
+			<h1 class="mk-sr">Amasser</h1>
+			@amasserNav("import")
+			<div class="amasser-body">
+				<div id="import-missing" class="notice" role="status">
+					<p>Looking for the Amasser extension…</p>
+				</div>
+				<div class="settings">
+					<section id="import-app" aria-labelledby="import-h" hidden>
+						<h2 id="import-h">Import from The Archivist</h2>
+						<p>
+							<a href="https://jtrussell.me/the-archivist/" target="_blank" rel="noopener">The Archivist</a>
+							is a deck scanner by jtrussell. If you filed your decks with it, this page copies
+							their locations to your decks here. In The Archivist, open Settings, then Export,
+							then Export All Scans (CSV), and choose that file below.
+						</p>
+						<p class="hint">
+							The file is read in your browser and goes only to the Amasser extension, never to a server.
+							The biggest file is 5 MB.
+						</p>
+						<div class="import-field">
+							<label for="import-file">Export file (.csv)</label>
+							<input id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-error"/>
+						</div>
+						<div class="import-field">
+							<label for="import-sep">Between the label and the position</label>
+							<select id="import-sep">
+								<option value="space">Space (A1 5)</option>
+								<option value="dash">Dash (A1-5)</option>
+								<option value="none">None (A15)</option>
+							</select>
+						</div>
+						<p id="import-error" class="import-error" role="alert" hidden></p>
+						<div id="import-preview" hidden>
+							<h3 id="import-h-preview">Preview</h3>
+							<p id="import-notice" class="notice import-warn"></p>
+							<p id="import-counts" class="import-counts"></p>
+							<div class="table-wrap">
+								<table class="import-table" aria-labelledby="import-h-preview">
+									<thead>
+										<tr>
+											<th scope="col">Label</th>
+											<th scope="col">Position</th>
+											<th scope="col">Deck</th>
+											<th scope="col">Location</th>
+										</tr>
+									</thead>
+									<tbody id="import-rows"></tbody>
+								</table>
+							</div>
+						</div>
+						<p><button type="button" id="import-start" class="button" disabled>Start the import</button></p>
+						<div id="import-progress" class="import-progress" hidden>
+							<h3 id="import-h-progress" tabindex="-1">Import</h3>
+							<progress id="import-bar" max="100" value="0" aria-labelledby="import-h-progress"></progress>
+							<p id="import-state" role="status"></p>
+							<p><button type="button" id="import-cancel" class="button small secondary danger">Cancel</button></p>
+							<details id="import-skipped" hidden>
+								<summary id="import-skipped-summary"></summary>
+								<div class="table-wrap">
+									<table class="import-table">
+										<thead>
+											<tr>
+												<th scope="col">Deck</th>
+												<th scope="col">Location</th>
+												<th scope="col">Reason</th>
+											</tr>
+										</thead>
+										<tbody id="import-skipped-rows"></tbody>
+									</table>
+								</div>
+							</details>
+						</div>
+					</section>
 				</div>
 			</div>
 		</main>

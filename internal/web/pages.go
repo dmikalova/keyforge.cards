@@ -63,6 +63,18 @@ func AmasserSettingsPage() layout.Page {
 	}
 }
 
+// AmasserImportPage is what the import page of Amasser (/import) adds to the
+// frame. The page works only with the extension, so search engines leave it
+// out.
+func AmasserImportPage() layout.Page {
+	return layout.Page{
+		FullTitle: "Import · Amasser · keyforge.cards",
+		Path:      "/import",
+		OG:        appOG(kfui.Amasser, "Import locations"),
+		NoIndex:   true,
+	}
+}
+
 // The files of the enhanced camera scanner: the barcode-detector script and
 // the zxing-wasm reader that it loads, on this site (see VENDOR.md in
 // static/js/vendor). The names carry the versions.

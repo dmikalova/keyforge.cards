@@ -589,6 +589,7 @@ func (c *checker) amasserSettings() {
 	c.amasserMVTarget()
 	c.amasserEnhancedFallback()
 	c.amasserMVOrder()
+	c.amasserImport()
 }
 
 // amasserAccess checks the account list: one card for each account, the

@@ -66,7 +66,9 @@
           return;
         }
         done();
-        if (d.result && d.result.error) {
+        // A string is an error of the extension. The import answers {ok: false, error: {line, message}}
+        // for a bad file: that is an answer, for the page to show.
+        if (d.result && typeof d.result.error === "string" && d.result.error) {
           reject(new Error(d.result.error));
         } else {
           resolve(d.result);
