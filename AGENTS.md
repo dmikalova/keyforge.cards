@@ -40,7 +40,10 @@ not ask it. The check fails on a request to it, local or live.
   and is not in the sitemap. `mage ui:check` checks it with a fake bridge.
 - **The Discord bot page is on the apex host only.** `/discord-bot` has its own
   route (a keyforge-ui app with a `Path` gets no redirect, see `IsSite`) and is
-  in the sitemap.
+  in the sitemap. The landing page has no tile for it: the last section,
+  "More tools", links to it from its keyforge-ui app with the Discord logo
+  (`static/img/discord.svg`, its color is in the file, not in the CSS). The
+  section is for everyone. Only its Admin link needs the admin role.
 - **The legal pages cover every keyforge.cards site.** `/privacy` and
   `/terms` are on the apex host only. Keep the privacy policy true: change
   it in the same change as a new cookie, storage key or server data on any

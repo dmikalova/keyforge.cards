@@ -108,6 +108,11 @@ func TestLandingPage(t *testing.T) {
 		seed := pageSeed(t, page)
 
 		for _, a := range kfui.Apps[1:] {
+			// The Discord bot has no tile: More tools links to it.
+			if !a.IsSite() {
+				continue
+			}
+
 			if u, ok := a.RandomDecklist(seed); ok {
 				want = append(
 					want,
@@ -162,7 +167,7 @@ func TestLandingGroups(t *testing.T) {
 		ids = append(ids, m[1])
 	}
 
-	want := "learn codex local decks gallery amasser discord-bot keyfordle chains bingo"
+	want := "learn codex local decks gallery amasser keyfordle chains bingo"
 	if strings.Join(ids, " ") != want {
 		t.Errorf("apps = %v, want %s", ids, want)
 	}
@@ -713,29 +718,48 @@ func TestCommunityOneList(t *testing.T) {
 	}
 }
 
-// TestInternalSitesByRole checks that the internal section and its links
-// start hidden, and that the account script of mklv-ui can show them by role.
-func TestInternalSitesByRole(t *testing.T) {
+// TestMoreToolsSection checks that the last section is for everyone, that it
+// links to the Discord bot from its keyforge-ui app with the Discord icon, and
+// that only the Admin link starts hidden for the admin role.
+func TestMoreToolsSection(t *testing.T) {
 	page := get(t, "keyforge.cards", "/").Body.String()
 
-	const open = `<section class="group group-internal" aria-labelledby="internal" ` +
-		`data-mk-role="admin" hidden>`
+	const open = `<section class="group group-more-tools" aria-labelledby="more-tools">`
 
 	start := strings.Index(page, open)
 	if start < 0 {
-		t.Fatal("the internal section is not hidden for the admins")
+		t.Fatal("the More tools section is missing, or it is hidden")
+	}
+
+	if !strings.Contains(page, `<h2 id="more-tools">More tools</h2>`) {
+		t.Error("the section has no More tools heading")
 	}
 
 	section, _, _ := strings.Cut(page[start:], "</section>")
 
-	if strings.Count(section, `<li data-mk-role="admin" hidden>`) != 1 ||
-		!strings.Contains(section, `href="https://admin.keyforge.cards"`) {
-		t.Error("the internal section does not hold only the hidden Admin link")
+	bot, _ := kfui.AppByID("discord-bot")
+
+	for _, want := range []string{
+		`<a class="community-link" href="` + bot.URL() + `">`,
+		`<span class="app-name">` + bot.Name + `</span>`,
+		`<span class="app-desc">` + bot.Description + `</span>`,
+		`src="/static/img/discord.svg?v=`,
+		`<li data-mk-role="admin" hidden>`,
+		`href="https://admin.keyforge.cards"`,
+	} {
+		if !strings.Contains(section, want) {
+			t.Errorf("the More tools section has no %q", want)
+		}
 	}
 
-	// Codex is an app of the Learn group, not an internal site.
-	if strings.Contains(section, "codex.keyforge.cards") {
-		t.Error("the internal section links to Codex")
+	if strings.Count(section, "data-mk-role") != 1 || strings.Count(section, "<li") != 2 {
+		t.Error("only the Admin link of the More tools section should have a role")
+	}
+
+	// The bot is not a tile, and Codex is an app of the Learn group.
+	if strings.Contains(page, `data-app="discord-bot"`) ||
+		strings.Contains(section, "codex.keyforge.cards") {
+		t.Error("the bot has a tile, or the section links to Codex")
 	}
 }
 

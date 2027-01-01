@@ -296,19 +296,19 @@ func (c *checker) run() {
 // landingContent checks the groups, the apps and the square previews.
 func landingContent(c *checker) {
 	got := c.eval(`(() => {
-		// The internal sites stay hidden from a reader who is not signed in.
+		// The Admin link stays hidden from a reader without the admin role.
 		const shown = '.group:not([hidden]) ';
 		const groups = [...document.querySelectorAll(shown + 'h2')].map(h => h.textContent).join('|');
 		const apps = [...document.querySelectorAll(shown + 'a.app .app-text .mk-sr')].map(e => e.textContent).join('|');
 		const descs = [...document.querySelectorAll(shown + 'a.app .app-desc')].filter(e => e.textContent.length > 10).length;
-		const community = document.querySelectorAll(shown + '.community a.community-link').length;
+		const community = document.querySelectorAll(shown + '.community li:not([hidden]) a.community-link').length;
 		const local = document.querySelector('.group-learn .group-more a') ? 1 : 0;
-		const internal = document.querySelector('.group-internal')?.hidden ? 'internal hidden' : 'internal shown';
-		return groups + ' / ' + apps + ' / ' + descs + ' / ' + community + ' ' + local + ' / ' + internal;
+		const more = [...document.querySelectorAll('.group-more-tools li')].map(li => (li.hidden ? '-' : '+') + li.querySelector('.app-name').textContent).join(' ');
+		return groups + ' / ' + apps + ' / ' + descs + ' / ' + community + ' ' + local + ' / ' + more;
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources / Learn|Codex|Local groups|Decks|Gallery|Amasser|Discord Bot|KeyFordle|Chains|Bingo / 10 / 13 0 / internal hidden",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources|More tools / Learn|Codex|Local groups|Decks|Gallery|Amasser|KeyFordle|Chains|Bingo / 9 / 14 0 / +Discord Bot -Admin",
 		got,
 	)
 
@@ -324,7 +324,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"each app has a square tile that does not clip, and the first one loaded",
-		square == "10 0",
+		square == "9 0",
 		square,
 	)
 
@@ -356,18 +356,22 @@ func landingContent(c *checker) {
 
 	// Each community link has the icon of its site, loaded, in a squircle.
 	icons := c.eval(`(() => {
-		// A lazy icon in the hidden internal section never loads.
-		const ls = [...document.querySelectorAll('.group:not([hidden]) .community a.community-link')];
+		// A lazy icon of the hidden Admin link never loads.
+		const ls = [...document.querySelectorAll('.group:not([hidden]) .community li:not([hidden]) a.community-link')];
 		ls.at(-1)?.scrollIntoView({block: 'center'});
 		return Promise.all(ls.map(l => new Promise(res => { const i = l.querySelector('img.site-icon'); if (!i) return res(l.textContent.trim() + ': no icon');
 			const done = () => { const r = i.getBoundingClientRect(); res(i.naturalWidth > 0 && Math.abs(r.width - r.height) < 1 && r.width >= 32 && getComputedStyle(i).borderRadius === '28%' ? 'ok' : i.src + ': ' + i.naturalWidth + ' ' + r.width); };
 			if (i.complete) done(); else { i.addEventListener('load', done); i.addEventListener('error', done); } }))).then(a => a.filter(s => s !== 'ok').join(' | ') || 'ok ' + a.length);
 	})()`)
-	c.expect("each community link has its site icon in a squircle", icons == "ok 13", icons)
+	c.expect(
+		"each community link and the Discord Bot link has its icon in a squircle",
+		icons == "ok 14",
+		icons,
+	)
 
 	// Each community description fits in two lines.
 	lines := c.eval(
-		`(() => [...document.querySelectorAll('.group:not([hidden]) .community .app-desc')]
+		`(() => [...document.querySelectorAll('.group:not([hidden]) .community li:not([hidden]) .app-desc')]
 		.filter(d => d.scrollHeight > d.clientHeight + 1)
 		.map(d => d.textContent).join(' | ') || 'ok')()`,
 	)

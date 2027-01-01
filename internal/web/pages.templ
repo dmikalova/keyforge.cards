@@ -1,6 +1,8 @@
 package web
 
 import (
+	"strings"
+
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -26,19 +28,21 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 					<h2 id={ groupID(g) }>{ groupHeading(g) }</h2>
 					<ul class="apps">
 						for _, a := range kfui.InGroup(g) {
-							<li>
-								<a class="app" href={ templ.SafeURL(a.URL()) } data-app={ a.ID }>
-									if fan := fanCards(a, seed, cards); fan != nil {
-										@cardFan(a, gi == 0, fan)
-									} else {
-										@preview(s, a, gi == 0, seed)
-									}
-									<span class="app-text">
-										<span class="mk-sr">{ a.Name }</span>
-										<span class="app-desc">{ a.Description }</span>
-									</span>
-								</a>
-							</li>
+							if a.IsSite() {
+								<li>
+									<a class="app" href={ templ.SafeURL(a.URL()) } data-app={ a.ID }>
+										if fan := fanCards(a, seed, cards); fan != nil {
+											@cardFan(a, gi == 0, fan)
+										} else {
+											@preview(s, a, gi == 0, seed)
+										}
+										<span class="app-text">
+											<span class="mk-sr">{ a.Name }</span>
+											<span class="app-desc">{ a.Description }</span>
+										</span>
+									</a>
+								</li>
+							}
 						}
 						if g == kfui.GroupLearn {
 							@localTile(gi == 0)
@@ -47,7 +51,7 @@ templ landing(s *layout.Site, p layout.Page, seed int, cards func(seed int) []st
 				</section>
 			}
 			@community()
-			@internal()
+			@moreTools(s)
 		</main>
 	}
 }
@@ -634,34 +638,52 @@ templ localTile(first bool) {
 	</li>
 }
 
-// internalLink is one internal page of keyforge.cards: a page for the
-// admins and the rulings team, not for the players.
-type internalLink struct {
-	Name, URL, Description string
-	// Roles are the roles that see the link, for mklv-ui data-mk-role.
+// moreLink is one link of the last section of the landing page. Icon is a
+// static file, or a path that starts with a slash.
+type moreLink struct {
+	Name, URL, Description, Icon string
+	// Roles are the roles that see the link, for mklv-ui data-mk-role. With
+	// none, everyone sees it.
 	Roles string
 }
 
-// internalLinks are the internal pages at the end of the landing page.
-var internalLinks = []internalLink{
-	{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "admin"},
+// moreLinks are the links of the last section: the Discord bot, a public page
+// of this site without a tile, and the Admin site. The bot link reads the
+// keyforge-ui app, so its name, line and URL follow the registry.
+func moreLinks() []moreLink {
+	var ls []moreLink
+
+	if bot, ok := kfui.AppByID("discord-bot"); ok {
+		ls = append(ls, moreLink{bot.Name, bot.URL(), bot.Description, "img/discord.svg", ""})
+	}
+
+	return append(ls, moreLink{
+		"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "/favicon.svg", "admin",
+	})
 }
 
-// internalRoles see the section: each person who sees one of its links.
-const internalRoles = "admin"
+// moreIcon is the URL of the icon of a link.
+func moreIcon(s *layout.Site, icon string) string {
+	if strings.HasPrefix(icon, "/") {
+		return icon
+	}
 
-// internal is the section of the internal pages. The landing page is
-// cached for every reader, so the section and each link start hidden. The
-// account script of mklv-ui shows each [data-mk-role] element to a person
-// with one of its roles. Each page checks the sign-in itself.
-templ internal() {
-	<section class="group group-internal" aria-labelledby="internal" data-mk-role={ internalRoles } hidden>
-		<h2 id="internal">Internal sites</h2>
-		<ul class="community community-internal">
-			for _, l := range internalLinks {
-				<li data-mk-role={ l.Roles } hidden>
+	return s.Files.Asset(icon)
+}
+
+// moreTools is the last section of the landing page. Everyone sees it,
+// because the Discord bot is public. The landing page is cached for every
+// reader, so a link with a role starts hidden. The account script of mklv-ui
+// shows each [data-mk-role] element to a person with one of its roles. Each
+// page checks the sign-in itself.
+templ moreTools(s *layout.Site) {
+	<section class="group group-more-tools" aria-labelledby="more-tools">
+		<h2 id="more-tools">More tools</h2>
+		<ul class="community community-more">
+			for _, l := range moreLinks() {
+				<li if l.Roles != "" { data-mk-role={ l.Roles } hidden }>
 					<a class="community-link" href={ templ.SafeURL(l.URL) }>
-						<img class="site-icon" src="/favicon.svg" width="48" height="48" alt="" decoding="async" loading="lazy"/>
+						<img class="site-icon" src={ moreIcon(s, l.Icon) } width="48" height="48" alt="" decoding="async" loading="lazy"/>
 						<span class="community-text">
 							<span class="app-name">{ l.Name }</span>
 							<span class="app-desc">{ l.Description }</span>
