@@ -21,14 +21,14 @@ const importHandler = `
 				if (/BADFILE/.test(text)) { reply({ok: false, error: {line: 3, message: 'the column deck_name is missing'}}); return; }
 				const rows = text.split('\n').filter(Boolean).slice(1).map(l => l.split(','));
 				if (t === 'IMPORT_ARCHIVIST_PARSE') {
-					const first = rows.slice(0, 5).map(c => ({label: c[0], position: c[1], deckName: c[2], location: c[0] + join + c[1]}));
+					const first = rows.slice(0, 5).map((c, i) => ({label: c[0], position: c[1], deckName: c[2], location: c[0] + join + c[1], problem: /LONGLOC/.test(text) && i === 0 ? 'The location is longer than 32 characters' : ''}));
 					reply({ok: true, preview: {rows: rows.length, decks: rows.length - 1, clones: 1, byCode: 2, unusable: 1, first, overwrites: true,
-						notice: 'This replaces the Location text of every deck in the file, including text you typed yourself.'}},
+						invalid: /LONGLOC/.test(text) ? 1 : 0, notice: 'The import overwrites the Location text of every deck in the file, also a text that you edited by hand.'}},
 						d.request.separator === 'none' && window.amasserSlowNone ? 600 : 0);
 					return;
 				}
 				Object.assign(job, {state: /NEWER/.test(text) ? 'needs-newer' : /ERRJOB/.test(text) ? 'error' : 'running', total: /KEEPGOING/.test(text) ? 100 : 4,
-					applied: 0, pending: 4, skipped: 0, skippedList: [], message: /ERRJOB/.test(text) ? 'boom' : '', skip: /SKIPME/.test(text)});
+					applied: 0, pending: 4, skipped: 0, skippedList: [], message: /ERRJOB/.test(text) ? 'boom' : '', skip: /SKIPME|SKIPMANY/.test(text), many: /SKIPMANY/.test(text)});
 				window.amasserPolls = 0;
 				reply({ok: true, status: {...job}});
 				return;
@@ -39,14 +39,14 @@ const importHandler = `
 					job.applied += job.total === 100 ? 1 : 2;
 					if (job.applied >= job.total) {
 						job.state = 'done';
-						if (job.skip) { job.applied = job.total - 1; job.skipped = 1; job.skippedList = [{name: '<i>Odd Deck</i>', location: 'A1 9', reason: 'not in your collection'}]; }
+						if (job.skip) { job.applied = job.total - 1; job.skipped = job.many ? 60 : 1; job.skippedList = [{name: '<i>Odd Deck</i>', location: 'A1 9', reason: 'not in your collection'}]; }
 					}
 				}
 				reply({...job});
 				return;
 			}
 			if (t === 'IMPORT_ARCHIVIST_CANCEL') {
-				if (job.state === 'running') job.state = 'cancelled';
+				if (job.state === 'running') { job.state = 'cancelled'; job.message = 'Cancelled'; }
 				reply({...job});
 				return;
 			}
@@ -164,10 +164,36 @@ func (c *checker) amasserImport() {
 	c.expect(
 		"a file gives a preview of five rows with counts and the overwrite notice, and no code on the page",
 		got == "false | 5 | A1/1/Deck 1/A1 1 | 7 rows · 6 decks · 1 clone · 2 found by code · 1 skipped (no usable deck) | "+
-			"This replaces the Location text of every deck in the file, including text you typed yourself. | false | false",
+			"The import overwrites the Location text of every deck in the file, also a text that you edited by hand. | false | false",
 		got,
 	)
 	c.shot("import-preview")
+
+	// The warning shows once, from the extension, and the table says what its rows are.
+	got = c.eval(`(() => { const t = document.getElementById('import-app').innerText;
+		return [t.split('overwrites the Location text').length - 1, t.includes('This replaces'), document.getElementById('import-h-rows').textContent,
+			document.querySelector('#import-preview .hint').textContent, document.getElementById('import-invalid').hidden,
+			document.getElementById('import-problem-th').hidden].join(' | '); })()`)
+	c.expect(
+		"the overwrite warning shows once, the table is the first rows of the file, and no problem shows without one",
+		got == "1 | false | First rows of the file | A deck that appears several times gets its last row. | true | true",
+		got,
+	)
+
+	// Rows that the site would refuse: their count and the problem of the row.
+	c.eval(pickFile(csvOf("LONGLOC\n", 3)))
+	c.wait(600 * time.Millisecond)
+	got = c.eval(
+		`[document.getElementById('import-invalid').textContent, document.getElementById('import-invalid').hidden, document.getElementById('import-problem-th').hidden,
+		[...document.querySelectorAll('#import-rows tr')][0].lastElementChild.textContent, document.querySelectorAll('#import-rows tr')[1].children.length].join(' | ')`,
+	)
+	c.expect(
+		"rows that will be refused are counted, and the problem shows on its row",
+		got == "1 row will be refused: location over 32 characters or hidden characters. | false | false | The location is longer than 32 characters | 5",
+		got,
+	)
+	c.eval(pickFile(good))
+	c.wait(600 * time.Millisecond)
 
 	// The separator asks again, once for quick changes, and an older answer does not replace a newer one.
 	got = c.eval(`new Promise(r => {
@@ -249,6 +275,37 @@ func (c *checker) amasserImport() {
 		got+" / "+after,
 	)
 
+	// A second click, a late preview answer and another tab: one job only.
+	c.eval(pickFile(csvOf("", 3)))
+	c.wait(600 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		window.amasserImportCalls.length = 0;
+		window.amasserJob.state = 'done';
+		const sep = document.getElementById('import-sep'), start = document.getElementById('import-start');
+		start.click(); start.click();
+		const during = [document.getElementById('import-file').disabled, sep.disabled, start.disabled].join(',');
+		setTimeout(() => r([during, window.amasserImportCalls.filter(t => t.startsWith('IMPORT_ARCHIVIST_START')).length, window.amasserImportCalls.filter(t => t.startsWith('IMPORT_ARCHIVIST_PARSE')).length].join(' | ')), 500);
+	})`)
+	c.expect(
+		"a double click starts one job, and the form is locked from the first click",
+		got == "true,true,true | 1 | 0",
+		got,
+	)
+	c.wait(4500 * time.Millisecond)
+
+	c.eval(pickFile(csvOf("", 3)))
+	c.wait(600 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		window.amasserImportCalls.length = 0;
+		window.amasserJob.state = 'running'; window.amasserJob.total = 100; window.amasserJob.applied = 5;
+		document.getElementById('import-start').click();
+		setTimeout(() => r([window.amasserImportCalls.filter(t => t.startsWith('IMPORT_ARCHIVIST_START')).length, document.getElementById('import-state').textContent].join(' | ')), 500);
+	})`)
+	c.expect("a job that runs from another tab is shown, and no second job starts",
+		got == "0 | Importing: 6 of 100 decks updated.", got)
+	c.eval(`document.getElementById('import-cancel').click()`)
+	c.wait(500 * time.Millisecond)
+
 	// Skipped decks: a collapsible table with text only.
 	c.eval(pickFile(csvOf("SKIPME\n", 2)))
 	c.wait(600 * time.Millisecond)
@@ -267,6 +324,18 @@ func (c *checker) amasserImport() {
 	)
 	c.eval(`document.getElementById('import-skipped').open = true`)
 	c.shot("import-done")
+
+	// More skipped decks than the list holds: the count is the real one.
+	c.eval(pickFile(csvOf("SKIPMANY\n", 2)))
+	c.wait(600 * time.Millisecond)
+	c.eval(`document.getElementById('import-start').click()`)
+	c.wait(4800 * time.Millisecond)
+	got = c.eval(`document.getElementById('import-skipped-summary').textContent`)
+	c.expect(
+		"the skipped heading gives the real count when the list is cut",
+		got == "Skipped decks (60), showing the first 1",
+		got,
+	)
 
 	// Cancel, and a hidden tab: no polls while hidden, one when it shows again.
 	c.eval(pickFile(csvOf("KEEPGOING\n", 2)))
@@ -293,7 +362,7 @@ func (c *checker) amasserImport() {
 	)
 	c.expect(
 		"Cancel stops the job, shows it and the polling stops",
-		strings.HasPrefix(got, "Cancelled. ") &&
+		strings.HasPrefix(got, "Cancelled. ") && strings.Count(got, "Cancelled") == 1 &&
 			strings.HasSuffix(got, "| true | 0 | import-file"),
 		got,
 	)

@@ -397,8 +397,9 @@ templ AmasserImport(s *layout.Site, p layout.Page) {
 							then Export All Scans (CSV), and choose that file below.
 						</p>
 						<p class="hint">
-							The file is read in your browser and goes only to the Amasser extension, never to a server.
-							The biggest file is 5 MB.
+							The file itself is not uploaded: this page reads it in your browser and gives it to the
+							Amasser extension. The extension looks up deck codes on Master Vault and saves the
+							Location texts to your decks on keyforge.cards. The biggest file is 5 MB.
 						</p>
 						<div class="import-field">
 							<label for="import-file">Export file (.csv)</label>
@@ -417,14 +418,18 @@ templ AmasserImport(s *layout.Site, p layout.Page) {
 							<h3 id="import-h-preview">Preview</h3>
 							<p id="import-notice" class="notice import-warn"></p>
 							<p id="import-counts" class="import-counts"></p>
+							<p id="import-invalid" class="import-error" hidden></p>
+							<h4 id="import-h-rows">First rows of the file</h4>
+							<p class="hint">A deck that appears several times gets its last row.</p>
 							<div class="table-wrap">
-								<table class="import-table" aria-labelledby="import-h-preview">
+								<table class="import-table" aria-labelledby="import-h-rows">
 									<thead>
 										<tr>
 											<th scope="col">Label</th>
 											<th scope="col">Position</th>
 											<th scope="col">Deck</th>
 											<th scope="col">Location</th>
+											<th scope="col" id="import-problem-th" hidden>Problem</th>
 										</tr>
 									</thead>
 									<tbody id="import-rows"></tbody>

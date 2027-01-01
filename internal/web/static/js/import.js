@@ -36,6 +36,7 @@
   let previewSeq = 0;
   let debounce = 0;
   let running = false;
+  let starting = false;
   let pollTimer = 0;
 
   const fileInput = $("import-file");
@@ -55,14 +56,14 @@
   // ---- the preview ----
 
   const renderPreview = (p) => {
-    setText($("import-notice"), String(p.notice || ""));
-    // The notice is the warning of the extension. The overwrite is said here
-    // too, in case an extension leaves it out.
-    const warn =
-      "This replaces the Location text of every deck in the file, including text you typed yourself.";
-    if (p.overwrites !== false && !String(p.notice || "").includes("replaces")) {
-      setText($("import-notice"), [warn, p.notice].filter(Boolean).join(" "));
-    }
+    // The warning is the extension's own text; the page has one only for an extension without it.
+    setText(
+      $("import-notice"),
+      String(
+        p.notice ||
+          "This replaces the Location text of every deck in the file, including text you typed yourself.",
+      ),
+    );
     const parts = [
       plural(Number(p.rows) || 0, "row", "rows"),
       plural(Number(p.decks) || 0, "deck", "decks"),
@@ -77,21 +78,34 @@
       parts.push(`${Number(p.unusable)} skipped (no usable deck)`);
     }
     setText($("import-counts"), parts.join(" · "));
-    const rows = (p.first || [])
-      .slice(0, 5)
-      .map((r) =>
-        el(
-          "tr",
-          {},
-          el("td", { textContent: String(r.label ?? "") }),
-          el("td", { textContent: String(r.position ?? "") }),
-          el("td", { textContent: String(r.deckName ?? "") }),
-          el("td", { textContent: String(r.location ?? "") }),
-        ),
-      );
+    // Rows that the site would refuse: their text is too long or has hidden characters.
+    const invalid = Number(p.invalid) || 0;
+    const bad = $("import-invalid");
+    bad.hidden = invalid === 0;
+    setText(
+      bad,
+      invalid === 0
+        ? ""
+        : `${plural(invalid, "row", "rows")} will be refused: location over 32 characters or hidden characters.`,
+    );
+    const first = (p.first || []).slice(0, 5);
+    const anyProblem = first.some((r) => r.problem);
+    $("import-problem-th").hidden = !anyProblem;
+    const rows = first.map((r) => {
+      const cells = [
+        el("td", { textContent: String(r.label ?? "") }),
+        el("td", { textContent: String(r.position ?? "") }),
+        el("td", { textContent: String(r.deckName ?? "") }),
+        el("td", { textContent: String(r.location ?? "") }),
+      ];
+      if (anyProblem) {
+        cells.push(el("td", { textContent: String(r.problem ?? "") }));
+      }
+      return el("tr", {}, ...cells);
+    });
     $("import-rows").replaceChildren(...rows);
     $("import-preview").hidden = false;
-    start.disabled = running;
+    start.disabled = running || starting;
   };
 
   const preview = async () => {
@@ -200,7 +214,7 @@
     } else {
       line = "The import stopped.";
     }
-    if (s.message && state !== "running") {
+    if (s.message && state !== "running" && state !== "cancelled") {
       line += " " + String(s.message);
     }
     setText($("import-state"), line);
@@ -209,7 +223,13 @@
     const list = Array.isArray(s.skippedList) ? s.skippedList : [];
     $("import-skipped").hidden = list.length === 0;
     if (list.length > 0) {
-      setText($("import-skipped-summary"), `Skipped decks (${list.length})`);
+      const count = Math.max(skipped, list.length);
+      setText(
+        $("import-skipped-summary"),
+        count > list.length
+          ? `Skipped decks (${count}), showing the first ${list.length}`
+          : `Skipped decks (${count})`,
+      );
       $("import-skipped-rows").replaceChildren(
         ...list.map((r) =>
           el(
@@ -252,36 +272,59 @@
     }
   });
 
+  const unlock = () => {
+    fileInput.disabled = false;
+    sep.disabled = false;
+    start.disabled = $("import-preview").hidden;
+  };
+
   start.addEventListener("click", async () => {
-    if (text === null || start.disabled) {
+    if (text === null || start.disabled || starting) {
       return;
     }
+    // From the click on, nothing changes the file or the separator, and a preview
+    // answer that is still on its way is dropped.
+    starting = true;
+    previewSeq++;
+    clearTimeout(debounce);
     start.disabled = true;
-    let r;
+    fileInput.disabled = true;
+    sep.disabled = true;
     try {
-      r = await ask({ type: "IMPORT_ARCHIVIST_START", text, separator: sep.value });
-    } catch (err) {
-      start.disabled = false;
-      showError(String((err && err.message) || err));
-      return;
+      // Another tab may have started a job: show it, do not start a second one.
+      const now = await ask({ type: "IMPORT_ARCHIVIST_STATUS" }).catch(() => null);
+      if (now && now.state === "running") {
+        renderStatus(now);
+        return;
+      }
+      let r;
+      try {
+        r = await ask({ type: "IMPORT_ARCHIVIST_START", text, separator: sep.value });
+      } catch (err) {
+        unlock();
+        showError(String((err && err.message) || err));
+        return;
+      }
+      if (!r || r.ok !== true) {
+        unlock();
+        const e = (r && r.error) || {};
+        showError(
+          e.line
+            ? `Line ${e.line}: ${e.message || "this line cannot be read"}`
+            : String(e.message || "The import did not start."),
+        );
+        return;
+      }
+      // The extension has the file now: the page lets go of it.
+      text = null;
+      fileInput.value = "";
+      showError("");
+      $("import-preview").hidden = true;
+      renderStatus(r.status || { state: "running", total: 0, applied: 0 });
+      $("import-h-progress").focus();
+    } finally {
+      starting = false;
     }
-    if (!r || r.ok !== true) {
-      start.disabled = false;
-      const e = (r && r.error) || {};
-      showError(
-        e.line
-          ? `Line ${e.line}: ${e.message || "this line cannot be read"}`
-          : String(e.message || "The import did not start."),
-      );
-      return;
-    }
-    // The extension has the file now: the page lets go of it.
-    text = null;
-    fileInput.value = "";
-    showError("");
-    $("import-preview").hidden = true;
-    renderStatus(r.status || { state: "running", total: 0, applied: 0 });
-    $("import-h-progress").focus();
   });
 
   $("import-cancel").addEventListener("click", async () => {
