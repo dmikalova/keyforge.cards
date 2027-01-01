@@ -1304,7 +1304,10 @@
     const note = $("scan-camera-note");
     const focusHint = $("scan-focus-hint");
     const scanner = $("scan-scanner");
-    const urls = { script: $("scan-app").dataset.zxingJs, wasm: $("scan-app").dataset.zxingWasm };
+    const urlsOf = () => ({
+      script: $("scan-app").dataset.zxingJs,
+      wasm: $("scan-app").dataset.zxingWasm,
+    });
     let session = null;
     const lastSeen = new Map();
     let starting = false;
@@ -1374,7 +1377,7 @@
       try {
         const s = await globalThis.scanCamera.open({
           video,
-          urls,
+          urls: urlsOf(),
           onStatus: (t) => {
             note.textContent = t;
             note.hidden = false;
@@ -1398,7 +1401,9 @@
         session = s;
         $("scan-stage").hidden = false;
         $("scan-camera").hidden = true;
-        note.textContent = "Scanner: " + s.name;
+        note.textContent = s.fellBack
+          ? "Enhanced scanner could not load, using Built-in"
+          : "Scanner: " + s.name;
         note.hidden = false;
         focusHint.hidden = !s.canFocus;
         $("scan-camera-stop").focus();
@@ -1477,25 +1482,39 @@
         kids.push(allow);
       }
       box.replaceChildren(...kids);
-      // The same account, said where the code goes in.
-      const ok = mv.filter((a) => !a.signedOut).map((a) => a.username || a.id);
-      let target = "Sign in to Master Vault first: there is no account to register decks to.";
-      if (ok.length === 1) {
-        target = `Decks register to the Master Vault account ${ok[0]}.`;
-      } else if (ok.length > 1) {
-        target = `Several Master Vault accounts are signed in (${ok.join(", ")}). Amasser does not say which one gets the decks.`;
+      // Where the code goes in. A scan registers to the account behind the cookie of
+      // keyforgegame.com now, not to an account in the list: only the extension knows
+      // it (scanAccount, scanAccountState). An old extension does not say, so no name.
+      const neutral =
+        "Decks register to the Master Vault account that is signed in on keyforgegame.com.";
+      const name = st.scanAccount && (st.scanAccount.name || st.scanAccount.id);
+      let target = neutral;
+      if (st.scanAccountState === "ok" && name) {
+        target = `Decks register to the Master Vault account ${name}.`;
+      } else if (st.scanAccountState === "no-access") {
+        target = "Amasser has no access to Master Vault yet. Allow it above.";
+      } else if (st.scanAccountState === "signed-out") {
+        target = "Sign in to Master Vault (keyforgegame.com) first.";
       }
       $("scan-mv-target").textContent = target;
     };
     const load = () => ask({ type: "GET_STATE" }).then(render, () => {});
+    // The account behind the cookie can change in another tab: the extension looks
+    // again when asked (capability scan-account), then the state is read.
+    const again = () =>
+      (caps.includes("scan-account")
+        ? ask({ type: "SCAN_REFRESH_ACCOUNT" }).catch(() => {})
+        : Promise.resolve()
+      ).then(load);
     load();
     // The grant and the sign-in happen in other tabs: look again on return.
-    addEventListener("focus", load);
+    addEventListener("focus", again);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
-        load();
+        again();
       }
     });
+    onChange(load);
   };
 
   // The scan page needs the capability "scan". Without it the page says why:

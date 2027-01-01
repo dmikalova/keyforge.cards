@@ -14,6 +14,7 @@ import (
 // code goes to a keyforge.cards URL.
 const scanHandler = `
 		const t = d.request.type;
+		if (t === 'GET_STATE') { delete st.scanAccount; delete st.scanAccountState; Object.assign(st, window.amasserScanAccount || {}); }
 		if (t.startsWith('SCAN') || t.startsWith('CLONE')) {
 			const reply = (r) => postMessage({source: 'amasser-ext', id: d.id, result: r}, location.origin);
 			const push = () => postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED',
@@ -100,7 +101,7 @@ func fakeScan() string {
 	s := strings.Replace(
 		fakeAmasser,
 		"dataset.amasser = '2.0.0'",
-		"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'scan scan-name scan-dismiss-all locations'",
+		"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'scan scan-name scan-dismiss-all scan-account locations'",
 		1,
 	)
 	s = strings.Replace(s, "window.amasserSent = [];", "window.amasserSent = [];"+scanNetSpy, 1)
@@ -1089,7 +1090,7 @@ func (c *checker) amasserOldScan() {
 	if !c.withScript(
 		strings.Replace(
 			fakeScan(),
-			"scan scan-name scan-dismiss-all locations",
+			"scan scan-name scan-dismiss-all scan-account locations",
 			"scan locations",
 			1,
 		),

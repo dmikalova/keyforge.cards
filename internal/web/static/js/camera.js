@@ -18,12 +18,32 @@
       return "enhanced";
     }
   };
+  // explicit is true when the person chose the reader: the default is not a choice.
+  const explicit = () => {
+    try {
+      return MODES.includes(localStorage.getItem(KEY));
+    } catch {
+      return false;
+    }
+  };
   const setMode = (v) => {
     try {
       localStorage.setItem(KEY, v);
     } catch {
       // A browser without storage keeps the choice until the page closes.
     }
+  };
+
+  // A short reason for the person, from the error of the script or the wasm.
+  const reasonOf = (err) => {
+    const m = String((err && err.message) || err || "");
+    if (typeof WebAssembly === "undefined" || /WebAssembly|wasm|CompileError|LinkError/i.test(m)) {
+      return "this browser blocks WebAssembly";
+    }
+    if (/did not load|Failed to fetch|NetworkError|Load failed/i.test(m)) {
+      return "the file did not load";
+    }
+    return "an error";
   };
 
   const hasBuiltin = async () => {
@@ -191,6 +211,7 @@
   const open = async ({ video, urls, onStatus, onEnded }) => {
     const want = mode();
     let detector;
+    let fellBack = false;
     if (want === "builtin" || (want === "auto" && (await hasBuiltin()))) {
       if (!(await hasBuiltin())) {
         throw new Error("This browser has no built-in QR reader. Choose Enhanced or Auto.");
@@ -198,7 +219,23 @@
       detector = builtinDetector();
     } else {
       onStatus?.("Loading the enhanced scanner…");
-      detector = enhancedDetector(await loadEnhanced(urls));
+      try {
+        if (typeof WebAssembly === "undefined") {
+          throw new Error("WebAssembly is off");
+        }
+        detector = enhancedDetector(await loadEnhanced(urls));
+      } catch (err) {
+        // Enhanced needs the script and WebAssembly. Without them, the reader of
+        // the browser still works, so the default does not leave a person stuck.
+        if (!(await hasBuiltin())) {
+          throw new Error(`The enhanced scanner did not load (${reasonOf(err)}).`);
+        }
+        if (want === "enhanced" && explicit()) {
+          throw new Error(`The enhanced scanner did not load (${reasonOf(err)}). Choose Built-in.`);
+        }
+        detector = builtinDetector();
+        fellBack = true;
+      }
     }
 
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -258,6 +295,7 @@
     return {
       name: detector.name,
       mode: want,
+      fellBack,
       canFocus,
       // ended is true when a track ended by itself, for example during the start.
       get ended() {

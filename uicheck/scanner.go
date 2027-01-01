@@ -349,66 +349,169 @@ func (c *checker) amasserScanner() {
 	stop()
 }
 
-// amasserMVTarget checks that the scan page names the Master Vault account
-// that the decks register to, next to the code field, and the default scanner.
+// amasserMVTarget checks that the scan page says which Master Vault account
+// gets the decks, beside the code field, from the state of the extension.
 func (c *checker) amasserMVTarget() {
 	c.dropScript()
 
-	ada := "{site: 'mv', id: 'm1', username: 'ada', signedOut: false, synced: 1200},"
-	bob := "{site: 'mv', id: 'm2', username: 'bob', signedOut: false, synced: 34},"
-	cases := []struct {
-		name, accounts, want string
-	}{
-		{"one", ada, "Decks register to the Master Vault account ada."},
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	const neutral = "Decks register to the Master Vault account that is signed in on keyforgegame.com."
+
+	cases := []struct{ name, state, want string }{
 		{
-			"two",
-			ada + bob,
-			"Several Master Vault accounts are signed in (ada, bob). Amasser does not say which one gets the decks.",
-		},
-		{"none", "", "Sign in to Master Vault first: there is no account to register decks to."},
-		{
-			"out",
-			strings.Replace(ada, "signedOut: false", "signedOut: true", 1),
-			"Sign in to Master Vault first: there is no account to register decks to.",
+			"ok",
+			`{scanAccount: {id: 'm1', name: 'ada'}, scanAccountState: 'ok'}`,
+			"Decks register to the Master Vault account ada.",
 		},
 		{
-			"name-is-text",
-			strings.Replace(ada, "'ada'", "'<b>x</b>'", 1),
+			"name is text",
+			`{scanAccount: {id: 'm1', name: '<b>x</b>'}, scanAccountState: 'ok'}`,
 			"Decks register to the Master Vault account <b>x</b>.",
 		},
+		{
+			"no-access",
+			`{scanAccount: null, scanAccountState: 'no-access'}`,
+			"Amasser has no access to Master Vault yet. Allow it above.",
+		},
+		{
+			"signed-out",
+			`{scanAccount: null, scanAccountState: 'signed-out'}`,
+			"Sign in to Master Vault (keyforgegame.com) first.",
+		},
+		{"unknown", `{scanAccount: null, scanAccountState: 'unknown'}`, neutral},
+		{"fields missing (old extension)", `{}`, neutral},
 	}
 
 	for _, tc := range cases {
-		fake := strings.Replace(fakeScan(), ada+"\n\t\t\t"+bob, tc.accounts, 1)
-		if fake == fakeScan() {
-			fake = strings.Replace(fakeScan(), ada, tc.accounts, 1)
-			fake = strings.Replace(fake, bob, "", 1)
-		}
-
-		c.dropScript()
-
-		if !c.withScript(fake) || !c.open("/scan") {
-			return
-		}
-
-		c.wait(800 * time.Millisecond)
+		c.eval(`window.amasserScanAccount = ` + tc.state)
+		// The window gets the focus back: the page asks the extension to look again and reads the state.
+		c.eval(`window.amasserSent.length = 0; dispatchEvent(new Event('focus'))`)
+		c.wait(500 * time.Millisecond)
 
 		got := c.eval(`(() => {
 			const t = document.getElementById('scan-mv-target'), f = document.getElementById('scan-code').getBoundingClientRect(), r = t.getBoundingClientRect();
 			return [t.textContent, t.querySelector('b') === null, r.top >= f.bottom - 1 && r.top - f.bottom < 80, r.right <= window.innerWidth && r.left >= 0,
-				document.getElementById('scan-mv').textContent.startsWith('Master Vault: '),
-				document.documentElement.scrollWidth <= window.innerWidth, document.getElementById('scan-scanner').value].join(' | ');
+				document.documentElement.scrollWidth <= window.innerWidth, window.amasserSent.includes('SCAN_REFRESH_ACCOUNT'),
+				document.getElementById('scan-mv').textContent.startsWith('Master Vault: ')].join(' | ');
 		})()`)
 		c.expect(
-			"the scan page says which Master Vault account gets the decks ("+tc.name+"), beside the code field, as text",
-			got == tc.want+" | true | true | true | true | true | enhanced",
+			"the scan page says which Master Vault account gets the decks ("+tc.name+"): under the code field, as text, after asking for a refresh",
+			got == tc.want+" | true | true | true | true | true | true",
 			got,
 		)
 
-		if tc.name == "two" {
+		if tc.name == "ok" {
 			c.shot("scan-mv-target")
 		}
 	}
 
+	// An extension without the capability is not asked to refresh.
 	c.dropScript()
+
+	if !c.withScript(strings.Replace(fakeScan(), " scan-account", "", 1)) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(600 * time.Millisecond)
+	got := c.eval(
+		`(() => { window.amasserSent.length = 0; dispatchEvent(new Event('focus')); return new Promise(r => setTimeout(() => r(window.amasserSent.join(',')), 400)); })()`,
+	)
+	c.expect(
+		"an extension without scan-account is not asked to refresh the account",
+		!strings.Contains(got, "SCAN_REFRESH_ACCOUNT") && strings.Contains(got, "GET_STATE"),
+		got,
+	)
+
+	// The empty slot line above the field takes no room.
+	got = c.eval(
+		`(() => { const s = document.getElementById('scan-slot').getBoundingClientRect(), m = document.getElementById('scan-mv').getBoundingClientRect(), f = document.getElementById('scan-code').getBoundingClientRect(); return [s.height, f.top - m.bottom < 90].join(' | '); })()`,
+	)
+	c.expect(
+		"the empty slot line takes no height, so no gap opens above the deck code field",
+		got == "0 | true",
+		got,
+	)
+
+	c.dropScript()
+}
+
+// amasserEnhancedFallback checks what happens when the enhanced reader cannot
+// load: the default falls back to the built-in reader, an explicit choice says so.
+func (c *checker) amasserEnhancedFallback() {
+	c.dropScript()
+
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	defer c.eval(`localStorage.removeItem('scan-scanner')`)
+
+	c.wait(600 * time.Millisecond)
+
+	try := func(setup string) string {
+		return c.eval(`new Promise(r => {
+			` + setup + `
+			const note = document.getElementById('scan-camera-note');
+			document.getElementById('scan-camera').click();
+			const t0 = Date.now();
+			const wait = () => {
+				if (!document.getElementById('scan-stage').hidden || note.textContent.startsWith('The ') || Date.now() - t0 > 8000) {
+					setTimeout(() => r(note.textContent), 200);
+				} else setTimeout(wait, 100);
+			};
+			wait();
+		})`)
+	}
+	stop := func() {
+		c.eval(
+			`document.getElementById('scan-camera-stop').hidden || document.getElementById('scan-camera-stop').click()`,
+		)
+		c.wait(200 * time.Millisecond)
+	}
+	reload := func() {
+		c.open("/scan")
+		c.wait(600 * time.Millisecond)
+	}
+
+	// The two failures: no WebAssembly, and a script that is not there.
+	breaks := map[string]string{
+		"no WebAssembly":     `Object.defineProperty(window, 'WebAssembly', {configurable: true, value: undefined});`,
+		"a script that 404s": `document.getElementById('scan-app').dataset.zxingJs = '/static/js/vendor/missing.js';`,
+	}
+
+	for name, brk := range breaks {
+		// The default: no stored value.
+		reload()
+		got := try(`localStorage.removeItem('scan-scanner'); ` + brk)
+		name1 := c.eval(`document.getElementById('scan-camera-note').textContent`)
+		c.expect("by default, "+name+" falls back to the built-in reader and says so",
+			got == "Enhanced scanner could not load, using Built-in" && name1 == got, got)
+		stop()
+
+		// Explicit Enhanced: say why, and what to do.
+		reload()
+		got = try(`localStorage.setItem('scan-scanner', 'enhanced'); ` + brk)
+		want := "The camera did not start: The enhanced scanner did not load (the file did not load). Choose Built-in."
+		if name == "no WebAssembly" {
+			want = "The camera did not start: The enhanced scanner did not load (this browser blocks WebAssembly). Choose Built-in."
+		}
+		c.expect(
+			"with Enhanced chosen, "+name+" says it did not load and to choose Built-in",
+			got == want,
+			got,
+		)
+
+		// Without a built-in reader there is nothing to fall back to.
+		reload()
+		got = try(`localStorage.removeItem('scan-scanner'); delete window.BarcodeDetector; ` + brk)
+		c.expect(
+			"without a built-in reader, "+name+" says the enhanced scanner did not load",
+			strings.HasPrefix(got, "The camera did not start: The enhanced scanner did not load (") &&
+				!strings.Contains(got, "Choose Built-in"),
+			got,
+		)
+	}
 }

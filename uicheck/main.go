@@ -221,8 +221,9 @@ func (c *checker) browser() func() {
 				*asks = append(*asks, e.Request.Method+" "+e.Request.URL)
 			}
 		case *log.EventEntryAdded:
-			// The 404 check loads a missing page on purpose.
-			if e.Entry.Level == log.LevelError && !strings.Contains(e.Entry.URL, "/no-such-page") {
+			// The 404 check loads a missing page on purpose, and so does the check of a scanner script that is missing.
+			if e.Entry.Level == log.LevelError && !strings.Contains(e.Entry.URL, "/no-such-page") &&
+				!strings.Contains(e.Entry.URL+e.Entry.Text, "/vendor/missing.js") {
 				*errs = append(*errs, "log: "+e.Entry.Text+" "+e.Entry.URL)
 			}
 		}
@@ -586,6 +587,7 @@ func (c *checker) amasserSettings() {
 	c.amasserScan()
 	c.amasserScanner()
 	c.amasserMVTarget()
+	c.amasserEnhancedFallback()
 }
 
 // amasserAccess checks the account list: one card for each account, the

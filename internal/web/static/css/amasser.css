@@ -548,6 +548,12 @@ html.amasser-syncing .amasser-glow {
   line-height: 1.1;
 }
 
+/* An empty slot line takes no room. */
+.scan-slot:empty {
+  min-height: 0;
+  margin: 0;
+}
+
 .scan-mv {
   display: flex;
   flex-wrap: wrap;
