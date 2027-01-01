@@ -13,9 +13,9 @@
   const mode = () => {
     try {
       const v = localStorage.getItem(KEY);
-      return MODES.includes(v) ? v : "auto";
+      return MODES.includes(v) ? v : "enhanced";
     } catch {
-      return "auto";
+      return "enhanced";
     }
   };
   const setMode = (v) => {

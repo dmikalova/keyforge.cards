@@ -226,13 +226,14 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 			<div class="scan-form">
 				<label for="scan-code">Deck code</label>
 				<div class="row">
-					<input id="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="scan-hint"/>
+					<input id="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="scan-mv-target scan-hint"/>
 					<button type="button" id="scan-add" class="button">Add</button>
 				</div>
 				<p id="scan-refile-note" class="hint scan-refile" role="status" hidden>
 					<span>Refile mode: each scan gives the deck a new slot.</span>
 					<button type="button" id="scan-back-add" class="button small secondary">Back to Add</button>
 				</p>
+				<p id="scan-mv-target" class="scan-mv-target" role="status"></p>
 				<p id="scan-hint" class="hint">Type or use a USB scanner to register a deck code.</p>
 			</div>
 			<div class="scan-camera">
@@ -255,7 +256,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					<option value="enhanced">Enhanced</option>
 				</select>
 			</div>
-			<p id="scan-scanner-hint" class="hint">Auto uses the reader of your browser when it has one. Enhanced loads a reader of about 340 KB the first time you use it.</p>
+			<p id="scan-scanner-hint" class="hint">Enhanced reads QR codes best and loads a reader of about 340 KB the first time you use it. Built-in uses the reader of your browser. Auto uses Built-in when the browser has one.</p>
 			<p id="scan-camera-note" class="hint" role="status" hidden></p>
 			<p id="scan-focus-hint" class="hint" hidden>Tap the picture to focus.</p>
 			<div class="scan-queue-box">

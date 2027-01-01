@@ -918,3 +918,10 @@ html.amasser-syncing .amasser-glow {
   color: var(--error);
   cursor: help;
 }
+
+/* Which Master Vault account the decks go to, beside the deck code field. */
+.scan-mv-target {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

@@ -56,7 +56,7 @@ func (c *checker) amasserScanner() {
 	// Each check starts and stops the camera by the buttons, like a person.
 	start := func(setup string) string {
 		return c.eval(`new Promise(r => {
-			localStorage.removeItem('scan-scanner');
+			localStorage.setItem('scan-scanner', 'auto');
 			` + setup + `
 			const note = document.getElementById('scan-camera-note');
 			document.getElementById('scan-camera').click();
@@ -73,6 +73,22 @@ func (c *checker) amasserScanner() {
 		c.eval(`document.getElementById('scan-camera-stop').click()`)
 		c.wait(200 * time.Millisecond)
 	}
+
+	// With nothing stored the choice is Enhanced; a stored value is kept; garbage falls back to Enhanced.
+	def := c.eval(`(() => {
+		const out = [];
+		for (const v of [null, 'auto', 'builtin', 'enhanced', 'nonsense', '']) {
+			if (v === null) localStorage.removeItem('scan-scanner'); else localStorage.setItem('scan-scanner', v);
+			out.push(scanCamera.mode());
+		}
+		localStorage.removeItem('scan-scanner');
+		return out.join(',');
+	})()`)
+	c.expect(
+		"the scanner is Enhanced when nothing is stored, a stored choice is kept, garbage falls back to Enhanced",
+		def == "enhanced,auto,builtin,enhanced,enhanced,enhanced",
+		def,
+	)
 
 	// Auto uses the reader of the browser when it has one. The enhanced reader stays unloaded.
 	got := start(`document.getElementById('scan-scanner').value = 'auto';`)
@@ -331,4 +347,68 @@ func (c *checker) amasserScanner() {
 	c.expect("a change of the scanner while the camera starts starts it again with the new one",
 		got == "2 | ended | Scanner: enhanced | true", got)
 	stop()
+}
+
+// amasserMVTarget checks that the scan page names the Master Vault account
+// that the decks register to, next to the code field, and the default scanner.
+func (c *checker) amasserMVTarget() {
+	c.dropScript()
+
+	ada := "{site: 'mv', id: 'm1', username: 'ada', signedOut: false, synced: 1200},"
+	bob := "{site: 'mv', id: 'm2', username: 'bob', signedOut: false, synced: 34},"
+	cases := []struct {
+		name, accounts, want string
+	}{
+		{"one", ada, "Decks register to the Master Vault account ada."},
+		{
+			"two",
+			ada + bob,
+			"Several Master Vault accounts are signed in (ada, bob). Amasser does not say which one gets the decks.",
+		},
+		{"none", "", "Sign in to Master Vault first: there is no account to register decks to."},
+		{
+			"out",
+			strings.Replace(ada, "signedOut: false", "signedOut: true", 1),
+			"Sign in to Master Vault first: there is no account to register decks to.",
+		},
+		{
+			"name-is-text",
+			strings.Replace(ada, "'ada'", "'<b>x</b>'", 1),
+			"Decks register to the Master Vault account <b>x</b>.",
+		},
+	}
+
+	for _, tc := range cases {
+		fake := strings.Replace(fakeScan(), ada+"\n\t\t\t"+bob, tc.accounts, 1)
+		if fake == fakeScan() {
+			fake = strings.Replace(fakeScan(), ada, tc.accounts, 1)
+			fake = strings.Replace(fake, bob, "", 1)
+		}
+
+		c.dropScript()
+
+		if !c.withScript(fake) || !c.open("/scan") {
+			return
+		}
+
+		c.wait(800 * time.Millisecond)
+
+		got := c.eval(`(() => {
+			const t = document.getElementById('scan-mv-target'), f = document.getElementById('scan-code').getBoundingClientRect(), r = t.getBoundingClientRect();
+			return [t.textContent, t.querySelector('b') === null, r.top >= f.bottom - 1 && r.top - f.bottom < 80, r.right <= window.innerWidth && r.left >= 0,
+				document.getElementById('scan-mv').textContent.startsWith('Master Vault: '),
+				document.documentElement.scrollWidth <= window.innerWidth, document.getElementById('scan-scanner').value].join(' | ');
+		})()`)
+		c.expect(
+			"the scan page says which Master Vault account gets the decks ("+tc.name+"), beside the code field, as text",
+			got == tc.want+" | true | true | true | true | true | enhanced",
+			got,
+		)
+
+		if tc.name == "two" {
+			c.shot("scan-mv-target")
+		}
+	}
+
+	c.dropScript()
 }

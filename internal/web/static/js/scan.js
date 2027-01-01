@@ -1477,6 +1477,15 @@
         kids.push(allow);
       }
       box.replaceChildren(...kids);
+      // The same account, said where the code goes in.
+      const ok = mv.filter((a) => !a.signedOut).map((a) => a.username || a.id);
+      let target = "Sign in to Master Vault first: there is no account to register decks to.";
+      if (ok.length === 1) {
+        target = `Decks register to the Master Vault account ${ok[0]}.`;
+      } else if (ok.length > 1) {
+        target = `Several Master Vault accounts are signed in (${ok.join(", ")}). Amasser does not say which one gets the decks.`;
+      }
+      $("scan-mv-target").textContent = target;
     };
     const load = () => ask({ type: "GET_STATE" }).then(render, () => {});
     load();

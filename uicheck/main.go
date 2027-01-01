@@ -585,6 +585,7 @@ func (c *checker) amasserSettings() {
 	amasserAccess(c)
 	c.amasserScan()
 	c.amasserScanner()
+	c.amasserMVTarget()
 }
 
 // amasserAccess checks the account list: one card for each account, the
