@@ -19,8 +19,6 @@ var Legal = mustLegal(legal.Config{
 		"the Amasser page",
 	},
 	Intro:    "One person makes and runs these free fan sites.",
-	Links:    []layout.Link{{URL: "/credits", Label: "Credits"}},
-	Home:     layout.Link{URL: "/", Label: "All KF Cards sites"},
 	Email:    "support@keyforge.cards",
 	Feedback: true,
 

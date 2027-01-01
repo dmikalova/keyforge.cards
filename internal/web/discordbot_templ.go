@@ -70,7 +70,7 @@ func DiscordBot(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\">github.com/dmikalova/discord-bots</a>. The <a href=\"/privacy\">privacy policy</a> says what it keeps.</p><p class=\"mk-legal-links\"><a href=\"/\">All KF Cards sites</a></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\">github.com/dmikalova/discord-bots</a>. The <a href=\"/privacy\">privacy policy</a> says what it keeps.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

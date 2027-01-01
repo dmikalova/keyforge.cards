@@ -44,8 +44,6 @@ func TestLegalPages(t *testing.T) {
 			`id="mk-header"`,
 			`<link rel="canonical" href="https://keyforge.cards`+path+`">`,
 			`<time datetime="2027-01-01">`,
-			`<a href="/privacy">Privacy</a>`,
-			`<a href="/terms">Terms of use</a>`,
 		)
 		for _, s := range want {
 			if !strings.Contains(page, s) {

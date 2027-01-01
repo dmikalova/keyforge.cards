@@ -1154,14 +1154,14 @@ func (c *checker) accountPage() {
 }
 
 // legalPages checks the privacy policy, the terms of use and the Discord bot page in dark and in
-// light: the heading, the date, the links between them, and no horizontal
+// light: the heading, the date and no horizontal
 // scroll on a phone. The cookie table scrolls in its own box.
 func (c *checker) legalPages() {
 	for _, l := range []struct{ path, name, h1, rest string }{
-		{"/privacy", "privacy", "Privacy", " | 2027-01-01 | /privacy /terms /credits / | "},
-		{"/terms", "terms", "Terms of use", " | 2027-01-01 | /privacy /terms /credits / | "},
-		{"/credits", "credits", "Credits", " |  | /privacy /terms /credits / | "},
-		{"/discord-bot", "discord-bot", "Discord Bot", " |  | / | "},
+		{"/privacy", "privacy", "Privacy", " | 2027-01-01 | "},
+		{"/terms", "terms", "Terms of use", " | 2027-01-01 | "},
+		{"/credits", "credits", "Credits", " |  | "},
+		{"/discord-bot", "discord-bot", "Discord Bot", " |  | "},
 	} {
 		for _, mode := range []string{"dark", "light"} {
 			c.clearCookies()
@@ -1175,11 +1175,10 @@ func (c *checker) legalPages() {
 				const m = document.querySelector('main.mk-legal');
 				if (!m) return 'no main';
 				const kind = (el) => { const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number); return (r + g + b) / 3 < 128 ? 'dark' : 'light' };
-				const links = [...m.querySelectorAll('.mk-legal-links a')].map(a => a.getAttribute('href')).join(' ');
-				return [m.querySelector('h1')?.textContent, m.querySelector('.mk-legal-changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
+				return [m.querySelector('h1')?.textContent, m.querySelector('.mk-legal-changed time')?.getAttribute('datetime'), kind(document.body)].join(' | ');
 			})()`)
 			want := l.h1 + l.rest + mode
-			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)
+			c.expect(l.name+" "+mode+" has the heading and the date", got == want, got)
 
 			if c.w.mobile {
 				over := c.eval(`String(document.documentElement.scrollWidth > window.innerWidth)`)
