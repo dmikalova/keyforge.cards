@@ -14,7 +14,7 @@ func TestLegalPages(t *testing.T) {
 		"/privacy": {
 			"<title>Privacy · keyforge.cards</title>",
 			"<h1>Privacy</h1>",
-			"<code>kf_session</code>", "<code>kf-theme</code>", "<code>kf-lang</code>", "<code>tz</code>",
+			"<code>kf_session</code>", "<code>kf-theme</code>", "<code>kf-lang</code>", "<code>tz</code>", "<code>mk_js</code>",
 			"13 and older",
 			`href="https://keyforge.cards/account"`,
 			"does not keep them",
@@ -41,7 +41,7 @@ func TestLegalPages(t *testing.T) {
 		want = append(want,
 			`id="mk-header"`,
 			`<link rel="canonical" href="https://keyforge.cards`+path+`">`,
-			`<time datetime="2026-12-31">`,
+			`<time datetime="2027-01-01">`,
 			`<a href="/privacy">Privacy</a>`,
 			`<a href="/terms">Terms of use</a>`,
 		)

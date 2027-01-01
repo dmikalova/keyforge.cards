@@ -4,10 +4,10 @@ import "github.com/dmikalova/mklv-ui/layout"
 
 // legalDate is the date of the last change to the privacy policy or the
 // terms of use. Change it with each change to the text of either page.
-const legalDate = "2026-12-31"
+const legalDate = "2027-01-01"
 
 // legalDateText is legalDate for people to read.
-const legalDateText = "31 December 2026"
+const legalDateText = "1 January 2027"
 
 // Privacy is the privacy policy of all the keyforge.cards sites. Keep it
 // true: change it in the same change as a new cookie, a new storage key or
@@ -28,7 +28,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 			<ul>
 				<li>We do not track you, and the sites show no ads. The sites count page views without a cookie, and the counts do not name you.</li>
 				<li>No page loads a script, a font or a style from another company.</li>
-				<li>A cookie only keeps you signed in or keeps a choice that you made. These cookies need no consent, so the sites show no cookie banner.</li>
+				<li>A cookie only keeps you signed in, keeps a choice that you made, or protects a site from crawlers. These cookies need no consent, so the sites show no cookie banner.</li>
 				<li>We do not sell your data. We do not share it, and we do not use it for ads.</li>
 			</ul>
 			<h2>Cookies</h2>
@@ -41,6 +41,7 @@ templ Privacy(s *layout.Site, p layout.Page) {
 						<tr><td><code>kf-theme</code>, <code>kf-theme-mode</code></td><td>All</td><td>The theme and the dark or light mode that you chose</td><td>1 year</td></tr>
 						<tr><td><code>kf-lang</code></td><td>Cards, Decks</td><td>The card language that you chose</td><td>1 year</td></tr>
 						<tr><td><code>tz</code></td><td>KeyFordle, Chains, Bingo</td><td>Your time zone, to find your local day</td><td>1 year</td></tr>
+						<tr><td><code>mk_js</code></td><td>Cards, Decks</td><td>Marks that your browser runs scripts, so the sites can stop crawlers that use too much of the servers. It holds only the value 1, with no ID.</td><td>1 year</td></tr>
 						<tr><td><code>kf_session</code></td><td>All, after you sign in</td><td>Keeps you signed in. It holds a signed token that ends after 15 minutes.</td><td>Up to 1 year, renewed when you visit</td></tr>
 						<tr><td><code>kf_signed_in</code></td><td>All, after you sign in</td><td>Marks that you are signed in, so the header shows your avatar at once. It holds only the value 1, with no ID.</td><td>The same as <code>kf_session</code></td></tr>
 						<tr><td><code>kf_refresh</code></td><td>Accounts</td><td>Renews the session. Only login.keyforge.cards reads it.</td><td>Up to 1 year, renewed when you visit</td></tr>

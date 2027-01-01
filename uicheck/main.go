@@ -1149,8 +1149,8 @@ func (c *checker) accountPage() {
 // scroll on a phone. The cookie table scrolls in its own box.
 func (c *checker) legalPages() {
 	for _, l := range []struct{ path, name, h1, rest string }{
-		{"/privacy", "privacy", "Privacy", " | 2026-12-31 | /privacy /terms / | "},
-		{"/terms", "terms", "Terms of use", " | 2026-12-31 | /privacy /terms / | "},
+		{"/privacy", "privacy", "Privacy", " | 2027-01-01 | /privacy /terms / | "},
+		{"/terms", "terms", "Terms of use", " | 2027-01-01 | /privacy /terms / | "},
 		{"/discord-bot", "discord-bot", "Discord Bot", " |  | / | "},
 	} {
 		for _, mode := range []string{"dark", "light"} {
