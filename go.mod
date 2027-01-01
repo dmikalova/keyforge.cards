@@ -9,7 +9,7 @@ tool github.com/a-h/templ/cmd/templ
 require (
 	github.com/a-h/templ v0.3.1118
 	github.com/andybalholm/brotli v1.3.0
-	github.com/dmikalova/keyforge-ui v0.106.0
+	github.com/dmikalova/keyforge-ui v0.107.0
 	github.com/dmikalova/login v1.57.1
 	github.com/dmikalova/mklv-ui v0.101.0
 	github.com/dmikalova/project-standards v1.51.0
