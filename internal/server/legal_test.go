@@ -18,6 +18,8 @@ func TestLegalPages(t *testing.T) {
 			"13 and older",
 			`href="https://keyforge.cards/account"`,
 			"does not keep them",
+			`<a href="https://mklv.tech">mklv.tech</a>`,
+			"<code>kf_refreshed</code>",
 			"30 days",
 		},
 		"/terms": {

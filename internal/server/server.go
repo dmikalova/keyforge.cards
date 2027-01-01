@@ -16,6 +16,7 @@ import (
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/legal"
 	"github.com/dmikalova/mklv-ui/pwa"
 	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
@@ -171,8 +172,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /scan", s.amasserScan)
 	mux.HandleFunc("GET /import", s.amasserImport)
 	mux.HandleFunc("GET "+web.AccountPath, s.account)
-	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
-	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
+	mux.HandleFunc("GET "+legal.PrivacyPath, s.legal(web.Legal.Privacy, web.PrivacyPage))
+	mux.HandleFunc("GET "+legal.TermsPath, s.legal(web.Legal.Terms, web.TermsPage))
 	mux.HandleFunc("GET /credits", s.legal(web.Credits, web.CreditsPage))
 	mux.HandleFunc("GET "+web.DiscordBotPath, s.legal(web.DiscordBot, web.DiscordBotPage))
 	mux.HandleFunc("GET /og.webp", s.og)

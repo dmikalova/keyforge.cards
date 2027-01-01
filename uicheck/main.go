@@ -1172,11 +1172,11 @@ func (c *checker) legalPages() {
 			}
 
 			got := c.eval(`(() => {
-				const m = document.querySelector('main.legal');
+				const m = document.querySelector('main.mk-legal');
 				if (!m) return 'no main';
 				const kind = (el) => { const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number); return (r + g + b) / 3 < 128 ? 'dark' : 'light' };
-				const links = [...m.querySelectorAll('.legal-links a')].map(a => a.getAttribute('href')).join(' ');
-				return [m.querySelector('h1')?.textContent, m.querySelector('.changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
+				const links = [...m.querySelectorAll('.mk-legal-links a')].map(a => a.getAttribute('href')).join(' ');
+				return [m.querySelector('h1')?.textContent, m.querySelector('.mk-legal-changed time')?.getAttribute('datetime'), links, kind(document.body)].join(' | ');
 			})()`)
 			want := l.h1 + l.rest + mode
 			c.expect(l.name+" "+mode+" has the heading, the date and the links", got == want, got)

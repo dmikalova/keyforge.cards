@@ -1,6 +1,9 @@
 package web
 
-import "github.com/dmikalova/mklv-ui/layout"
+import (
+	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/legal"
+)
 
 // creditEntry is one credit of the credits page.
 type creditEntry struct {
@@ -63,20 +66,18 @@ var creditGroups = []creditGroup{
 
 // Credits is the credits of all the keyforge.cards sites.
 templ Credits(s *layout.Site, p layout.Page) {
-	@layout.Shell(s, p) {
-		<main class="legal credits">
-			<h1>Credits</h1>
-			<p>The sources, the people and the tools behind every keyforge.cards site.</p>
-			for _, g := range creditGroups {
-				<h2>{ g.Title }</h2>
-				<p>{ g.Intro }</p>
-				<ul>
-					for _, e := range g.Entries {
-						<li><a href={ templ.SafeURL(e.URL) } rel="noopener"><strong>{ e.Name }</strong></a>: { e.Text }</li>
-					}
-				</ul>
-			}
-			@legalLinks()
-		</main>
+	@legal.Page(s, p) {
+		<h1>Credits</h1>
+		<p>The sources, the people and the tools behind every keyforge.cards site.</p>
+		for _, g := range creditGroups {
+			<h2>{ g.Title }</h2>
+			<p>{ g.Intro }</p>
+			<ul>
+				for _, e := range g.Entries {
+					<li><a href={ templ.SafeURL(e.URL) } rel="noopener"><strong>{ e.Name }</strong></a>: { e.Text }</li>
+				}
+			</ul>
+		}
+		@Legal.Links()
 	}
 }

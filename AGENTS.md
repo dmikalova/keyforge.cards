@@ -47,7 +47,10 @@ not ask it. The check fails on a request to it, local or live.
 - **The legal pages cover every keyforge.cards site.** `/privacy` and
   `/terms` are on the apex host only. Keep the privacy policy true: change
   it in the same change as a new cookie, storage key or server data on any
-  site or in login. Change `legalDate` with each change to either text.
+  site or in login. `internal/web/legal.go` has the facts, and
+  `internal/web/legal.templ` has the sections. Change `Changed` with each
+  change to either text. The common text is in the `legal` package of
+  mklv-ui: change it there.
 - **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
   add a header, a footer, a dialog or a theme file here. `kfui.NewSite`
   gives each site its frame. Change the house themes and the app registry
