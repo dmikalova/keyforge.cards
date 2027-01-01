@@ -1538,11 +1538,14 @@
       if (!a) {
         return false;
       }
-      // The extension may say when it looked (at); without it the order of asking counts.
-      const at = Number(r.at) || 0;
-      if (n >= acctSeq && (!at || !acctAt || at >= acctAt)) {
+      // scanAccountAt is when the extension looked (0 before the first look, and
+      // missing in an older extension). With it on both sides, the later look wins,
+      // whatever the order of the answers; without it, the order of asking counts.
+      const at = Number(r.scanAccountAt) || 0;
+      const fresh = at && acctAt ? at >= acctAt : n >= acctSeq;
+      if (fresh) {
         acct = a;
-        acctSeq = n;
+        acctSeq = Math.max(acctSeq, n);
         acctAt = at || acctAt;
         paint();
       }

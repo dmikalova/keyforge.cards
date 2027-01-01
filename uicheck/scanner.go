@@ -616,6 +616,29 @@ func (c *checker) amasserMVOrder() {
 		got,
 	)
 
+	// scanAccountAt: the later look wins whatever the order of the answers, and a missing or 0 time falls back to the order of asking.
+	c.wait(1100 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		const line = () => document.getElementById('scan-mv-target').textContent;
+		const push = (state, at, name) => window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '',
+			scanAccount: name ? {id: 'x', name} : null, scanAccountState: state, ...(at === undefined ? {} : {scanAccountAt: at})}}, location.origin);
+		const steps = [];
+		const step = (fn) => new Promise(ok => { fn(); setTimeout(ok, 120); }).then(() => steps.push(line()));
+		step(() => push('ok', 1000, 'ada'))
+			.then(() => step(() => push('signed-out', 900)))            // a later message with an older look: dropped
+			.then(() => step(() => push('ok', 2000, 'bob')))            // a newer look: applied
+			.then(() => step(() => push('no-access', 0)))               // 0: the order of asking counts, so it applies
+			.then(() => step(() => push('ok', undefined, 'cy')))        // missing: the same
+			.then(() => r(steps.join(' / ')));
+	})`)
+	c.expect(
+		"the account line follows scanAccountAt: an older look is dropped, a newer one applies, a missing or 0 time uses the order",
+		got == "Decks register to the Master Vault account ada. / Decks register to the Master Vault account ada. / "+
+			"Decks register to the Master Vault account bob. / Amasser has no access to Master Vault yet. Allow it above. / "+
+			"Decks register to the Master Vault account cy.",
+		got,
+	)
+
 	// A change before the first state touches the line under the field, and not the box.
 	c.dropScript()
 
