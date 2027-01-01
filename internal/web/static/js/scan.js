@@ -1498,14 +1498,27 @@
       }
       $("scan-mv-target").textContent = target;
     };
-    const load = () => ask({ type: "GET_STATE" }).then(render, () => {});
+    let last = {};
+    const show = (st) => {
+      last = st;
+      render(st);
+    };
+    // The answer of the refresh and the status of a change carry the two account
+    // fields: they update the last state. Without the fields the state is read.
+    const withAccount = (r) => {
+      if (r && "scanAccountState" in r) {
+        show({ ...last, scanAccount: r.scanAccount, scanAccountState: r.scanAccountState });
+        return true;
+      }
+      return false;
+    };
+    const load = () => ask({ type: "GET_STATE" }).then(show, () => {});
     // The account behind the cookie can change in another tab: the extension looks
     // again when asked (capability scan-account), then the state is read.
     const again = () =>
-      (caps.includes("scan-account")
-        ? ask({ type: "SCAN_REFRESH_ACCOUNT" }).catch(() => {})
-        : Promise.resolve()
-      ).then(load);
+      caps.includes("scan-account")
+        ? ask({ type: "SCAN_REFRESH_ACCOUNT" }).then((r) => withAccount(r) || load(), load)
+        : load();
     load();
     // The grant and the sign-in happen in other tabs: look again on return.
     addEventListener("focus", again);
@@ -1514,7 +1527,7 @@
         again();
       }
     });
-    onChange(load);
+    onChange((status) => withAccount(status) || load());
   };
 
   // The scan page needs the capability "scan". Without it the page says why:

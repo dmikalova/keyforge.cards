@@ -408,6 +408,24 @@ func (c *checker) amasserMVTarget() {
 		}
 	}
 
+	// The answer of the refresh is enough: the state is not read again, and a status of a change updates the line too.
+	got := c.eval(`new Promise(r => {
+		const line = () => document.getElementById('scan-mv-target').textContent;
+		window.amasserScanAccount = {scanAccount: {id: 'm2', name: 'bob'}, scanAccountState: 'ok'};
+		window.amasserSent.length = 0; window.amasserRefreshed = 0;
+		dispatchEvent(new Event('focus'));
+		setTimeout(() => {
+			const viaRefresh = line(), reads = window.amasserSent.filter(t => t === 'GET_STATE').length;
+			window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '', scanAccount: null, scanAccountState: 'signed-out'}}, location.origin);
+			setTimeout(() => r([viaRefresh, reads, window.amasserRefreshed, line()].join(' | ')), 300);
+		}, 400);
+	})`)
+	c.expect(
+		"the answer of the refresh and the status of a change update the account line",
+		got == "Decks register to the Master Vault account bob. | 0 | 1 | Sign in to Master Vault (keyforgegame.com) first.",
+		got,
+	)
+
 	// An extension without the capability is not asked to refresh.
 	c.dropScript()
 
@@ -416,7 +434,7 @@ func (c *checker) amasserMVTarget() {
 	}
 
 	c.wait(600 * time.Millisecond)
-	got := c.eval(
+	got = c.eval(
 		`(() => { window.amasserSent.length = 0; dispatchEvent(new Event('focus')); return new Promise(r => setTimeout(() => r(window.amasserSent.join(',')), 400)); })()`,
 	)
 	c.expect(

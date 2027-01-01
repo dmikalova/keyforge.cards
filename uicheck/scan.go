@@ -18,7 +18,7 @@ const scanHandler = `
 		if (t.startsWith('SCAN') || t.startsWith('CLONE')) {
 			const reply = (r) => postMessage({source: 'amasser-ext', id: d.id, result: r}, location.origin);
 			const push = () => postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED',
-				status: {...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
+				status: {...(window.amasserCounts || {}), ...(window.amasserPushAccount || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
 			if (t === 'SCAN') {
 				const o = d.request.opts;
 				(window.amasserTexts ||= []).push(d.request.text);
@@ -32,7 +32,8 @@ const scanHandler = `
 				reply(item);
 				const last = q[q.length - 1];
 					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : clone ? 'clone' : 'owned'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
-			} else if (t === 'SCAN_QUEUE') reply(q);
+			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; reply({scanAccount: null, scanAccountState: 'unknown', ...(window.amasserScanAccount || {})}); }
+			else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
