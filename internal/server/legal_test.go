@@ -84,3 +84,30 @@ func TestAboutLinksLegal(t *testing.T) {
 		}
 	}
 }
+
+// The credits page is on the apex host only, and it lists the three groups
+// of credits.
+func TestCreditsPage(t *testing.T) {
+	w := get(t, "keyforge.cards", "/credits")
+	page := w.Body.String()
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("/credits: %d", w.Code)
+	}
+
+	for _, want := range []string{
+		"<title>Credits · keyforge.cards</title>",
+		"<h1>Credits</h1>",
+		"<h2>Official</h2>", "<h2>Community</h2>", "<h2>Tech</h2>",
+		"Ghost Galaxy", "Archon Arcana", "Decks of KeyForge", "The Archivist", "Datastar",
+		`<a class="mk-about-link" href="https://keyforge.cards/credits">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("/credits has no %q", want)
+		}
+	}
+
+	if w := get(t, "amasser.keyforge.cards", "/credits"); w.Code != http.StatusNotFound {
+		t.Errorf("/credits on another host: %d, want 404", w.Code)
+	}
+}

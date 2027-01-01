@@ -1,0 +1,81 @@
+package web
+
+import "github.com/dmikalova/mklv-ui/layout"
+
+// creditEntry is one credit of the credits page.
+type creditEntry struct {
+	Name, URL, Text string
+}
+
+// creditGroup is a group of credits under one heading.
+type creditGroup struct {
+	Title   string
+	Intro   string
+	Entries []creditEntry
+}
+
+// creditGroups are the credits of every keyforge.cards site, in one place.
+// The About dialog of each site links here and lists no credits of its own:
+// add a new source to this list.
+var creditGroups = []creditGroup{
+	{
+		Title: "Official",
+		Intro: "KeyForge is made by Ghost Galaxy. These sites are unofficial fan sites that Ghost Galaxy does not endorse.",
+		Entries: []creditEntry{
+			{"Ghost Galaxy", "https://keyforging.com", "KeyForge and its logos, key tokens, house symbols, card text, card art and card images are the property of Ghost Galaxy."},
+			{"Master Vault", "https://www.keyforgegame.com", "The card data, the card images and the decks come from Master Vault, by Ghost Galaxy."},
+			{"KeyForge Master Rulebook", "https://keyforging.com", "The rules text of Learn and Codex, by Ghost Galaxy."},
+		},
+	},
+	{
+		Title: "Community",
+		Intro: "The KeyForge community made and keeps much of what these sites build on.",
+		Entries: []creditEntry{
+			{"Archon Arcana", "https://archonarcana.com/", "The community wiki. Its glossary, FAQs and card commentary inform the rulings of Codex, its list of local groups and stores feeds Learn, and its translation tables give the card terms in other languages."},
+			{"Decks of KeyForge", "https://decksofkeyforge.com/", "The registration dates of the decks on Decks come from a Decks of KeyForge export, shared with a credit."},
+			{"The Archivist, by jtrussell", "https://github.com/jtrussell/the-archivist", "Amasser imports the scans of The Archivist."},
+			{"KFStats", "https://github.com/Valnor280/KFStats", "KeyFordle was created by the KFStats contributors (MIT License)."},
+			{"keyteki", "https://github.com/keyteki/keyteki", "The card code and tests of keyteki show the card interactions that the rulings of Codex check."},
+			{"Bad Penny Press", "https://badpennypress.substack.com/", "The Community cards and the Ask a Judge rulings."},
+			{"Local groups", "https://archonarcana.com/Local_Groups_and_Shops", "The groups and stores on the local groups page, and the groups that write to us."},
+			{"Translators", "https://archonarcana.com/", "The people who translate the card names, the card text and the game terms into other languages."},
+			{"Card scanners and artists", "https://archonarcana.com/", "The people who scan the cards and record the illustrators."},
+		},
+	},
+	{
+		Title: "Tech",
+		Intro: "The sites are open source and run on free and open tools.",
+		Entries: []creditEntry{
+			{"Go", "https://go.dev", "The language of every server."},
+			{"templ", "https://templ.guide", "The HTML templates."},
+			{"Datastar", "https://github.com/starfederation/datastar", "The page updates, by Star Federation (MIT License)."},
+			{"Noto Color Emoji", "https://github.com/googlefonts/noto-emoji", "The emoji font, by Google (SIL Open Font License)."},
+			{"Go fonts", "https://go.dev/blog/go-fonts", "The text of the link preview images (BSD License)."},
+			{"Ropa Sans", "https://fonts.google.com/specimen/Ropa+Sans", "The base of the KF Card font, by Botio Nikoltchev (SIL Open Font License)."},
+			{"GeoNames", "https://www.geonames.org/", "The places of the cities on the local groups page (CC BY 4.0)."},
+			{"Google Cloud", "https://cloud.google.com/", "The hosting of the sites."},
+			{"Supabase", "https://supabase.com/", "The account and deck database."},
+			{"Amazon SES", "https://aws.amazon.com/ses/", "The sign-in and support email."},
+		},
+	},
+}
+
+// Credits is the credits of all the keyforge.cards sites.
+templ Credits(s *layout.Site, p layout.Page) {
+	@layout.Shell(s, p) {
+		<main class="legal credits">
+			<h1>Credits</h1>
+			<p>The sources, the people and the tools behind every keyforge.cards site.</p>
+			for _, g := range creditGroups {
+				<h2>{ g.Title }</h2>
+				<p>{ g.Intro }</p>
+				<ul>
+					for _, e := range g.Entries {
+						<li><a href={ templ.SafeURL(e.URL) } rel="noopener"><strong>{ e.Name }</strong></a>: { e.Text }</li>
+					}
+				</ul>
+			}
+			@legalLinks()
+		</main>
+	}
+}

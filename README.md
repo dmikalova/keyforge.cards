@@ -20,6 +20,7 @@ Any other host gets the keyforge.cards page.
 | `/og.webp`         | The link preview image of the host's site            |
 | `/privacy`         | The privacy policy of all the sites (apex host only) |
 | `/terms`           | The terms of use of all the sites (apex host only)   |
+| `/credits`         | The credits of all the sites (apex host only)        |
 | `/favicon.svg`     | The favicon of the default theme                     |
 | `/theme/theme.css` | The theme CSS, at the URL from before the Go app     |
 | `/theme/theme.js`  | The theme script, at the URL from before the Go app  |
@@ -57,6 +58,34 @@ Use a `Host` header to preview the Amasser page locally:
 curl -H "Host: amasser.keyforge.cards" http://localhost:8080/
 ```
 
+## Source code of the sites
+
+This repository is the landing site. Each other site has its own repository,
+and each of them links back here.
+
+- [learn.keyforge.cards](https://learn.keyforge.cards):
+  [keyforge-learn](https://github.com/dmikalova/keyforge-learn)
+- [codex.keyforge.cards](https://codex.keyforge.cards):
+  [keyforge-codex](https://github.com/dmikalova/keyforge-codex)
+- [decks.keyforge.cards](https://decks.keyforge.cards):
+  [keyforge-decks](https://github.com/dmikalova/keyforge-decks)
+- [gallery.keyforge.cards](https://gallery.keyforge.cards):
+  [keyforge-gallery](https://github.com/dmikalova/keyforge-gallery)
+- [amasser.keyforge.cards](https://amasser.keyforge.cards):
+  [keyforge-amasser](https://github.com/dmikalova/keyforge-amasser)
+- [keyfordle.keyforge.cards](https://keyfordle.keyforge.cards):
+  [keyforge-wordle](https://github.com/dmikalova/keyforge-wordle)
+- [chains.keyforge.cards](https://chains.keyforge.cards):
+  [keyforge-chains](https://github.com/dmikalova/keyforge-chains)
+- [bingo.keyforge.cards](https://bingo.keyforge.cards):
+  [keyforge-bingo](https://github.com/dmikalova/keyforge-bingo)
+- [login.keyforge.cards](https://login.keyforge.cards):
+  [login](https://github.com/dmikalova/login)
+- The Discord bot: [discord-bots](https://github.com/dmikalova/discord-bots)
+- The card data and art: [keyforge-data](https://github.com/dmikalova/keyforge-data)
+- The shared KeyForge frame and themes:
+  [keyforge-ui](https://github.com/dmikalova/keyforge-ui)
+
 ## Frame and themes
 
 Both pages use the page frame of
@@ -66,7 +95,7 @@ settings of [keyforge-ui](https://github.com/dmikalova/keyforge-ui).
 
 - The sticky header: the key mark, the KeyForge logo, the page name and the
   menu.
-- The About, Theme and Help dialogs. About has the Ghost Galaxy disclaimer
+- The About, Theme and Help dialogs. About has the Ghost Galaxy disclaimer, a link to /credits
   and the source link of the app. The source link of the Amasser page is the
   keyforge-amasser repository.
 - The house themes, in dark and light. The default mode is System.

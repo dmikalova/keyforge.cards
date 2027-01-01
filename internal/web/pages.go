@@ -237,6 +237,16 @@ func TermsPage(path string) layout.Page {
 	}
 }
 
+// CreditsPage is what the credits page adds to the frame.
+func CreditsPage(path string) layout.Page {
+	return layout.Page{
+		FullTitle:   "Credits · keyforge.cards",
+		Description: "The credits of the keyforge.cards sites: Ghost Galaxy, the community sources and the tools.",
+		Path:        path,
+		OG:          appOG(kfui.Landing, "Credits · keyforge.cards"),
+	}
+}
+
 // DiscordBotPath is the page of the KeyForge Discord bot on keyforge.cards.
 const DiscordBotPath = "/discord-bot"
 

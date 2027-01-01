@@ -672,14 +672,14 @@ type communityLink struct {
 var communityLinks = []communityLink{
 	{"KeyForge", "https://keyforging.com/", "The official site of KeyForge, by Ghost Galaxy.", "keyforging"},
 	{"Primordial Dawn", "https://keyforging.com/welcome-to-primordial-dawn/", "The special event of early 2027 at local stores.", "primordialdawn"},
-	{"KeyForge: Shattered Reality", "https://gamefound.com/en/projects/ghost-galaxy-games/keyforge-shattered-reality", "The Gamefound campaign by Ghost Galaxy.", "gamefound"},
+	{"KF: Shattered Reality", "https://gamefound.com/en/projects/ghost-galaxy-games/keyforge-shattered-reality", "The Gamefound campaign by Ghost Galaxy.", "gamefound"},
 	{"KeyForge Online", "https://gamefound.com/en/projects/yellow-king/keyforge-online", "The Gamefound campaign by Yellow King.", "gamefound"},
 	{"Archon Arcana", "https://archonarcana.com/", "The community wiki: cards, rules, sets and local groups.", "archonarcana"},
 	{"The Crucible Online", "https://thecrucible.online/", "Play KeyForge online in the browser.", "thecrucible"},
 	{"Decks of KeyForge", "https://decksofkeyforge.com/", "Deck ratings, statistics and collection tools.", "decksofkeyforge"},
+	{"r/KeyforgeGame", "https://www.reddit.com/r/KeyforgeGame/", "The KeyForge subreddit.", "reddit"},
 	{"KFStats Hub", "https://kfstats.com/", "Keyfordle and the KFO Bounty Hunt leaderboard.", "kfstats"},
 	{"draZscore", "https://www.drazscore.com/", "Community deck ratings, set stats and top cut decks.", "drazscore"},
-	{"r/KeyforgeGame", "https://www.reddit.com/r/KeyforgeGame/", "The KeyForge subreddit.", "reddit"},
 	{"Sloppy Labwork", "https://sloppylabwork.com/", "Event tools, gizmos and the Bottom of the Beaker podcast.", "sloppylabwork"},
 	{"KeyChain", "https://keychain.sloppylabwork.com/", "Organized play leaderboards, results and awards.", "keychain"},
 	{"NetherForge Lions", "https://netherforgelions.nl/", "A Dutch team: decks, tournaments and custom art.", "netherforgelions"},
@@ -757,9 +757,15 @@ func moreLinks() []moreLink {
 		ls = append(ls, moreLink{bot.Name, bot.URL(), bot.Description, "img/discord.svg", ""})
 	}
 
-	return append(ls, moreLink{
-		"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "/favicon.svg", "admin",
-	})
+	landing, _ := kfui.AppByID(kfui.Landing)
+
+	return append(ls,
+		moreLink{"Admin", kfui.AdminURL, "The users, the roles, the traffic and the feedback.", "/favicon.svg", "admin"},
+		moreLink{"Privacy", kfui.PrivacyURL, "Cookies, browser data and what the servers keep.", "img/privacy.svg", ""},
+		moreLink{"Terms", kfui.TermsURL, "The terms of use of the fan sites and accounts.", "img/terms.svg", ""},
+		moreLink{"Credits", kfui.CreditsURL, "The sources, the people and the tools behind the sites.", "img/credits.svg", ""},
+		moreLink{"Source", landing.SourceURL(), "The code of this site, with the code of every other site linked.", "img/source.svg", ""},
+	)
 }
 
 // moreIcon is the URL of the icon of a link.

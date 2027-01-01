@@ -134,6 +134,7 @@ func (s *Server) setSites() {
 			web.LandingPage,
 			previewFile(kfui.Landing),
 			web.DiscordBotPath,
+			"/credits",
 		),
 		"amasser": newSite(
 			web.AmasserHost,
@@ -172,6 +173,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+web.AccountPath, s.account)
 	mux.HandleFunc("GET /privacy", s.legal(web.Privacy, web.PrivacyPage))
 	mux.HandleFunc("GET /terms", s.legal(web.Terms, web.TermsPage))
+	mux.HandleFunc("GET /credits", s.legal(web.Credits, web.CreditsPage))
 	mux.HandleFunc("GET "+web.DiscordBotPath, s.legal(web.DiscordBot, web.DiscordBotPage))
 	mux.HandleFunc("GET /og.webp", s.og)
 	mux.HandleFunc("GET /og.jpg", ogMoved)

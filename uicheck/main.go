@@ -309,7 +309,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"has the groups, the apps with Local groups, their lines and the community links",
-		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources|More tools / Learn|Codex|Local groups|Decks|Gallery|Amasser|KeyFordle|Chains|Bingo / 9 / 14 0 / +Discord Bot -Admin",
+		got == "Play KeyForge|KeyForge Tools|KeyForge Mini Games|Community resources|More tools / Learn|Codex|Local groups|Decks|Gallery|Amasser|KeyFordle|Chains|Bingo / 9 / 18 0 / +Discord Bot -Admin +Privacy +Terms +Credits +Source",
 		got,
 	)
 
@@ -366,7 +366,7 @@ func landingContent(c *checker) {
 	})()`)
 	c.expect(
 		"each community link and the Discord Bot link has its icon in a squircle",
-		icons == "ok 14",
+		icons == "ok 18",
 		icons,
 	)
 
@@ -1158,8 +1158,9 @@ func (c *checker) accountPage() {
 // scroll on a phone. The cookie table scrolls in its own box.
 func (c *checker) legalPages() {
 	for _, l := range []struct{ path, name, h1, rest string }{
-		{"/privacy", "privacy", "Privacy", " | 2027-01-01 | /privacy /terms / | "},
-		{"/terms", "terms", "Terms of use", " | 2027-01-01 | /privacy /terms / | "},
+		{"/privacy", "privacy", "Privacy", " | 2027-01-01 | /privacy /terms /credits / | "},
+		{"/terms", "terms", "Terms of use", " | 2027-01-01 | /privacy /terms /credits / | "},
+		{"/credits", "credits", "Credits", " |  | /privacy /terms /credits / | "},
 		{"/discord-bot", "discord-bot", "Discord Bot", " |  | / | "},
 	} {
 		for _, mode := range []string{"dark", "light"} {

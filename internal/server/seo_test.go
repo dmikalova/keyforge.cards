@@ -84,6 +84,7 @@ func TestSitemap(t *testing.T) {
 		want := []string{"https://" + prod + "/"}
 		if prod == "keyforge.cards" {
 			want = append(want, "https://keyforge.cards/discord-bot")
+			want = append(want, "https://keyforge.cards/credits")
 		}
 
 		if !slices.Equal(locs, want) {

@@ -767,13 +767,17 @@ func TestMoreToolsSection(t *testing.T) {
 		`src="/static/img/discord.svg?v=`,
 		`<li data-mk-role="admin" hidden>`,
 		`href="https://admin.keyforge.cards"`,
+		`href="https://keyforge.cards/privacy"`,
+		`href="https://keyforge.cards/terms"`,
+		`href="https://keyforge.cards/credits"`,
+		`href="https://github.com/dmikalova/keyforge.cards"`,
 	} {
 		if !strings.Contains(section, want) {
 			t.Errorf("the More tools section has no %q", want)
 		}
 	}
 
-	if strings.Count(section, "data-mk-role") != 1 || strings.Count(section, "<li") != 2 {
+	if strings.Count(section, "data-mk-role") != 1 || strings.Count(section, "<li") != 6 {
 		t.Error("only the Admin link of the More tools section should have a role")
 	}
 
