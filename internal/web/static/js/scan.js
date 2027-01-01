@@ -1451,6 +1451,9 @@
       b.addEventListener("click", onClick);
       return b;
     };
+    // What the box shows now. The box is rebuilt only when this changes, so a
+    // button keeps its focus and a screen reader hears nothing new.
+    let boxKey = "";
     const render = (st) => {
       const mv = (st.accounts || []).filter((a) => a.site === "mv");
       const out = mv.filter((a) => a.signedOut);
@@ -1465,8 +1468,14 @@
       if (denied) {
         text += " · not allowed";
       }
+      const signIn = mv.length === 0 || out.length > 0;
+      const key = JSON.stringify([text, signIn, denied]);
+      if (key === boxKey) {
+        return;
+      }
+      boxKey = key;
       const kids = [el("span", { className: "scan-mv-text", textContent: text })];
-      if (mv.length === 0 || out.length > 0) {
+      if (signIn) {
         kids.push(
           button("Sign in", true, () =>
             window.open("https://www.keyforgegame.com/my-decks", "_blank", "noopener"),
@@ -1482,52 +1491,115 @@
         kids.push(allow);
       }
       box.replaceChildren(...kids);
+    };
+    const renderTarget = () => {
       // Where the code goes in. A scan registers to the account behind the cookie of
       // keyforgegame.com now, not to an account in the list: only the extension knows
       // it (scanAccount, scanAccountState). An old extension does not say, so no name.
       const neutral =
         "Decks register to the Master Vault account that is signed in on keyforgegame.com.";
-      const name = st.scanAccount && (st.scanAccount.name || st.scanAccount.id);
+      const name = acct.scanAccount && (acct.scanAccount.name || acct.scanAccount.id);
       let target = neutral;
-      if (st.scanAccountState === "ok" && name) {
+      if (acct.scanAccountState === "ok" && name) {
         target = `Decks register to the Master Vault account ${name}.`;
-      } else if (st.scanAccountState === "no-access") {
+      } else if (acct.scanAccountState === "no-access") {
         target = "Amasser has no access to Master Vault yet. Allow it above.";
-      } else if (st.scanAccountState === "signed-out") {
+      } else if (acct.scanAccountState === "signed-out") {
         target = "Sign in to Master Vault (keyforgegame.com) first.";
       }
-      $("scan-mv-target").textContent = target;
-    };
-    let last = {};
-    const show = (st) => {
-      last = st;
-      render(st);
-    };
-    // The answer of the refresh and the status of a change carry the two account
-    // fields: they update the last state. Without the fields the state is read.
-    const withAccount = (r) => {
-      if (r && "scanAccountState" in r) {
-        show({ ...last, scanAccount: r.scanAccount, scanAccountState: r.scanAccountState });
-        return true;
+      const line = $("scan-mv-target");
+      if (line.textContent !== target) {
+        line.textContent = target;
       }
-      return false;
     };
-    const load = () => ask({ type: "GET_STATE" }).then(show, () => {});
-    // The account behind the cookie can change in another tab: the extension looks
-    // again when asked (capability scan-account), then the state is read.
-    const again = () =>
-      caps.includes("scan-account")
-        ? ask({ type: "SCAN_REFRESH_ACCOUNT" }).then((r) => withAccount(r) || load(), load)
-        : load();
+
+    // The answers come back in any order. Each ask has a number, and an answer
+    // older than what is shown is dropped. The account fields are in the state,
+    // in the answer of the refresh and in each change; the state is the rest.
+    let seq = 0;
+    let state = null;
+    let stateSeq = 0;
+    let acct = {};
+    let acctSeq = 0;
+    let acctAt = 0;
+    const paint = () => {
+      renderTarget();
+      // Until the state arrives there is nothing to say about the accounts.
+      if (state) {
+        render(state);
+      }
+    };
+    const acctOf = (r) =>
+      r && "scanAccountState" in r
+        ? { scanAccount: r.scanAccount || null, scanAccountState: r.scanAccountState }
+        : null;
+    const takeAccount = (r, n) => {
+      const a = acctOf(r);
+      if (!a) {
+        return false;
+      }
+      // The extension may say when it looked (at); without it the order of asking counts.
+      const at = Number(r.at) || 0;
+      if (n >= acctSeq && (!at || !acctAt || at >= acctAt)) {
+        acct = a;
+        acctSeq = n;
+        acctAt = at || acctAt;
+        paint();
+      }
+      return true;
+    };
+    const takeState = (st, n) => {
+      if (n < stateSeq) {
+        return;
+      }
+      stateSeq = n;
+      state = st;
+      takeAccount(st, n);
+      paint();
+    };
+    const load = () => {
+      const n = ++seq;
+      return ask({ type: "GET_STATE" }).then(
+        (st) => takeState(st, n),
+        () => {},
+      );
+    };
+    // The grant and the sign-in happen in other tabs: on return the extension
+    // looks at the account again (capability scan-account) and the state is read.
+    // A return fires focus and visibilitychange together: one look is enough.
+    let busy = false;
+    let lastRun = 0;
+    const again = async () => {
+      if (busy || Date.now() - lastRun < 1000) {
+        return;
+      }
+      busy = true;
+      lastRun = Date.now();
+      try {
+        if (caps.includes("scan-account")) {
+          const n = ++seq;
+          await ask({ type: "SCAN_REFRESH_ACCOUNT" }).then(
+            (r) => takeAccount(r, n),
+            () => {},
+          );
+        }
+        await load();
+      } finally {
+        busy = false;
+      }
+    };
     load();
-    // The grant and the sign-in happen in other tabs: look again on return.
     addEventListener("focus", again);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
         again();
       }
     });
-    onChange((status) => withAccount(status) || load());
+    onChange((status) => {
+      if (!takeAccount(status, ++seq)) {
+        load();
+      }
+    });
   };
 
   // The scan page needs the capability "scan". Without it the page says why:

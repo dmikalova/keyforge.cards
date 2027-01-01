@@ -388,6 +388,7 @@ func (c *checker) amasserMVTarget() {
 	for _, tc := range cases {
 		c.eval(`window.amasserScanAccount = ` + tc.state)
 		// The window gets the focus back: the page asks the extension to look again and reads the state.
+		c.wait(1100 * time.Millisecond) // a return is looked at once a second
 		c.eval(`window.amasserSent.length = 0; dispatchEvent(new Event('focus'))`)
 		c.wait(500 * time.Millisecond)
 
@@ -408,7 +409,8 @@ func (c *checker) amasserMVTarget() {
 		}
 	}
 
-	// The answer of the refresh is enough: the state is not read again, and a status of a change updates the line too.
+	// On a return the extension looks again and the state is read once; a status of a change updates the line too.
+	c.wait(1100 * time.Millisecond)
 	got := c.eval(`new Promise(r => {
 		const line = () => document.getElementById('scan-mv-target').textContent;
 		window.amasserScanAccount = {scanAccount: {id: 'm2', name: 'bob'}, scanAccountState: 'ok'};
@@ -422,7 +424,7 @@ func (c *checker) amasserMVTarget() {
 	})`)
 	c.expect(
 		"the answer of the refresh and the status of a change update the account line",
-		got == "Decks register to the Master Vault account bob. | 0 | 1 | Sign in to Master Vault (keyforgegame.com) first.",
+		got == "Decks register to the Master Vault account bob. | 1 | 1 | Sign in to Master Vault (keyforgegame.com) first.",
 		got,
 	)
 
@@ -433,7 +435,7 @@ func (c *checker) amasserMVTarget() {
 		return
 	}
 
-	c.wait(600 * time.Millisecond)
+	c.wait(1100 * time.Millisecond)
 	got = c.eval(
 		`(() => { window.amasserSent.length = 0; dispatchEvent(new Event('focus')); return new Promise(r => setTimeout(() => r(window.amasserSent.join(',')), 400)); })()`,
 	)
@@ -532,4 +534,108 @@ func (c *checker) amasserEnhancedFallback() {
 			got,
 		)
 	}
+}
+
+// amasserMVOrder checks the line of the Master Vault account when events crowd
+// together: one look for each return, a steady box, and answers in any order.
+func (c *checker) amasserMVOrder() {
+	c.dropScript()
+
+	// Not allowed: the Allow button is there to keep its focus.
+	denied := strings.Replace(fakeScan(), "access: {mv: true,", "access: {mv: false,", 1)
+	if !c.withScript(denied) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+
+	// Focus and visibilitychange together are one look: one refresh, one read.
+	got := c.eval(`new Promise(r => {
+		window.amasserSent.length = 0;
+		dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange'));
+		setTimeout(() => r([window.amasserSent.filter(t => t === 'SCAN_REFRESH_ACCOUNT').length, window.amasserSent.filter(t => t === 'GET_STATE').length].join(',')), 600);
+	})`)
+	c.expect(
+		"a return with focus and visibilitychange asks for one refresh and one read",
+		got == "1,1",
+		got,
+	)
+
+	// The top line follows the grant: after Allow in another tab the state is read again.
+	got = c.eval(`new Promise(r => {
+		const box = document.getElementById('scan-mv');
+		const before = box.textContent;
+		window.amasserAllowNow = true;
+		setTimeout(() => r(before), 0);
+	})`)
+	c.expect("while not allowed the top line says so", strings.Contains(got, "not allowed"), got)
+
+	// Several changes do not touch the box or the line, so the focus stays on Allow.
+	got = c.eval(`new Promise(r => {
+		const allow = [...document.querySelectorAll('#scan-mv button')].find(b => b.textContent === 'Allow');
+		allow.focus();
+		let mutations = 0;
+		const obs = new MutationObserver((m) => { mutations += m.length; });
+		obs.observe(document.getElementById('scan-mv'), {childList: true, subtree: true, characterData: true});
+		obs.observe(document.getElementById('scan-mv-target'), {childList: true, subtree: true, characterData: true});
+		const push = () => window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '', scanAccount: null, scanAccountState: 'no-access'}}, location.origin);
+		push(); // the first one may set the line
+		setTimeout(() => {
+			mutations = 0;
+			push(); push(); push();
+			setTimeout(() => r([document.activeElement === allow, allow.isConnected, mutations].join(' | ')), 400);
+		}, 300);
+	})`)
+	c.expect(
+		"several changes leave the Allow button, its focus and the text as they are",
+		got == "true | true | 0",
+		got,
+	)
+
+	// Answers in any order: an older answer does not replace a newer one, not even for a moment.
+	c.wait(1100 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		const target = document.getElementById('scan-mv-target');
+		const seen = [];
+		new MutationObserver(() => seen.push(target.textContent)).observe(target, {childList: true, subtree: true, characterData: true});
+		window.amasserScanAccount = {scanAccount: {id: 'm1', name: 'ada'}, scanAccountState: 'ok'};
+		window.amasserRefreshDelay = 700;
+		dispatchEvent(new Event('focus')); // the refresh is asked first, with ada, and answers last
+		setTimeout(() => {
+			window.amasserScanAccount = {scanAccount: null, scanAccountState: 'signed-out'};
+			window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '', scanAccount: null, scanAccountState: 'signed-out'}}, location.origin);
+		}, 100);
+		setTimeout(() => {
+			window.amasserRefreshDelay = 0;
+			r([target.textContent, seen.some(t => t.includes('ada')), window.amasserRefreshed > 0].join(' | '));
+		}, 1800);
+	})`)
+	c.expect(
+		"an older answer of the refresh does not replace a newer change, not even for a moment",
+		got == "Sign in to Master Vault (keyforgegame.com) first. | false | true",
+		got,
+	)
+
+	// A change before the first state touches the line under the field, and not the box.
+	c.dropScript()
+
+	if !c.withScript("window.amasserStateDelay = 1500;"+denied) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(500 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '', scanAccount: {id: 'm2', name: 'bob'}, scanAccountState: 'ok'}}, location.origin);
+		setTimeout(() => {
+			const early = [document.getElementById('scan-mv').textContent, document.getElementById('scan-mv-target').textContent].join(' | ');
+			setTimeout(() => r(early + ' || ' + document.getElementById('scan-mv').textContent), 1500);
+		}, 200);
+	})`)
+	c.expect(
+		"a change before the first state sets the line under the field, and leaves the box empty until the state arrives",
+		got == " | Decks register to the Master Vault account bob. || Master Vault: signed in as ada, bob · not allowedAllow",
+		got,
+	)
+
+	c.dropScript()
 }

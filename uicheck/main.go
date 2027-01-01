@@ -28,7 +28,7 @@ import (
 )
 
 // timeout bounds the checks of one page at one width.
-const timeout = 2 * time.Minute
+const timeout = 4 * time.Minute
 
 func main() {
 	keyforge := flag.String("keyforge", "https://keyforge.cards", "the URL of the landing page")
@@ -485,7 +485,7 @@ const fakeAmasser = `(() => {
 		if (d.request.type === 'SYNC_ACCOUNT') Object.assign(st.status, {state: 'running', account: d.request.site + ':' + d.request.id});
 		if (d.request.type === 'RESET') st.accounts = [];
 		if (d.request.type === 'SYNC_CANCEL') Object.assign(st.status, {state: 'idle', account: ''});
-		postMessage({source: 'amasser-ext', id: d.id, result: st}, location.origin);
+		(window.amasserStateDelay ? setTimeout : (f) => f())(() => postMessage({source: 'amasser-ext', id: d.id, result: st}, location.origin), window.amasserStateDelay);
 	});
 })()`
 
@@ -588,6 +588,7 @@ func (c *checker) amasserSettings() {
 	c.amasserScanner()
 	c.amasserMVTarget()
 	c.amasserEnhancedFallback()
+	c.amasserMVOrder()
 }
 
 // amasserAccess checks the account list: one card for each account, the

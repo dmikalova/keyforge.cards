@@ -37,11 +37,16 @@
   // A short reason for the person, from the error of the script or the wasm.
   const reasonOf = (err) => {
     const m = String((err && err.message) || err || "");
-    if (typeof WebAssembly === "undefined" || /WebAssembly|wasm|CompileError|LinkError/i.test(m)) {
-      return "this browser blocks WebAssembly";
-    }
-    if (/did not load|Failed to fetch|NetworkError|Load failed/i.test(m)) {
+    // A network error first: its text can name the wasm file too.
+    if (/did not load|fetch|network|load failed|offline|404|not found/i.test(m)) {
       return "the file did not load";
+    }
+    if (
+      typeof WebAssembly === "undefined" ||
+      (err && (err.name === "CompileError" || err.name === "LinkError")) ||
+      /CompileError|LinkError|WebAssembly is off|Refused to compile/i.test(m)
+    ) {
+      return "this browser blocks WebAssembly";
     }
     return "an error";
   };
