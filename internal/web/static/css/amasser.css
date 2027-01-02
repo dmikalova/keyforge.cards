@@ -590,9 +590,23 @@ html.amasser-syncing .amasser-glow {
   display: none;
 }
 
+/* The theme has no warning role: the accent role stands for it (yellow in the
+   house themes), with a triangle. */
+.scan-noslots.mk-notice.mk-warn {
+  --mk-notice: var(--primary);
+}
+
 .scan-noslots svg {
   flex: none;
-  color: var(--tertiary);
+  color: var(--primary);
+}
+
+.scan-assign-msg {
+  margin: 0.25rem 0;
+}
+
+.scan-assign-msg:empty {
+  display: none;
 }
 
 .scan-mv-actions {

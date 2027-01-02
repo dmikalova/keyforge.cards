@@ -59,21 +59,18 @@
   };
 
   // The settings of the scan: the layout and, with the Archivist, enabled, rescan
-  // and fill. The page keeps the last ones it has and sends them whole with each
-  // change, so that a change of one never drops the others.
-  let curSettings = {};
+  // and fill. A change sends only the fields that changed: the extension keeps
+  // the others, so an old tab cannot overwrite what another tab set.
   let settingsRead = null;
   const readLayout = () => {
-    settingsRead ||= ask({ type: "SCAN_SETTINGS" }).then((s) => {
-      curSettings = { ...s };
-      return s;
+    // A read that failed is not kept: the next one asks again.
+    settingsRead ||= ask({ type: "SCAN_SETTINGS" }).catch((err) => {
+      settingsRead = null;
+      throw err;
     });
     return settingsRead;
   };
-  const saveSettings = (patch) => {
-    curSettings = { ...curSettings, ...patch };
-    return ask({ type: "SCAN_SETTINGS", settings: curSettings });
-  };
+  const saveSettings = (patch) => ask({ type: "SCAN_SETTINGS", settings: patch });
   // The Archivist is the engine that assigns the location itself (capability
   // scan-archivist). arch is what the parts of the page share about it.
   const arch = { enabled: false };
@@ -192,12 +189,31 @@
       return k !== "" && (b.trim() === "" || k === one(b)) ? k : null;
     };
 
+    // The box ids of a group, without its own capacities: the ids that a typed
+    // box id can name. A typed id is kept as typed when it is one of them, or when
+    // it is the same but for case (the matching folds case); else it stays as typed.
+    const boxIdsOf = (g) => {
+      const { perBox, ...rest } = g;
+      const r = amasserLayout.compile({ v: 2, groups: [rest] });
+      return r.boxes ? r.boxes.map((b) => b.id) : [];
+    };
+    const canon = (ids, typed) => {
+      if (ids.includes(typed)) {
+        return typed;
+      }
+      const f = amasserLayout.fold(typed);
+      return ids.find((i) => amasserLayout.fold(i) === f) ?? typed;
+    };
+
     const readGroup = (li) => {
       const q = (name) => li.querySelector(`[data-f="${name}"]`);
       const upper = (name) => q(name).value.trim().toUpperCase();
       const g = {};
       // The prefix is any text, exactly as typed.
-      const prefix = amasserLayout.cleanPrefix(q("prefix").value);
+      // An extension without the Archivist takes only A-Z 0-9 . _ - in a prefix.
+      const prefix = archivist()
+        ? amasserLayout.cleanPrefix(q("prefix").value)
+        : q("prefix").value.trim().toUpperCase();
       if (prefix) {
         g.prefix = prefix;
       }
@@ -210,18 +226,23 @@
         g.primary = { kind, from: upper("from") };
         if (given("to")) {
           g.primary.to = upper("to");
+        } else if (!archivist()) {
+          g.primary.to = amasserLayout.defaultTo(g.primary.from, "letters") || undefined;
         }
       } else if (kind === "numbers") {
         g.primary = { kind, from: num(q("from").value) };
         if (given("to")) {
           g.primary.to = num(q("to").value);
+        } else if (!archivist() && Number.isInteger(g.primary.from)) {
+          g.primary.to = Number(amasserLayout.defaultTo(g.primary.from, "numbers"));
         }
         const z = zeros("zeros");
         if (z !== undefined && z !== 0) {
           g.primary.leadingZeros = z;
         }
       } else {
-        g.primary = { from: upper("from") };
+        // No kind: both ends must be letters or both numbers. The check says so.
+        g.primary = { kind: "", from: upper("from") };
         if (given("to")) {
           g.primary.to = upper("to");
         }
@@ -230,6 +251,8 @@
         g.secondary = { from: num(q("sfrom").value) };
         if (given("sto")) {
           g.secondary.to = num(q("sto").value);
+        } else if (!archivist() && Number.isInteger(g.secondary.from)) {
+          g.secondary.to = Number(amasserLayout.defaultTo(g.secondary.from, "numbers"));
         }
         const z = zeros("szeros");
         if (z !== undefined && z !== 0) {
@@ -247,9 +270,13 @@
       g.capacity = num(q("capacity").value);
       const perBox = {};
       let twice = "";
-      for (const row of li.querySelectorAll(".entries li")) {
-        const id = row.querySelector('[data-f="pid"]').value.trim().toUpperCase();
-        if (id) {
+      const typedRows = [...li.querySelectorAll(".entries li")].filter(
+        (row) => row.querySelector('[data-f="pid"]').value !== "",
+      );
+      const ids = typedRows.length > 0 ? boxIdsOf(g) : [];
+      for (const row of typedRows) {
+        const id = canon(ids, row.querySelector('[data-f="pid"]').value);
+        {
           if (id in perBox) {
             twice ||= id;
           }
@@ -270,9 +297,11 @@
 
     const readForm = () => {
       const spec = { v: 2, groups: [...groupsEl.children].map(readGroup) };
+      let every = null;
+      const allIds = () => (every ||= spec.groups.flatMap((g) => boxIdsOf(g)));
       // The rows as they are, for the message of each row; an empty row is no range.
       const raw = [...blockedEl.children].map((row) => ({
-        box: row.querySelector('[data-f="box"]').value.trim().toUpperCase(),
+        box: canon(allIds(), row.querySelector('[data-f="box"]').value),
         from: num(row.querySelector('[data-f="bfrom"]').value),
         to: num(row.querySelector('[data-f="bto"]').value),
       }));
@@ -317,7 +346,11 @@
       const legend = el("h4", { className: "group-title", textContent: "Group" });
       legend.id = "lay" + ++uid;
       fs1.setAttribute("aria-labelledby", legend.id);
-      const prefix = text({ maxLength: 32, placeholder: "none", autocapitalize: "off" });
+      const prefix = text(
+        archivist()
+          ? { maxLength: 32, placeholder: "none", autocapitalize: "off" }
+          : { maxLength: 8, placeholder: "none" },
+      );
       const from = text({ maxLength: 8 });
       const to = text({ maxLength: 8 });
       const zeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
@@ -366,6 +399,14 @@
           "div",
           { className: "fields" },
           field("Prefix", prefix, "narrow"),
+          ...(archivist()
+            ? []
+            : [
+                el("p", {
+                  className: "hint",
+                  textContent: "This Amasser takes up to 8 of A-Z 0-9 . _ - in a prefix.",
+                }),
+              ]),
           field("From", from, "narrow"),
           field("To", to, "narrow"),
           field("Leading zeros", zeros, "narrow zeros"),
@@ -585,6 +626,7 @@
       const ids = new Set();
       const made = new Map();
       let twiceBad = false;
+      let prefixBad = false;
       rows.forEach((li, i) => {
         // The preview of a group does not need the other groups.
         // A group that the whole check refused for its box count is not made again.
@@ -594,6 +636,11 @@
           : amasserLayout.compile({ v: 2, groups: [spec.groups[i]] });
         const errs = li.querySelector(".layout-errors");
         let message = byLine.get(i + 1) || (one.errors ? one.errors[0].message : "");
+        const pre = spec.groups[i].prefix || "";
+        if (!archivist() && (pre.length > 8 || !/^[A-Z0-9._-]*$/.test(pre))) {
+          message = "the prefix is up to 8 of A-Z 0-9 . _ - for this Amasser";
+          prefixBad = true;
+        }
         if (spec.groups[i].twice) {
           message = "box " + spec.groups[i].twice + " is listed twice";
           twiceBad = true;
@@ -661,7 +708,7 @@
       if (spec.groups.length === 0 && !spec.blocked) {
         return "";
       }
-      if (!whole || whole.errors || blockedBad || twiceBad) {
+      if (!whole || whole.errors || blockedBad || twiceBad || prefixBad) {
         return null;
       }
       const out = JSON.stringify(spec);
@@ -1864,6 +1911,8 @@
 
   const initArchivist = () => {
     if (!archivist()) {
+      // Without the Archivist the old controls are the settings.
+      $("scan-archivist-body").hidden = false;
       return;
     }
     const enable = $("scan-enable");
@@ -1931,6 +1980,7 @@
     }, showError);
     load();
 
+    addEventListener("amasser-layout-saved", load);
     enable.addEventListener("change", () => {
       arch.enabled = enable.checked;
       showEnabled();
@@ -1943,7 +1993,10 @@
       for (const r of document.querySelectorAll(`input[name=scan-${name}]`)) {
         r.addEventListener("change", () => {
           if (r.checked) {
-            saveSettings({ [name]: r.value }).then(() => showError(null), showError);
+            saveSettings({ [name]: r.value }).then(() => {
+              showError(null);
+              load();
+            }, showError);
           }
         });
       }
@@ -1953,9 +2006,15 @@
       ask({ type: "SCAN_ASSIGN" })
         .then((r) => {
           const n = r && Number(r.assigned);
-          $("scan-assign-msg").textContent = n
+          const msg = $("scan-assign-msg");
+          const text = n
             ? `Assigned a location to ${n} deck${n === 1 ? "" : "s"}.`
             : "No deck got a location.";
+          // Clear first, so that the same text is announced again.
+          msg.textContent = "";
+          setTimeout(() => {
+            msg.textContent = text;
+          }, 50);
           showError(null);
         }, showError)
         .finally(() => {

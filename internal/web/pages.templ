@@ -277,7 +277,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
 					<span>No more locations are available for the Archivist.</span>
 				</p>
-				<p id="scan-assign-msg" class="mk-sr" role="status"></p>
+				<p id="scan-assign-msg" class="hint scan-assign-msg" role="status"></p>
 				<p id="scan-status" class="hint" role="status"></p>
 				<ul id="scan-queue" class="scan-queue"></ul>
 			</section>
@@ -285,7 +285,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<h2 id="scan-h-options">Location options</h2>
 				<p id="scan-archivist-intro" class="hint" hidden>These settings allow you to automatically assign location details for decks that you scan.</p>
 				<label id="scan-enable-label" class="mk-switch" hidden><input type="checkbox" role="switch" id="scan-enable"/> <span>Enable Archivist</span></label>
-				<div id="scan-archivist-body">
+				<div id="scan-archivist-body" hidden>
 				<p id="scan-nolayout" class="hint" role="status" hidden>
 					No box layout: scans are not filed. Set one under Location builder.
 				</p>

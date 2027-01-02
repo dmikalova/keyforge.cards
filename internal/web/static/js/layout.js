@@ -76,28 +76,7 @@
     return /^\d+$/.test(d) && Number(d) < b.capacity ? Number(d) : null;
   };
 
-  // kindOf derives the kind of a primary index from its ends: both capital
-  // letters is "letters", both whole numbers is "numbers", anything else is
-  // null. A kind that the layout gives is kept (checkGroup tests it).
   const isEmpty = (v) => v === undefined || v === null || v === "";
-
-  const kindOf = (p) => {
-    if (p.kind === "letters" || p.kind === "numbers") {
-      return p.kind;
-    }
-    if (p.kind !== undefined) {
-      return null;
-    }
-    const letters = (v) => typeof v === "string" && /^[A-Z]+$/.test(v);
-    const digits = (v) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v));
-    if (letters(p.from) && (isEmpty(p.to) || letters(p.to))) {
-      return "letters";
-    }
-    if (digits(p.from) && (isEmpty(p.to) || digits(p.to))) {
-      return "numbers";
-    }
-    return null;
-  };
 
   // nextTen is the end of a range without one: the next multiple of 10 above
   // the start (4 gives 10, 32 gives 40, 156 gives 160).
@@ -114,35 +93,45 @@
     return /^\d+$/.test(t) ? String(nextTen(Number(t))) : "";
   };
 
-  // withKind is the group with the kind of its primary index filled in.
+  // withKind fills in the kind of the primary index when it is missing and
+  // obvious, from the JS types only (as layout.ts does): two strings are
+  // letters, two numbers are numbers. Anything else is left for checkGroup.
   const withKind = (g) => {
-    if (
-      g === null ||
-      typeof g !== "object" ||
-      g.primary === null ||
-      typeof g.primary !== "object"
-    ) {
+    const p = g === null || typeof g !== "object" ? null : g.primary;
+    if (p === null || p === undefined || typeof p !== "object" || p.kind !== undefined) {
       return g;
     }
-    const k = kindOf(g.primary);
-    const num = (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
-    let out = g;
-    if (typeof g.prefix === "string" && cleanPrefix(g.prefix) !== g.prefix) {
-      out = { ...g, prefix: cleanPrefix(g.prefix) };
+    const kind =
+      typeof p.from === "string" && (typeof p.to === "string" || isEmpty(p.to))
+        ? "letters"
+        : typeof p.from === "number" && (typeof p.to === "number" || isEmpty(p.to))
+          ? "numbers"
+          : undefined;
+    return kind === undefined ? g : { ...g, primary: { ...p, kind } };
+  };
+
+  // normalize cleans the prefix and fills in an end that was left empty:
+  // letters to Z (as many as the start has), numbers to the next multiple of
+  // 10 above the start; the secondary index the same.
+  const normalize = (g) => {
+    if (g === null || typeof g !== "object") {
+      return g;
     }
-    if (k !== null) {
-      let p = g.primary;
-      if (k === "numbers") {
-        p = { ...p, from: num(p.from), to: num(p.to) };
+    let out = g;
+    if (typeof g.prefix === "string") {
+      const prefix = cleanPrefix(g.prefix);
+      out = prefix === g.prefix ? out : { ...out, prefix };
+    }
+    const p = g.primary;
+    if (p !== null && typeof p === "object" && isEmpty(p.to)) {
+      if (p.kind === "letters" && typeof p.from === "string" && /^[A-Z]{1,8}$/.test(p.from)) {
+        out = { ...out, primary: { ...out.primary, to: "Z".repeat(p.from.length) } };
+      } else if (p.kind === "numbers" && Number.isInteger(p.from)) {
+        out = { ...out, primary: { ...out.primary, to: nextTen(p.from) } };
       }
-      if (isEmpty(p.to)) {
-        const d = defaultTo(p.from, k);
-        p = { ...p, to: k === "numbers" && d !== "" ? Number(d) : d };
-      }
-      out = { ...out, primary: { ...p, kind: k } };
     }
     const sec = g.secondary;
-    if (sec !== null && typeof sec === "object" && isEmpty(sec.to) && isInt(sec.from, 0, maxNum)) {
+    if (sec !== null && typeof sec === "object" && isEmpty(sec.to) && Number.isInteger(sec.from)) {
       out = { ...out, secondary: { ...sec, to: nextTen(sec.from) } };
     }
     return out;
@@ -168,7 +157,6 @@
     ) {
       return `the suffix is up to ${maxAffix} of A-Z 0-9 . _ -`;
     }
-    const n = withKind(o);
     if (o.sep !== undefined) {
       if (typeof o.sep !== "string" || o.sep.length > maxSep || !affixRe.test(o.sep)) {
         return `the separator is up to ${maxSep} of A-Z 0-9 . _ -`;
@@ -177,12 +165,9 @@
         return "a separator needs a secondary index";
       }
     }
-    const p = n.primary;
+    const p = o.primary;
     if (p === undefined || p === null || typeof p !== "object") {
       return "the group needs a primary index";
-    }
-    if (p.kind === undefined) {
-      return "the primary index is letters at both ends or numbers at both ends";
     }
     if (p.kind === "letters") {
       const ok = (s) => typeof s === "string" && /^[A-Z]{1,8}$/.test(s);
@@ -200,9 +185,9 @@
         return "leadingZeros is a width from 0 to 6";
       }
     } else {
-      return 'the primary index is "letters" or "numbers"';
+      return 'the primary index is "letters" or "numbers" (or from and to, both letters or both numbers)';
     }
-    const s = n.secondary;
+    const s = o.secondary;
     if (s !== undefined) {
       if (s === null || typeof s !== "object") {
         return "the secondary index is a number range";
@@ -318,7 +303,10 @@
   // collides tells if two boxes can have the same slot name: B1 with
   // capacity 1000 and B10 with capacity 100 both have "B1050". It returns
   // null when the work is spent.
-  const collides = (a, b, work) => {
+  const collides = (a0, b0, work) => {
+    // Slot names match without case, so the heads and tails are compared folded.
+    const a = { ...a0, head: fold(a0.head), tail: fold(a0.tail) };
+    const b = { ...b0, head: fold(b0.head), tail: fold(b0.tail) };
     if (width(a) + a.head.length + a.tail.length !== width(b) + b.head.length + b.tail.length) {
       return false;
     }
@@ -334,7 +322,7 @@
       return null;
     }
     for (let pos = 0; pos < a.capacity; pos++) {
-      if (posOf(b, slotOf(a, pos)) !== null) {
+      if (posOf(b, fold(slotOf(a, pos))) !== null) {
         return true;
       }
     }
@@ -362,8 +350,8 @@
     const byId = new Map();
     spec.groups.forEach((raw, gi) => {
       const line = gi + 1;
-      const bad = checkGroup(raw);
-      const g = withKind(raw);
+      const g = normalize(withKind(raw));
+      const bad = checkGroup(g);
       if (bad !== null) {
         err(line, bad);
         return;
@@ -690,7 +678,6 @@
     defaultTo,
     parseLayout,
     compile,
-    kindOf,
     textToLayout,
     slotOf,
     describe,

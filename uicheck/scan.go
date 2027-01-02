@@ -39,7 +39,7 @@ const scanHandler = `
 			else if (t === 'SCAN_ASSIGN') { window.amasserAssign = (window.amasserAssign || 0) + 1; const done = () => { const n = (window.amasserArch || {}).scanBacklog || 0; window.amasserArch = {...(window.amasserArch || {}), scanBacklog: 0}; reply({ok: true, assigned: n}); push(); }; if (window.amasserAssignDelay) setTimeout(done, window.amasserAssignDelay); else done(); }
 			else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
-			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
+			else if (t === 'SCAN_SETTINGS') { if (window.amasserSettingsFail && !d.request.settings) { reply({error: 'boom'}); } else if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { (window.amasserSettingsSent ||= []).push(JSON.stringify(d.request.settings)); layout = {...layout, ...d.request.settings}; window.amasserLayoutSaved = layout; } reply(layout); } }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
 			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
 			else if (t === 'SCAN_DISMISS_ALL') { window.amasserDismissAll = true; q = q.filter(i => i.status === 'queued' || i.status === 'working'); reply({ok: true}); push(); }
@@ -209,7 +209,7 @@ func (c *checker) amasserScan() {
 		c.expect(
 			"the layout has a separator and derives the kind of the index from its ends",
 			got == "30 | A-1 | E-6 | A-100 A-159 A-200 A-299 | [[90,99]] | 1.1 1.2 2.1 2.2 | "+
-				"the primary index is letters at both ends or numbers at both ends | the separator is up to 3 of A-Z 0-9 . _ - | "+
+				"a letter index is 1 to 8 capital letters, the same length at both ends | the separator is up to 3 of A-Z 0-9 . _ - | "+
 				"the separator is up to 3 of A-Z 0-9 . _ - | a separator needs a secondary index | perBox names box A1, which is not in this group",
 			got,
 		)
@@ -892,6 +892,8 @@ func (c *checker) amasserScan() {
 	c.amasserScanRowsNoEdit()
 	c.amasserArchivist()
 	c.amasserScanLook()
+	c.amasserBuilder()
+	c.amasserReviewFixes()
 	c.amasserOldScan()
 	c.amasserKfcRemove()
 
@@ -1144,7 +1146,7 @@ func (c *checker) amasserGroups() {
 	})`)
 	c.expect(
 		"a group has a Separator field and no kind menu, the kind comes from the ends, the separator is checked and saved",
-		got == "true | 3 | true | the separator is up to 3 of A-Z 0-9 . _ - | the primary index is letters at both ends or numbers at both ends | false | true | true | "+
+		got == "true | 3 | true | the separator is up to 3 of A-Z 0-9 . _ - | the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | false | true | true | "+
 			"a separator needs a secondary index | B B-3 (B-300-B-399) B-4 (B-400-B-499) | true | false | B B3 (B300-B399) B4 (B400-B499) | false",
 		got,
 	)
@@ -1173,6 +1175,26 @@ func (c *checker) amasserGroups() {
 		got,
 	)
 
+	// An Amasser without the Archivist takes a short prefix of A-Z 0-9 . _ - and explicit ends.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const out = [f(3, 'prefix').maxLength, !!row(3).querySelector('.hint')];
+		set(f(3, 'prefix'), 'Shelf A');
+		out.push(err(3));
+		set(f(3, 'prefix'), 'sh.1');
+		out.push(err(3) === '');
+		set(f(3, 'to'), ''); set(f(3, 'sto'), '');
+		setTimeout(() => {
+			const g = JSON.parse(saved()).groups[2];
+			out.push(g.prefix, g.primary.to, g.secondary.to);
+			r(out.join(' | '));
+		}, 900);
+	})`)
+	c.expect(
+		"without the Archivist a prefix is short and plain, an empty end is written out, and a bad prefix is not saved",
+		got == "8 | true | the prefix is up to 8 of A-Z 0-9 . _ - for this Amasser | true | SH.1 | Z | 10",
+		got,
+	)
+
 	// A layout that the extension would refuse for its length is not sent.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
 		const spec = {v: 2, groups: [{primary: {kind: 'letters', from: 'A', to: 'A'}, secondary: {from: 1, to: 1}, capacity: 10000}],
@@ -1192,39 +1214,6 @@ func (c *checker) amasserGroups() {
 		got,
 	)
 
-	// The location builder: any prefix as typed, no suffix field, empty ends with their defaults, a compact grid.
-	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A'}, secondary: {from: 4}, capacity: 100, suffix: 'X'}, {primary: {from: 1, to: 10}, capacity: 10}]};
-		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
-		setTimeout(() => {
-			const a = row(1), out = [];
-			out.push(f(1, 'suffix') === null, f(1, 'prefix').value === ' 📦é ', f(1, 'to').placeholder, f(1, 'sto').placeholder, f(2, 'to').value);
-			set(f(1, 'prefix'), ' 📦ab ');
-			set(f(1, 'from'), '32'); out.push(f(1, 'to').placeholder);
-			set(f(1, 'from'), 'A');
-			set(f(1, 'sfrom'), '156'); out.push(f(1, 'sto').placeholder);
-			set(f(1, 'sfrom'), '4');
-			set(f(1, 'prefix'), 'é'.repeat(17));
-			out.push(err(1));
-			set(f(1, 'prefix'), ' 📦ab ');
-			setTimeout(() => {
-				const total = document.getElementById('amasser-layout-total').textContent;
-				const s1 = saved(), g1 = JSON.parse(s1).groups[0];
-				const grid = row(2).querySelector('.group-summary');
-				const rows = [...grid.querySelectorAll('tr')].map(tr => tr.firstElementChild.textContent);
-				const scroll = grid.querySelector('.grid-scroll');
-				out.push(total, g1.prefix === ' 📦ab ', g1.suffix, 'to' in g1.primary, 'to' in g1.secondary, rows.join(','),
-					scroll.getAttribute('role'), scroll.tabIndex, document.documentElement.scrollWidth <= window.innerWidth);
-				r(out.join(' | '));
-			}, 1000);
-		}, 900);
-	})`)
-	c.expect(
-		"the builder keeps a prefix as typed, has no suffix field but keeps one, shows the default ends, and previews a compact grid",
-		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | X | false | false | 1,2,…,9,10 | region | 0 | true",
-		got,
-	)
-	c.shot("scan-builder")
 }
 
 // amasserOldScan checks an Amasser with only the capability "scan": rows have
@@ -1828,6 +1817,187 @@ func (c *checker) amasserScanLook() {
 	c.expect(
 		"the top row flashes for 3 s when a deck is scanned or repeated, not on a re-render, and has a static highlight under reduced motion",
 		got == "true | scan-flash | 3s | true | 1 | false | false | true | 1 | true",
+		got,
+	)
+}
+
+// amasserBuilder checks the location builder of an Amasser with the Archivist.
+func (c *checker) amasserBuilder() {
+	c.dropScript()
+	if !c.withScript(
+		strings.Replace(
+			strings.Replace(
+				fakeArchivist(),
+				`layout: 'A1 60 reserved\nB1-B2 100\n'`,
+				`layout: ''`,
+				1,
+			),
+			"enabled: false",
+			"enabled: true",
+			1,
+		),
+	) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+	// The location builder: any prefix as typed, no suffix field, empty ends with their defaults, a compact grid.
+	got := c.eval(`new Promise(r => {` + jsEditor + `
+		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A'}, secondary: {from: 4}, capacity: 100, suffix: 'X'}, {primary: {from: 1, to: 10}, capacity: 10}]};
+		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
+		setTimeout(() => {
+			const a = row(1), out = [];
+			out.push(f(1, 'suffix') === null, f(1, 'prefix').value === ' 📦é ', f(1, 'to').placeholder, f(1, 'sto').placeholder, f(2, 'to').value);
+			set(f(1, 'prefix'), ' 📦ab ');
+			set(f(1, 'from'), '32'); out.push(f(1, 'to').placeholder);
+			set(f(1, 'from'), 'A');
+			set(f(1, 'sfrom'), '156'); out.push(f(1, 'sto').placeholder);
+			set(f(1, 'sfrom'), '4');
+			set(f(1, 'prefix'), 'é'.repeat(17));
+			setTimeout(() => {
+			out.push(err(1));
+			set(f(1, 'prefix'), ' 📦ab ');
+			setTimeout(() => {
+				const total = document.getElementById('amasser-layout-total').textContent;
+				const s1 = saved(), g1 = JSON.parse(s1).groups[0];
+				const grid = row(2).querySelector('.group-summary');
+				const rows = [...grid.querySelectorAll('tr')].map(tr => tr.firstElementChild.textContent);
+				const scroll = grid.querySelector('.grid-scroll');
+				out.push(total, g1.prefix === ' 📦ab ', g1.suffix, 'to' in g1.primary, 'to' in g1.secondary, rows.join(','),
+					scroll.getAttribute('role'), scroll.tabIndex, document.documentElement.scrollWidth <= window.innerWidth);
+				r(out.join(' | '));
+			}, 1000);
+			}, 500);
+		}, 900);
+	})`)
+	c.expect(
+		"the builder keeps a prefix as typed, has no suffix field but keeps one, shows the default ends, and previews a compact grid",
+		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | X | false | false | 1,2,…,9,10 | region | 0 | true",
+		got,
+	)
+	c.shot("scan-builder")
+
+	// A box id is matched as typed (or by case): a prefix with spaces and emoji keeps its capacity and reserved range.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2}, capacity: 100}]};
+		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
+		setTimeout(() => {
+			row(1).querySelector('.per-box + button').click();
+			const e = row(1).querySelector('.entries li');
+			set(e.querySelector('[data-f=pid]'), ' 📦é A1'); set(e.querySelector('[data-f=pcap]'), '50');
+			document.getElementById('amasser-blocked-add').click();
+			const b = document.querySelector('#amasser-blocked > li'), bf = (n) => b.querySelector('[data-f=' + n + ']');
+			set(bf('box'), ' 📦É b2'); set(bf('bfrom'), '90'); set(bf('bto'), '99');
+			setTimeout(() => {
+				const o = JSON.parse(saved());
+				r([err(1) === '', b.querySelector('.row-error').textContent === '', JSON.stringify(o.groups[0].perBox), JSON.stringify(o.blocked)].join(' | '));
+			}, 1000);
+		}, 900);
+	})`)
+	c.expect(
+		"a per-box capacity and a reserved range name a box of an exact prefix, also by case, and the layout still saves",
+		got == `true | true | {" 📦é A1":50} | [{"box":" 📦é B2","from":90,"to":99}]`,
+		got,
+	)
+}
+
+// amasserReviewFixes checks the settings patch, the reload of the state, the
+// rules that the page shares with the engine, and the look of the warning.
+func (c *checker) amasserReviewFixes() {
+	c.dropScript()
+	if !c.withScript(
+		"window.amasserArch = {scanFillExamples: {lowest: 'B242', last: 'E512'}, scanNoSlots: false, scanBacklog: 0};"+fakeArchivist(),
+	) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+	shown := `const shown = (id) => { const e = document.getElementById(id); return !e.hidden && e.offsetParent !== null; };`
+	// A change sends only what changed, and the state is read again after a save.
+	got := c.eval(`new Promise(r => {` + shown + `
+		const out = [];
+		document.getElementById('scan-enable').click();
+		setTimeout(() => {
+			out.push(window.amasserSettingsSent[window.amasserSettingsSent.length - 1]);
+			window.amasserArch = {scanFillExamples: {lowest: 'B1', last: 'E512'}, scanNoSlots: true, scanBacklog: 2};
+			document.querySelector('input[name=scan-rescan][value=assign]').click();
+			setTimeout(() => {
+				out.push(window.amasserSettingsSent[window.amasserSettingsSent.length - 1],
+					shown('scan-noslots'), shown('scan-assign'), document.getElementById('scan-fill-lowest').textContent, document.getElementById('scan-fill-last').textContent);
+				document.querySelector('input[name=scan-fill][value=last]').click();
+				setTimeout(() => { out.push(window.amasserSettingsSent[window.amasserSettingsSent.length - 1]); r(out.join(' | ')); }, 300);
+			}, 400);
+		}, 400);
+	})`)
+	c.expect(
+		"a change sends only the changed setting, and the warning, the button and the examples follow a saved change",
+		got == `{"enabled":true} | {"rescan":"assign"} | true | true |  (for example B1) |  (for example E512) | {"fill":"last"}`,
+		got,
+	)
+	c.shot("scan-archivist-examples")
+
+	// The warning is a yellow triangle row (the accent role of the theme), and Assign decks shows its result next to it.
+	got = c.eval(`new Promise(r => {` + shown + `
+		const w = document.getElementById('scan-noslots'), a = document.getElementById('scan-assign');
+		const probe = document.createElement('span'); probe.style.color = 'var(--primary)'; document.body.append(probe);
+		const primary = getComputedStyle(probe).color; probe.remove();
+		const out = [getComputedStyle(w.querySelector('svg')).color === primary, (() => { const n = document.createElement('p'); n.className = 'mk-notice mk-warn'; document.body.append(n); const other = getComputedStyle(n).borderTopColor; n.remove(); return getComputedStyle(w).borderTopColor !== other; })(), !!w.querySelector('svg path')];
+		const msg = document.getElementById('scan-assign-msg');
+		a.click();
+		setTimeout(() => {
+			out.push(msg.textContent, shown('scan-assign-msg'), msg.classList.contains('mk-sr'));
+			r(out.join(' | '));
+		}, 400);
+	})`)
+	c.expect(
+		"the no-locations warning has the accent colour and a triangle, and the Assign decks result shows as visible text",
+		got == "true | true | true | Assigned a location to 2 decks. | true | false",
+		got,
+	)
+	c.shot("scan-archivist-noslots-assign")
+
+	// The body of the Archivist settings is hidden in the markup, and stays hidden when the settings cannot be read.
+	got = c.eval(
+		`fetch('/scan').then(r => r.text()).then(t => /id="scan-archivist-body"[^>]* hidden/.test(t)).then(String)`,
+	)
+	c.expect(
+		"the markup hides the Archivist settings until the page knows the switch",
+		got == "true",
+		got,
+	)
+	c.dropScript()
+	if !c.withScript("window.amasserSettingsFail = true;"+fakeArchivist()) || !c.open("/scan") {
+		return
+	}
+	c.wait(1200 * time.Millisecond)
+	got = c.eval(
+		`[document.getElementById('scan-enable').checked, document.getElementById('scan-archivist-body').offsetParent === null].join(' | ')`,
+	)
+	c.expect(
+		"a settings read that fails leaves the settings hidden under the unchecked switch",
+		got == "false | true",
+		got,
+	)
+
+	// The rules of layout.ts: types, the prefix length after cleaning, and the case of slot names.
+	c.dropScript()
+	if !c.open("/") {
+		return
+	}
+	got = c.eval(`(() => {
+		const L = amasserLayout, msg = (g) => { const r = L.compile({v: 2, groups: g}); return r.errors ? r.errors[0].message : 'ok'; };
+		const sec = {from: 1, to: 2};
+		const long = 'é'.repeat(16) + String.fromCharCode(0x200e);
+		return [msg([{primary: {from: '1', to: '5'}, secondary: sec, capacity: 10}]),
+			msg([{primary: {kind: 'numbers', from: '1', to: '5'}, secondary: sec, capacity: 10}]),
+			msg([{primary: {from: 'A', to: 5}, secondary: sec, capacity: 10}]),
+			msg([{prefix: long, primary: {from: 'A', to: 'B'}, secondary: sec, capacity: 10}]),
+			msg([{prefix: 'x', primary: {from: 1, to: 1}, capacity: 1000}, {prefix: 'X', primary: {from: 10, to: 10}, capacity: 100}])].join(' | ');
+	})()`)
+	c.expect(
+		"numeric strings are refused as in the engine, a 16-character prefix with an invisible mark is fine, and slot names that differ only in case collide",
+		got == "a letter index is 1 to 8 capital letters, the same length at both ends | a number index is a range from 0 to 999999 that does not go down | "+
+			"the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | ok | box X10 and box x1 would have the same slot names",
 		got,
 	)
 }
