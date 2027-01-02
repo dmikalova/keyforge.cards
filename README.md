@@ -60,8 +60,9 @@ with `-dev-sign-in`. Then
 `http://localhost:8080/dev/sign-in?as=user|other|admin|roles&next=/account`
 signs a test person in (a normal user, a second user, an admin, a user with
 roles). It answers only GET on a loopback host. The production binary and the
-image are built without the tag, so they have no flag, no route and no code of
-it.
+image are built without the tag, so they have no flag and no code of
+it, and the route is never registered. The flag refuses to start on Cloud Run,
+with `FEEDBACK_INBOX_URL` set, or with the mounted secrets file.
 
 Use a `Host` header to preview the Amasser page locally:
 

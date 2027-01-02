@@ -26,8 +26,10 @@ not ask it. The check fails on a request to it, local or live.
 (`cmd/keyforge-cards/devsignin.go`, the package `clienttest` of login) and
 run with `-dev-sign-in`. `/dev/sign-in?as=user|other|admin|roles&next=/path`
 then signs a test person in, on a loopback host only. Use it to check the
-signed-in pages. The production binary and the image have no flag, route or
-code of it: keep every reference to `clienttest` behind the tag.
+signed-in pages. The production binary and the image have no flag and no code of
+it, and the route is never registered. `-dev-sign-in` refuses to start on
+Cloud Run, with `FEEDBACK_INBOX_URL` set, or with the mounted secrets file
+(`refuseLive`). Keep every reference to `clienttest` behind the tag.
 `ci:check` builds, vets and tests the tagged code (`devSignInBuild`). The
 untagged test `TestNoDevSignInByDefault` proves the route is off by default.
 

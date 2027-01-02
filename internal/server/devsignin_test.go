@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/client/clienttest"
 )
 
@@ -45,7 +46,7 @@ func TestDevSignIn(t *testing.T) {
 		}
 
 		u, state := s.Client().Authenticate(r)
-		if err != nil || u == nil || u.ID != c.id || u.Admin != c.admin ||
+		if state != client.SignedIn || u == nil || u.ID != c.id || u.Admin != c.admin ||
 			(len(u.Roles) > 0) != c.roles {
 			t.Errorf("as=%q: user %+v, state %v", c.as, u, state)
 		}
