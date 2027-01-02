@@ -211,7 +211,12 @@ func (c *checker) browser() func() {
 	chromedp.ListenTarget(ctx, func(ev any) {
 		switch e := ev.(type) {
 		case *runtime.EventExceptionThrown:
-			*errs = append(*errs, "exception: "+e.ExceptionDetails.Text)
+			text := e.ExceptionDetails.Text
+			if x := e.ExceptionDetails.Exception; x != nil {
+				text += " " + x.Description
+			}
+
+			*errs = append(*errs, "exception: "+text)
 		case *runtime.EventConsoleAPICalled:
 			if e.Type == runtime.APITypeError {
 				*errs = append(*errs, "console.error")

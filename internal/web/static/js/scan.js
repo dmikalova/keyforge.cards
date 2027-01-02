@@ -1060,7 +1060,7 @@
       queued: "In queue",
       working: "Working",
       done: "Done",
-      waiting: "Waiting for Decks",
+      waiting: "Registered",
       owned: "Registered",
       yours: "Already yours",
       claimed: "Claimed by another user",
@@ -1085,13 +1085,28 @@
     // says more than the status: "Registered" twice would be noise.
     const stages = {
       registered: "Registered",
-      labelled: "Labelled",
-      waiting: "Waiting for Decks",
       done: "Done",
     };
     const stageWord = (it, state) => {
       const w = typeof it.stage === "string" ? stages[it.stage] : undefined;
       return w && w !== state ? w : "";
+    };
+    // A deck that waits for Decks to load it: the stage importing, or the status waiting
+    // (after an edit). Its line has a turning hourglass.
+    const importing = (it) => it.stage === "importing" || it.status === "waiting";
+    // The name to show: only what the extension knows. A deck in progress has a quiet
+    // placeholder, and any other deck without a name shows the location alone.
+    const shownName = (it) =>
+      caps.includes("scan-name") && typeof it.name === "string" ? it.name.trim() : "";
+    // A message that only says what the row shows is left out.
+    const echoes = (it) => {
+      const m = String(it.message || "").trim();
+      return (
+        m === "" ||
+        m === String(it.slot || "") ||
+        /^already filed at\b/i.test(m) ||
+        m === stateWord(it)
+      );
     };
 
     // The buttons for all rows show only when a row can use them. The extension
@@ -1130,6 +1145,15 @@
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>';
     const PENCIL =
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>';
+    // The hourglass of mklv-ui comes in a template of the page; it turns by CSS.
+    const hourglass = () => {
+      const t = $("scan-hourglass");
+      const span = el("span", { className: "scan-hourglass", ariaHidden: "true" });
+      if (t) {
+        span.append(t.content.cloneNode(true));
+      }
+      return span;
+    };
     const iconButton = (act, label, svg, onClick) => {
       const b = el("button", { type: "button", className: `scan-icon scan-${act}` });
       b.dataset.act = act;
@@ -1143,10 +1167,7 @@
     const rows = new Map();
     const editing = new Set();
     const canEdit = (it) =>
-      caps.includes("scan-edit-location") &&
-      !busy(it) &&
-      it.status !== "error" &&
-      it.status !== "invalid";
+      caps.includes("scan-edit-location") && !busy(it) && it.status !== "invalid";
 
     // The list, the newest first: by scannedAt when the extension gives it,
     // else the queue is oldest first and is turned round.
@@ -1166,21 +1187,34 @@
           iconButton("edit", `Edit the location of ${name}`, PENCIL, () => startEdit(li, it, big)),
         );
       }
-      title.append(
-        el("span", { className: "slot", textContent: slotOf(it) }),
-        el("span", { className: "dash", textContent: "—", ariaHidden: "true" }),
-        el("span", { className: "name", textContent: name }),
-      );
+      title.append(el("span", { className: "slot", textContent: slotOf(it) }));
+      const shown = shownName(it);
+      if (shown) {
+        title.append(
+          el("span", { className: "dash", textContent: "—", ariaHidden: "true" }),
+          el("span", { className: "name", textContent: shown }),
+        );
+      } else if (busy(it)) {
+        title.append(
+          el("span", { className: "dash", textContent: "—", ariaHidden: "true" }),
+          el("span", { className: "name pending", textContent: "Looking up the name…" }),
+        );
+      }
       const state = el("div", { className: "scan-item-state" });
       if (busy(it)) {
         state.append(el("span", { className: "scan-spin", ariaHidden: "true" }));
       }
       state.append(el("span", { className: "state", textContent: stateWord(it) }));
-      const stage = stageWord(it, stateWord(it));
+      const stage = importing(it) ? "" : stageWord(it, stateWord(it));
       if (stage) {
         state.append(el("span", { className: "stage", textContent: stage }));
       }
-      if (it.message && it.status !== "error") {
+      if (importing(it)) {
+        state.append(
+          el("span", { className: "stage importing" }, hourglass(), "Importing deck to KF Cards"),
+        );
+      }
+      if (it.message && it.status !== "error" && !echoes(it)) {
         state.append(el("span", { className: "message", textContent: String(it.message) }));
       }
       const actions = el("div", { className: "scan-item-actions" });
@@ -1341,6 +1375,36 @@
       input.select();
     };
 
+    // The top row flashes when a deck is scanned: a new scan, or a repeat that moves to
+    // the top. It follows the scannedAt of the top row, so a re-render does not flash
+    // again and a dismissed top row does not flash the one below it.
+    let rendered = false;
+    let topAt = 0;
+    let topId = "";
+    let topCount = 0;
+    let flashTimer = 0;
+    let flashed = null;
+    const flash = (li) => {
+      clearTimeout(flashTimer);
+      flashed?.removeAttribute("data-flash");
+      flashed = li;
+      li.removeAttribute("data-flash");
+      void li.offsetWidth; // Restart the animation.
+      li.setAttribute("data-flash", "");
+      flashTimer = setTimeout(() => li.removeAttribute("data-flash"), 3000);
+    };
+    const flashTop = (top, count) => {
+      const at = Number.isFinite(top.scannedAt) && top.scannedAt > 0 ? top.scannedAt : null;
+      const fresh = at !== null ? at > topAt : top.id !== topId && count >= topCount;
+      const li = rows.get(top.id);
+      if (rendered && fresh && li) {
+        flash(li);
+      }
+      topAt = at === null ? 0 : at;
+      topId = top.id;
+      topCount = count;
+    };
+
     const render = (list) => {
       items = list;
       updateBulk();
@@ -1397,6 +1461,14 @@
         }
       });
       moving = false;
+      if (sorted.length > 0) {
+        flashTop(sorted[0], sorted.length);
+      } else {
+        topAt = 0;
+        topId = "";
+        topCount = 0;
+      }
+      rendered = true;
       // A row that moved, or was rebuilt, may have lost the focus with the move.
       if (kept && (document.activeElement === document.body || !document.activeElement)) {
         rows.get(kept.id)?.querySelector(`[data-act="${kept.act}"]`)?.focus();
@@ -1726,6 +1798,10 @@
         return;
       }
       starting = true;
+      // The tile shows a spinner from the click until the video plays.
+      const tile = $("scan-camera");
+      tile.classList.add("busy");
+      tile.setAttribute("aria-busy", "true");
       try {
         const s = await globalThis.scanCamera.open({
           video,
@@ -1765,6 +1841,8 @@
         note.hidden = false;
       } finally {
         starting = false;
+        tile.classList.remove("busy");
+        tile.removeAttribute("aria-busy");
       }
     });
     // A hidden tab or a closed page must not keep the camera on.

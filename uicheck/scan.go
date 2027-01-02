@@ -31,7 +31,7 @@ const scanHandler = `
 				window.amasserOpts.push(o);
 				reply(item);
 				const last = q[q.length - 1];
-					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'waiting'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'importing'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; if (/MSGY/.test(d.request.text)) last.message = 'Label printed'; push(); }, window.amasserHold || 50);
 			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; const rr = {scanAccount: null, scanAccountState: 'unknown', ...(window.amasserScanAccount || {})}; if (window.amasserRefreshDelay) setTimeout(() => reply(rr), window.amasserRefreshDelay); else reply(rr); }
 			else if (t === 'SCAN_SET_LOCATION') { (window.amasserSetLoc ||= []).push({id: d.request.id, text: d.request.text}); const it = q.find(i => i.id === d.request.id);
 				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; if (window.amasserSetLocWaiting) it.status = 'waiting'; reply({ok: true, slot: it.slot}); push(); } }
@@ -463,12 +463,12 @@ func (c *checker) amasserScan() {
 		document.getElementById('scan-add').click();
 		setTimeout(() => r([f.value === '' ? 'cleared' : 'kept',
 			document.getElementById('scan-slot').textContent,
-			[...document.querySelectorAll('#scan-queue li')].map(li => li.querySelector('.name').textContent + ' ' + li.querySelector('.slot').textContent + ':' + li.querySelector('.state').textContent).join(','),
+			[...document.querySelectorAll('#scan-queue li')].map(li => (li.querySelector('.name')?.textContent || '-') + ' ' + li.querySelector('.slot').textContent + ':' + li.querySelector('.state').textContent).join(','),
 			JSON.stringify(window.amasserOpts[0])].join(' | ')), 600);
 	})`)
 	c.expect(
 		"typing a code and Enter queues it, clears the field and shows the slot big",
-		got == `cleared | → B100 | Deck B100:Registered | {"mode":"add","fileAway":true}`,
+		got == `cleared | → B100 | - B100:Registered | {"mode":"add","fileAway":true}`,
 		got,
 	)
 
@@ -666,16 +666,20 @@ func (c *checker) amasserScan() {
 	got = c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
 		f.value = 'PLAINY-AAAAA-BBBBB'; document.getElementById('scan-add').click();
-		f.value = 'MSGX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		f.value = 'MSGX-AAAAA-BBBBB MSGY'; document.getElementById('scan-add').click();
+		f.value = 'MSGX-AAAAA-CCCCC'; document.getElementById('scan-add').click();
 		setTimeout(() => {
 			const rows = [...document.querySelectorAll('#scan-queue li')];
 			r([rows.map(li => li.querySelector('.state').textContent).join('+'),
-				rows[0].querySelector('.message')?.textContent, rows[1].querySelector('.message') === null,
+				rows[0].querySelector('.message') === null, rows[1].querySelector('.message')?.textContent, rows[2].querySelector('.message') === null,
 				document.getElementById('scan-queue').textContent.includes('Already yours')].join(' | '));
 		}, 600);
 	})`)
-	c.expect("an owned row says Registered, with its own message line when it has one",
-		got == "Registered+Registered | Already filed at B215 | true | false", got)
+	c.expect(
+		"an owned row says Registered, shows a message of its own, and hides one that only repeats the location",
+		got == "Registered+Registered+Registered | true | Label printed | true | false",
+		got,
+	)
 
 	// Dismiss all asks first when failed scans would lose their codes, and looks different from Retry all.
 	got = c.eval(`new Promise(r => {
@@ -866,6 +870,7 @@ func (c *checker) amasserScan() {
 	c.amasserScanRows()
 	c.amasserScanRowsNoEdit()
 	c.amasserArchivist()
+	c.amasserScanLook()
 	c.amasserOldScan()
 	c.amasserKfcRemove()
 
@@ -1222,12 +1227,12 @@ func (c *checker) amasserOldScan() {
 		const f = document.getElementById('scan-code');
 		f.value = 'NAMEDX-AAAAA-BBBBB';
 		document.getElementById('scan-add').click();
-		setTimeout(() => r([document.querySelector('#scan-queue li .name').textContent,
+		setTimeout(() => r([document.querySelector('#scan-queue li .name') === null,
 			getComputedStyle(document.getElementById('scan-dismiss-all')).display,
 			/h\d/.test(document.getElementById('scan-queue').textContent)].join(' | ')), 500);
 	})`)
 	c.expect("an Amasser with only scan shows the row without a name or hash, and no Dismiss all",
-		got == "Deck | none | false", got)
+		got == "true | none | false", got)
 }
 
 // amasserKfcRemove checks that Remove on a KF Cards card removes that account.
@@ -1338,14 +1343,14 @@ func (c *checker) amasserScanRows() {
 		setTimeout(() => {
 			const rows = [...document.querySelectorAll('#scan-queue li')];
 			const col = (li) => getComputedStyle(li).borderTopColor;
-			r([rows[2].className, rows[2].querySelector('.state').textContent, rows[2].querySelector('.stage').textContent,
+			r([rows[2].className, rows[2].querySelector('.state').textContent, rows[2].querySelector('.stage').textContent.trim() + (rows[2].querySelector('.scan-hourglass') ? '+hourglass' : ''),
 				rows[1].querySelector('.state').textContent, rows[0].querySelector('.state').textContent,
 				col(rows[2]) !== col(rows[0])].join(' | '));
 		}, 600);
 	})`)
 	c.expect(
 		"a claimed deck says Claimed by another user and is not styled as an error, and the stage is small text",
-		got == "scan-item claimed | Claimed by another user | Waiting for Decks | Not found | Error: Master Vault is down | true",
+		got == "scan-item claimed | Claimed by another user | Importing deck to KF Cards+hourglass | Not found | Error: Master Vault is down | true",
 		got,
 	)
 	c.shot("scan-rows-states")
@@ -1431,14 +1436,14 @@ func (c *checker) amasserScanRows() {
 		inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
 		setTimeout(() => {
 			const claimed = rows()[3];
-			r([row.querySelector('.state').textContent, row.querySelector('.slot').textContent, row.className,
+			r([row.querySelector('.state').textContent + '+' + row.querySelector('.stage').textContent.trim(), !!row.querySelector('.scan-hourglass'), row.querySelector('.slot').textContent, row.className,
 				claimed.querySelector('.state').textContent, !!claimed.querySelector('a.scan-kfc'),
 				claimed.querySelector('[data-act=edit]') !== null].join(' | '));
 		}, 400);
 	})`)
 	c.expect(
-		"a deck that turns waiting after an edit says Waiting for Decks, and a claimed deck has the kf.c link and the pencil",
-		got == "Waiting for Decks | C7 | scan-item waiting | Claimed by another user | true | true",
+		"a deck that turns waiting after an edit says it is importing with an hourglass, and a claimed deck has the kf.c link and the pencil",
+		got == "Registered+Importing deck to KF Cards | true | C7 | scan-item waiting | Claimed by another user | true | true",
 		got,
 	)
 
@@ -1669,6 +1674,139 @@ func (c *checker) amasserArchivist() {
 	c.expect(
 		"Assign decks shows for a backlog with slots free, and the switch off hides the warning and the button",
 		got == "true | false |  (for example B1) | true | false | false | false",
+		got,
+	)
+}
+
+// amasserScanLook checks the details of the scan page: the MV icon, the
+// field and button, the camera area, the name placeholder, the pencil, the
+// flash of the top row and the hourglass.
+func (c *checker) amasserScanLook() {
+	c.dropScript()
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+	got := c.eval(`(() => {
+		const img = document.querySelector('#scan-mv img.scan-mv-icon'), f = document.getElementById('scan-code').getBoundingClientRect(), b = document.getElementById('scan-add').getBoundingClientRect();
+		return [!!img, img && img.getAttribute('src').includes('keyforging'), img && img.complete && img.naturalWidth > 0, Math.abs(f.height - b.height) < 1, f.height >= 44].join(' | ');
+	})()`)
+	c.expect(
+		"the MV line has the picture icon of Master Vault, and the field and the Add button are as tall",
+		got == "true | true | true | true | true",
+		got,
+	)
+
+	// The camera area keeps its room: a spinner from the click to the playing video, no jump, and an error in the same area.
+	got = c.eval(`new Promise(r => {
+		const area = document.querySelector('.scan-camera'), tile = document.getElementById('scan-camera');
+		const h = () => Math.round(area.getBoundingClientRect().height), top = () => Math.round(document.getElementById('scan-queue').getBoundingClientRect().top + scrollY);
+		const out = [], before = h(), t0 = top();
+		const ratio = area.getBoundingClientRect().width / before;
+		window.amasserGumDelay = 600;
+		tile.click();
+		setTimeout(() => {
+			const sp = tile.querySelector('.scan-spin');
+			out.push(tile.classList.contains('busy'), getComputedStyle(sp).display !== 'none', tile.getAttribute('aria-busy'), h() === before, top() === t0);
+			setTimeout(() => {
+				out.push(document.getElementById('scan-stage').hidden, tile.classList.contains('busy'), h() === before, top() === t0,
+					Math.abs(document.getElementById('scan-video').getBoundingClientRect().height - before) < 2);
+				document.getElementById('scan-camera-stop').click();
+				window.amasserGumDelay = 0; window.amasserDeny = true;
+				tile.click();
+				setTimeout(() => {
+					const n = document.getElementById('scan-camera-note').getBoundingClientRect(), a = area.getBoundingClientRect();
+					out.push(n.top >= a.top && n.bottom <= a.bottom + 1, n.height > 0, tile.classList.contains('busy'), h() === before, ratio > 1.2);
+					window.amasserDeny = false;
+					r(out.join(' | '));
+				}, 500);
+			}, 1000);
+		}, 200);
+	})`)
+	c.expect(
+		"the camera area keeps its size, shows a spinner until the video plays, and shows a failure inside the same area",
+		got == "true | true | true | true | true | false | false | true | true | true | true | true | false | true | true",
+		got,
+	)
+	c.shot("scan-camera-area")
+
+	// A deck in progress has a quiet placeholder and no dangling dash; a deck without a name shows the location alone.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		window.amasserHold = 500;
+		f.value = 'PLAINQ-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const row = document.querySelector('#scan-queue li'), t = () => row.querySelector('.scan-item-title');
+			const out = [row.querySelector('.name.pending')?.textContent, t().textContent.includes('—'), row.querySelector('.state').textContent, !!row.querySelector('.scan-spin')];
+			setTimeout(() => {
+				out.push(row.querySelector('.name') === null, row.querySelector('.dash') === null, /—/.test(t().textContent), row.querySelector('.state').textContent);
+				window.amasserHold = 0;
+				r(out.join(' | '));
+			}, 800);
+		}, 200);
+	})`)
+	c.expect(
+		"a deck in progress shows Looking up the name…, and a finished deck without a name has no dash and no name",
+		got == "Looking up the name… | true | In queue | true | true | true | false | Registered",
+		got,
+	)
+
+	// The pencil: the same size in the big row and the others, on the first line, and on an error row too. The status line is the same size.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		for (const t of ['NAME-ZZZ-AAAAA', 'FAILQ-AAAAA-BBBBB']) { f.value = t; document.getElementById('scan-add').click(); }
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')];
+			const big = rows[0], norm = rows.find(li => !li.classList.contains('big') && li.querySelector('.name')), err = big;
+			const pen = (li) => li.querySelector('[data-act=edit]').getBoundingClientRect();
+			const mid = (r1) => (r1.top + r1.bottom) / 2;
+			const slot = (li) => li.querySelector('.slot').getBoundingClientRect();
+			const fs = (li) => getComputedStyle(li.querySelector('.scan-item-state')).fontSize;
+			const sz = (li) => pen(li).width + 'x' + pen(li).height + ':' + getComputedStyle(li.querySelector('.scan-icon svg')).width;
+			r([err.querySelector('.state').textContent.startsWith('Error'), !!err.querySelector('[data-act=edit]'),
+				sz(big) === sz(norm), Math.abs(mid(pen(big)) - mid(slot(big))) < 3, Math.abs(mid(pen(norm)) - mid(slot(norm))) < 3,
+				fs(big) === fs(norm), pen(big).top < big.querySelector('.scan-item-state').getBoundingClientRect().top].join(' | '));
+		}, 600);
+	})`)
+	c.expect(
+		"an error row has the pencil too, the pencil has one size and sits on the first line, and the status line is as big in the big row",
+		got == "true | true | true | true | true | true | true",
+		got,
+	)
+
+	// The top row flashes the accent colour for 3 s when a deck is scanned, and not on a re-render.
+	got = c.eval(`new Promise(r => {
+		const rows = () => [...document.querySelectorAll('#scan-queue li')];
+		const f = document.getElementById('scan-code');
+		const out = [];
+		f.value = 'NAME-FLASH-AAAAA'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const top = rows()[0];
+			out.push(top.hasAttribute('data-flash'), getComputedStyle(top).animationName, getComputedStyle(top).animationDuration);
+			dispatchEvent(new CustomEvent('amasser-scan-refresh'));
+			setTimeout(() => {
+				out.push(rows()[0].hasAttribute('data-flash'), rows().filter(li => li.hasAttribute('data-flash')).length);
+				setTimeout(() => {
+					out.push(rows()[0].hasAttribute('data-flash'));
+					dispatchEvent(new CustomEvent('amasser-scan-refresh'));
+					setTimeout(() => {
+						out.push(rows().some(li => li.hasAttribute('data-flash')));
+						amasserBridge.ask({type: 'SCAN_AGAIN', id: rows()[rows().length - 1].dataset.id}).then(() => setTimeout(() => {
+							out.push(rows()[0].hasAttribute('data-flash'), rows().filter(li => li.hasAttribute('data-flash')).length);
+							const reduced = [...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => r.conditionText && r.conditionText.includes('prefers-reduced-motion') &&
+								[...r.cssRules].some(x => x.selectorText && x.selectorText.includes('data-flash') && x.style.animationName === 'none')); } catch { return false; } });
+							out.push(reduced);
+							r(out.join(' | '));
+						}, 400));
+					}, 200);
+				}, 3000);
+			}, 300);
+		}, 300);
+	})`)
+	c.expect(
+		"the top row flashes for 3 s when a deck is scanned or repeated, not on a re-render, and has a static highlight under reduced motion",
+		got == "true | scan-flash | 3s | true | 1 | false | false | true | 1 | true",
 		got,
 	)
 }

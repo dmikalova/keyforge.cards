@@ -250,8 +250,10 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 			<div class="scan-camera">
 				<button type="button" id="scan-camera" class="scan-tile">
 					<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
-					<span>Scan with camera</span>
+					<span class="scan-spin big" aria-hidden="true"></span>
+					<span class="scan-tile-label">Scan with camera</span>
 				</button>
+				<p id="scan-camera-note" class="hint scan-camera-note" role="status" hidden></p>
 				<div id="scan-stage" class="scan-stage" hidden>
 					<video id="scan-video" class="scan-video" playsinline muted></video>
 					<button type="button" id="scan-camera-stop" class="mk-icon-btn mk-close mk-corner" aria-label="Stop the camera">
@@ -259,7 +261,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					</button>
 				</div>
 			</div>
-			<p id="scan-camera-note" class="hint" role="status" hidden></p>
+			<template id="scan-hourglass">@icons.Hourglass(icons.Size(16))</template>
 			<p id="scan-focus-hint" class="hint" hidden>Tap the picture to focus.</p>
 			</section>
 			<section class="scan-card scan-queue-box" aria-labelledby="scan-h-queue">

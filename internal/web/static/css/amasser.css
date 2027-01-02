@@ -494,10 +494,20 @@ html.amasser-syncing .amasser-glow {
   font: inherit;
 }
 
-.scan-form input[type="text"] {
+/* The field and the button have the same height: the row stretches them. */
+#scan-app .scan-form .row {
+  align-items: stretch;
+}
+
+#scan-app .scan-form .row .button,
+#scan-app .scan-form input[type="text"] {
+  box-sizing: border-box;
+  height: 3rem;
+}
+
+#scan-app .scan-form input[type="text"] {
   flex: 1;
   min-width: 10rem;
-  min-height: 44px;
   font-size: 1.1rem;
 }
 
@@ -601,6 +611,55 @@ html.amasser-syncing .amasser-glow {
   display: none;
 }
 
+/* The camera area keeps the room of the running video, so starting the
+   camera does not move the page. */
+.scan-camera {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 60vh;
+}
+
+@media (max-width: 30rem) {
+  .scan-camera {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+.scan-item .stage.importing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.scan-camera > .scan-tile,
+.scan-camera > .scan-stage,
+.scan-stage .scan-video {
+  width: 100%;
+  height: 100%;
+}
+
+.scan-camera-note {
+  position: absolute;
+  inset: auto 0.75rem 0.5rem;
+  margin: 0;
+  text-align: center;
+}
+
+.scan-tile .scan-spin.big {
+  display: none;
+  width: 2rem;
+  height: 2rem;
+  border-width: 3px;
+}
+
+.scan-tile.busy .scan-spin.big {
+  display: inline-block;
+}
+
+.scan-tile.busy svg {
+  display: none;
+}
+
 .scan-tile {
   display: flex;
   flex-direction: column;
@@ -608,7 +667,6 @@ html.amasser-syncing .amasser-glow {
   justify-content: center;
   gap: 0.5rem;
   width: 100%;
-  min-height: 12rem;
   border: 1px dashed var(--outline);
   border-radius: 10px;
   background: var(--surface-container-high);
@@ -629,8 +687,7 @@ html.amasser-syncing .amasser-glow {
 .scan-video {
   display: block;
   width: 100%;
-  min-height: 12rem;
-  max-height: 60vh;
+  object-fit: contain;
   border-radius: 10px;
   background: var(--surface-container-lowest);
 }
@@ -744,10 +801,6 @@ html.amasser-syncing .amasser-glow {
   font-size: 0.9rem;
 }
 
-.scan-item.big .scan-item-state {
-  font-size: 1rem;
-}
-
 .scan-item .state {
   color: var(--on-surface);
   font-weight: 600;
@@ -782,10 +835,13 @@ html.amasser-syncing .amasser-glow {
 .scan-icon,
 .scan-kfc {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  min-width: 2rem;
-  min-height: 2rem;
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+  line-height: 1;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -802,6 +858,46 @@ html.amasser-syncing .amasser-glow {
 
 .scan-kfc img {
   display: block;
+}
+
+/* The same size in each row, big or not: the row does not scale the icon. */
+.scan-icon svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.scan-item .name.pending {
+  color: var(--on-surface-variant);
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.scan-hourglass {
+  display: inline-flex;
+  color: var(--primary);
+  animation: scan-spin 2s linear infinite;
+}
+
+.scan-hourglass svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* A deck that is scanned flashes the accent colour and fades out in 3 s. */
+.scan-item[data-flash] {
+  animation: scan-flash 3s ease-out;
+}
+
+@keyframes scan-flash {
+  from {
+    background: color-mix(in srgb, var(--primary) 45%, var(--surface-container-high));
+  }
+
+  to {
+    background: var(--surface-container-high);
+  }
 }
 
 .scan-loc {
@@ -834,8 +930,15 @@ html.amasser-syncing .amasser-glow {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scan-spin {
+  .scan-spin,
+  .scan-hourglass {
     animation: none;
+  }
+
+  /* A static highlight; the page takes the mark away after 3 s. */
+  .scan-item[data-flash] {
+    animation: none;
+    background: color-mix(in srgb, var(--primary) 30%, var(--surface-container-high));
   }
 }
 
@@ -1191,7 +1294,7 @@ html.amasser-syncing .amasser-glow {
 
 /* On a phone the placeholder is the hint: the field has its own row to show it. */
 @media (max-width: 30rem) {
-  .scan-form input[type="text"] {
+  #scan-app .scan-form input[type="text"] {
     flex-basis: 100%;
   }
 }
