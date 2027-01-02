@@ -539,21 +539,6 @@ html.amasser-syncing .amasser-glow {
   color: var(--on-surface-variant);
 }
 
-/* The slot of the last scan is the big text of the page. */
-.scan-slot {
-  min-height: 1.2em;
-  margin: 1rem 0;
-  font-size: 3rem;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-/* An empty slot line takes no room. */
-.scan-slot:empty {
-  min-height: 0;
-  margin: 0;
-}
-
 .scan-mv {
   display: flex;
   flex-wrap: wrap;
@@ -570,7 +555,17 @@ html.amasser-syncing .amasser-glow {
 }
 
 .scan-mv-text {
-  margin-right: auto;
+  font-weight: 600;
+}
+
+.scan-mv-icon {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+
+.scan-mv-actions {
+  display: inline-flex;
+  gap: 0.5rem;
 }
 
 /* The camera tile takes the space of the video: grayed, with the icon and
@@ -912,13 +907,6 @@ html.amasser-syncing .amasser-glow {
   cursor: help;
 }
 
-/* Which Master Vault account the decks go to, beside the deck code field. */
-.scan-mv-target {
-  margin: 0.5rem 0 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
 /* The import page: the notice without the extension, the form and the preview. */
 #import-missing {
   display: flex;
@@ -1025,4 +1013,11 @@ html.amasser-syncing .amasser-glow {
 
 .import-table {
   margin-bottom: 0.75rem;
+}
+
+/* On a phone the placeholder is the hint: the field has its own row to show it. */
+@media (max-width: 30rem) {
+  .scan-form input[type="text"] {
+    flex-basis: 100%;
+  }
 }

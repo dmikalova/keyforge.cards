@@ -1429,7 +1429,7 @@
   // ---- the Master Vault status at the top of the section ----
 
   const initMV = () => {
-    const box = $("scan-mv");
+    const box = $("scan-mv-actions");
     const button = (text, secondary, onClick) => {
       const b = el("button", {
         type: "button",
@@ -1439,31 +1439,51 @@
       b.addEventListener("click", onClick);
       return b;
     };
-    // What the box shows now. The box is rebuilt only when this changes, so a
-    // button keeps its focus and a screen reader hears nothing new.
+    // What the line shows now. It is rebuilt only when this changes, so a button
+    // keeps its focus and a screen reader hears nothing new.
     let boxKey = "";
-    const render = (st) => {
+    const text = $("scan-mv-text");
+    // The line says which Master Vault account gets the decks. A scan registers to
+    // the account behind the cookie of keyforgegame.com now, not to one of the
+    // accounts in the list: only the extension knows it (scanAccount,
+    // scanAccountState). An old extension does not say, so the list stands in.
+    const view = (st) => {
       const mv = (st.accounts || []).filter((a) => a.site === "mv");
-      const out = mv.filter((a) => a.signedOut);
       const denied = Boolean(st.access) && st.access.mv !== true;
-      let text = "Master Vault: no account yet";
-      if (mv.length > 0) {
-        text =
-          out.length > 0
-            ? "Master Vault: signed out"
-            : `Master Vault: signed in as ${mv.map((a) => a.username || a.id).join(", ")}`;
+      const name = acct.scanAccount && (acct.scanAccount.name || acct.scanAccount.id);
+      // The account state of the extension says what the scan will do now, so it
+      // goes first; the access of the state list is for an extension without it.
+      if (acct.scanAccountState === "no-access") {
+        return { text: "MV: allow access", action: "allow" };
+      }
+      if (acct.scanAccountState === "signed-out") {
+        return { text: "MV: sign in", action: "signin" };
+      }
+      if (acct.scanAccountState === "ok" && name) {
+        return { text: `MV: ${String(name)}`, action: "" };
       }
       if (denied) {
-        text += " · not allowed";
+        return { text: "MV: allow access", action: "allow" };
       }
-      const signIn = mv.length === 0 || out.length > 0;
-      const key = JSON.stringify([text, signIn, denied]);
+      if (!state) {
+        return { text: "", action: "" };
+      }
+      const out = mv.filter((a) => a.signedOut);
+      if (mv.length === 0 || out.length > 0) {
+        return { text: "MV: sign in", action: "signin" };
+      }
+      return { text: `MV: ${mv.map((a) => a.username || a.id).join(", ")}`, action: "" };
+    };
+    const render = (st) => {
+      const v = view(st);
+      const key = JSON.stringify([v.text, v.action]);
       if (key === boxKey) {
         return;
       }
       boxKey = key;
-      const kids = [el("span", { className: "scan-mv-text", textContent: text })];
-      if (signIn) {
+      text.textContent = v.text;
+      const kids = [];
+      if (v.action === "signin") {
         kids.push(
           button("Sign in", true, () =>
             window.open("https://www.keyforgegame.com/my-decks", "_blank", "noopener"),
@@ -1471,7 +1491,7 @@
         );
       }
       // The extension opens its own page for the grant: only a click there can grant it.
-      if (denied) {
+      if (v.action === "allow") {
         const allow = button("Allow", false, () =>
           ask({ type: "ALLOW_SITE", site: "mv" }).catch(showError),
         );
@@ -1479,26 +1499,6 @@
         kids.push(allow);
       }
       box.replaceChildren(...kids);
-    };
-    const renderTarget = () => {
-      // Where the code goes in. A scan registers to the account behind the cookie of
-      // keyforgegame.com now, not to an account in the list: only the extension knows
-      // it (scanAccount, scanAccountState). An old extension does not say, so no name.
-      const neutral =
-        "Decks register to the Master Vault account that is signed in on keyforgegame.com.";
-      const name = acct.scanAccount && (acct.scanAccount.name || acct.scanAccount.id);
-      let target = neutral;
-      if (acct.scanAccountState === "ok" && name) {
-        target = `Decks register to the Master Vault account ${name}.`;
-      } else if (acct.scanAccountState === "no-access") {
-        target = "Amasser has no access to Master Vault yet. Allow it above.";
-      } else if (acct.scanAccountState === "signed-out") {
-        target = "Sign in to Master Vault (keyforgegame.com) first.";
-      }
-      const line = $("scan-mv-target");
-      if (line.textContent !== target) {
-        line.textContent = target;
-      }
     };
 
     // The answers come back in any order. Each ask has a number, and an answer
@@ -1510,13 +1510,7 @@
     let acct = {};
     let acctSeq = 0;
     let acctAt = 0;
-    const paint = () => {
-      renderTarget();
-      // Until the state arrives there is nothing to say about the accounts.
-      if (state) {
-        render(state);
-      }
-    };
+    const paint = () => render(state || {});
     const acctOf = (r) =>
       r && "scanAccountState" in r
         ? { scanAccount: r.scanAccount || null, scanAccountState: r.scanAccountState }

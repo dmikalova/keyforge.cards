@@ -227,21 +227,23 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<div class="settings">
 			<section id="scan-app" aria-labelledby="amasser-h-scan" data-zxing-js={ ScannerScript } data-zxing-wasm={ ScannerWasm } hidden>
 			<h2 id="amasser-h-scan">Scan decks</h2>
-			<div id="scan-mv" class="scan-mv" role="status"></div>
+			<div id="scan-mv" class="scan-mv" role="status">
+				<svg class="scan-mv-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="12" cy="12" r="3.5"></circle><path d="M12 8.5V6M12 18v-2.5M8.5 12H6M18 12h-2.5"></path></svg>
+				<span id="scan-mv-text" class="scan-mv-text"></span>
+				<span id="scan-mv-actions" class="scan-mv-actions"></span>
+			</div>
 			<p id="scan-banner" class="notice" role="status" hidden></p>
-			<p id="scan-slot" class="scan-slot" aria-live="polite"></p>
+			<p id="scan-slot" class="mk-sr" aria-live="polite"></p>
 			<div class="scan-form">
-				<label for="scan-code">Deck code</label>
+				<label for="scan-code" class="mk-sr">Deck code</label>
 				<div class="row">
-					<input id="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" aria-describedby="scan-mv-target scan-hint"/>
+					<input id="scan-code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Type or use a USB scanner to register a deck code."/>
 					<button type="button" id="scan-add" class="button">Add</button>
 				</div>
 				<p id="scan-refile-note" class="hint scan-refile" role="status" hidden>
 					<span>Refile mode: each scan gives the deck a new slot.</span>
 					<button type="button" id="scan-back-add" class="button small secondary">Back to Add</button>
 				</p>
-				<p id="scan-mv-target" class="scan-mv-target" role="status"></p>
-				<p id="scan-hint" class="hint">Type or use a USB scanner to register a deck code.</p>
 			</div>
 			<div class="scan-camera">
 				<button type="button" id="scan-camera" class="scan-tile">

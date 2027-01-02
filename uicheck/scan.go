@@ -373,17 +373,17 @@ func (c *checker) amasserScan() {
 		const q = (id) => document.getElementById(id);
 		const heads = [...document.querySelectorAll('.settings > section > h2')].slice(0, 3).map(h => h.textContent).join(',');
 		const after = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
-		return [heads, q('scan-hint').textContent.trim(), q('scan-camera').textContent.trim(),
+		return [heads, q('scan-code').placeholder + (q('scan-code').labels[0].classList.contains('mk-sr') ? '' : ' (label shows)') + (document.getElementById('scan-hint') ? ' (hint)' : ''), q('scan-camera').textContent.trim(),
 			q('scan-h-options').textContent, q('amasser-h-boxes').textContent,
 			after('scan-queue', 'scan-h-options'), after('scan-h-options', 'scan-nolayout'),
 			after('scan-h-options', 'amasser-layout'), after('scan-h-options', 'scan-box'),
 			after('scan-h-options', 'scan-mute'), after('scan-h-options', 'amasser-fillgaps'),
-			q('scan-mv').textContent.replace(/\s+/g, ' ')].join(' | ');
+			q('scan-mv').textContent.replace(/\s+/g, ' ').trim()].join(' | ');
 	})()`)
 	c.expect(
 		"the scan page has the scan section first, the new texts and the options at the bottom",
 		got == "Scan decks,Clones without a deck | Type or use a USB scanner to register a deck code. | Scan with camera | "+
-			"Location options | Sort decks into locations | true | true | true | true | true | true | Master Vault: signed in as ada, bob",
+			"Location options | Sort decks into locations | true | true | true | true | true | true | MV: ada, bob",
 		got,
 	)
 
@@ -843,14 +843,14 @@ func (c *checker) amasserScan() {
 		// Master Vault without site access: the status says so and Allow asks the extension.
 		got = c.eval(`new Promise(r => {
 			const box = document.getElementById('scan-mv');
-			const text = box.textContent.replace(/\\s+/g, ' ');
+			const text = box.textContent.replace(/\\s+/g, ' ').trim();
 			const allow = [...box.querySelectorAll('button')].find(b => b.textContent === 'Allow');
 			allow.click();
 			setTimeout(() => r([text, window.amasserSent.includes('ALLOW_SITE')].join(' | ')), 300);
 		})`)
 		c.expect(
 			"the scan section shows Master Vault as not allowed, and Allow asks for the access",
-			got == "Master Vault: signed in as ada, bob · not allowedAllow | true",
+			got == "MV: allow access Allow | true",
 			got,
 		)
 	}

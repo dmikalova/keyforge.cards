@@ -278,28 +278,28 @@ func (c *checker) amasserMVTarget() {
 		return
 	}
 
-	const neutral = "Decks register to the Master Vault account that is signed in on keyforgegame.com."
+	const neutral = "MV: ada, bob"
 
 	cases := []struct{ name, state, want string }{
 		{
 			"ok",
 			`{scanAccount: {id: 'm1', name: 'ada'}, scanAccountState: 'ok'}`,
-			"Decks register to the Master Vault account ada.",
+			"MV: ada",
 		},
 		{
 			"name is text",
 			`{scanAccount: {id: 'm1', name: '<b>x</b>'}, scanAccountState: 'ok'}`,
-			"Decks register to the Master Vault account <b>x</b>.",
+			"MV: <b>x</b>",
 		},
 		{
 			"no-access",
 			`{scanAccount: null, scanAccountState: 'no-access'}`,
-			"Amasser has no access to Master Vault yet. Allow it above.",
+			"MV: allow access",
 		},
 		{
 			"signed-out",
 			`{scanAccount: null, scanAccountState: 'signed-out'}`,
-			"Sign in to Master Vault (keyforgegame.com) first.",
+			"MV: sign in",
 		},
 		{"unknown", `{scanAccount: null, scanAccountState: 'unknown'}`, neutral},
 		{"fields missing (old extension)", `{}`, neutral},
@@ -313,13 +313,13 @@ func (c *checker) amasserMVTarget() {
 		c.wait(500 * time.Millisecond)
 
 		got := c.eval(`(() => {
-			const t = document.getElementById('scan-mv-target'), f = document.getElementById('scan-code').getBoundingClientRect(), r = t.getBoundingClientRect();
-			return [t.textContent, t.querySelector('b') === null, r.top >= f.bottom - 1 && r.top - f.bottom < 80, r.right <= window.innerWidth && r.left >= 0,
+			const t = document.getElementById('scan-mv-text'), f = document.getElementById('scan-code').getBoundingClientRect(), r = t.getBoundingClientRect();
+			return [t.textContent, t.querySelector('b') === null, r.bottom <= f.top + 1 && f.top - r.bottom < 200, r.right <= window.innerWidth && r.left >= 0,
 				document.documentElement.scrollWidth <= window.innerWidth, window.amasserSent.includes('SCAN_REFRESH_ACCOUNT'),
-				document.getElementById('scan-mv').textContent.startsWith('Master Vault: ')].join(' | ');
+				document.getElementById('scan-mv').textContent.includes('MV: ')].join(' | ');
 		})()`)
 		c.expect(
-			"the scan page says which Master Vault account gets the decks ("+tc.name+"): under the code field, as text, after asking for a refresh",
+			"the scan page says which Master Vault account gets the decks ("+tc.name+"): above the code field, as text, after asking for a refresh",
 			got == tc.want+" | true | true | true | true | true | true",
 			got,
 		)
@@ -332,7 +332,7 @@ func (c *checker) amasserMVTarget() {
 	// On a return the extension looks again and the state is read once; a status of a change updates the line too.
 	c.wait(1100 * time.Millisecond)
 	got := c.eval(`new Promise(r => {
-		const line = () => document.getElementById('scan-mv-target').textContent;
+		const line = () => document.getElementById('scan-mv-text').textContent;
 		window.amasserScanAccount = {scanAccount: {id: 'm2', name: 'bob'}, scanAccountState: 'ok'};
 		window.amasserSent.length = 0; window.amasserRefreshed = 0;
 		dispatchEvent(new Event('focus'));
@@ -344,7 +344,7 @@ func (c *checker) amasserMVTarget() {
 	})`)
 	c.expect(
 		"the answer of the refresh and the status of a change update the account line",
-		got == "Decks register to the Master Vault account bob. | 1 | 1 | Sign in to Master Vault (keyforgegame.com) first.",
+		got == "MV: bob | 1 | 1 | MV: sign in",
 		got,
 	)
 
@@ -367,11 +367,11 @@ func (c *checker) amasserMVTarget() {
 
 	// The empty slot line above the field takes no room.
 	got = c.eval(
-		`(() => { const s = document.getElementById('scan-slot').getBoundingClientRect(), m = document.getElementById('scan-mv').getBoundingClientRect(), f = document.getElementById('scan-code').getBoundingClientRect(); return [s.height, f.top - m.bottom < 90].join(' | '); })()`,
+		`(() => { const s = document.getElementById('scan-slot').getBoundingClientRect(), m = document.getElementById('scan-mv').getBoundingClientRect(), f = document.getElementById('scan-code').getBoundingClientRect(); return [s.width <= 1 && s.height <= 1, f.top - m.bottom < 90].join(' | '); })()`,
 	)
 	c.expect(
-		"the empty slot line takes no height, so no gap opens above the deck code field",
-		got == "0 | true",
+		"the line for the screen reader takes no room, so no gap opens above the deck code field",
+		got == "true | true",
 		got,
 	)
 
@@ -464,7 +464,11 @@ func (c *checker) amasserMVOrder() {
 		window.amasserAllowNow = true;
 		setTimeout(() => r(before), 0);
 	})`)
-	c.expect("while not allowed the top line says so", strings.Contains(got, "not allowed"), got)
+	c.expect(
+		"while not allowed the top line says so",
+		strings.Contains(got, "MV: allow access"),
+		got,
+	)
 
 	// Several changes do not touch the box or the line, so the focus stays on Allow.
 	got = c.eval(`new Promise(r => {
@@ -473,7 +477,7 @@ func (c *checker) amasserMVOrder() {
 		let mutations = 0;
 		const obs = new MutationObserver((m) => { mutations += m.length; });
 		obs.observe(document.getElementById('scan-mv'), {childList: true, subtree: true, characterData: true});
-		obs.observe(document.getElementById('scan-mv-target'), {childList: true, subtree: true, characterData: true});
+		obs.observe(document.getElementById('scan-mv-text'), {childList: true, subtree: true, characterData: true});
 		const push = () => window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '', scanAccount: null, scanAccountState: 'no-access'}}, location.origin);
 		push(); // the first one may set the line
 		setTimeout(() => {
@@ -491,7 +495,7 @@ func (c *checker) amasserMVOrder() {
 	// Answers in any order: an older answer does not replace a newer one, not even for a moment.
 	c.wait(1100 * time.Millisecond)
 	got = c.eval(`new Promise(r => {
-		const target = document.getElementById('scan-mv-target');
+		const target = document.getElementById('scan-mv-text');
 		const seen = [];
 		new MutationObserver(() => seen.push(target.textContent)).observe(target, {childList: true, subtree: true, characterData: true});
 		window.amasserScanAccount = {scanAccount: {id: 'm1', name: 'ada'}, scanAccountState: 'ok'};
@@ -508,14 +512,14 @@ func (c *checker) amasserMVOrder() {
 	})`)
 	c.expect(
 		"an older answer of the refresh does not replace a newer change, not even for a moment",
-		got == "Sign in to Master Vault (keyforgegame.com) first. | false | true",
+		got == "MV: sign in | false | true",
 		got,
 	)
 
 	// scanAccountAt: the later look wins whatever the order of the answers, and a missing or 0 time falls back to the order of asking.
 	c.wait(1100 * time.Millisecond)
 	got = c.eval(`new Promise(r => {
-		const line = () => document.getElementById('scan-mv-target').textContent;
+		const line = () => document.getElementById('scan-mv-text').textContent;
 		const push = (state, at, name) => window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '',
 			scanAccount: name ? {id: 'x', name} : null, scanAccountState: state, ...(at === undefined ? {} : {scanAccountAt: at})}}, location.origin);
 		const steps = [];
@@ -529,9 +533,7 @@ func (c *checker) amasserMVOrder() {
 	})`)
 	c.expect(
 		"the account line follows scanAccountAt: an older look is dropped, a newer one applies, a missing or 0 time uses the order",
-		got == "Decks register to the Master Vault account ada. / Decks register to the Master Vault account ada. / "+
-			"Decks register to the Master Vault account bob. / Amasser has no access to Master Vault yet. Allow it above. / "+
-			"Decks register to the Master Vault account cy.",
+		got == "MV: ada / MV: ada / MV: bob / MV: allow access / MV: cy",
 		got,
 	)
 
@@ -546,13 +548,14 @@ func (c *checker) amasserMVOrder() {
 	got = c.eval(`new Promise(r => {
 		window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '', scanAccount: {id: 'm2', name: 'bob'}, scanAccountState: 'ok'}}, location.origin);
 		setTimeout(() => {
-			const early = [document.getElementById('scan-mv').textContent, document.getElementById('scan-mv-target').textContent].join(' | ');
-			setTimeout(() => r(early + ' || ' + document.getElementById('scan-mv').textContent), 1500);
+			const shown = () => document.getElementById('scan-mv-text').textContent + ' + ' + [...document.querySelectorAll('#scan-mv-actions button')].map(b => b.textContent).join(',');
+			const early = shown();
+			setTimeout(() => r(early + ' || ' + shown()), 1500);
 		}, 200);
 	})`)
 	c.expect(
-		"a change before the first state sets the line under the field, and leaves the box empty until the state arrives",
-		got == " | Decks register to the Master Vault account bob. || Master Vault: signed in as ada, bob · not allowedAllow",
+		"a change before the first state sets the account on the line, and the state keeps it",
+		got == "MV: bob +  || MV: bob + ",
 		got,
 	)
 
