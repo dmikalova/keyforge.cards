@@ -901,19 +901,6 @@ html.amasser-syncing .amasser-glow {
   margin: 0;
 }
 
-/* The scanner choice under the camera tile. */
-.scan-scanner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  margin-top: 0.75rem;
-}
-
-.scan-scanner label {
-  font-weight: 600;
-}
-
 /* An option that Decks of KeyForge refused: grayed out, with a warning sign. */
 .check.unavailable {
   opacity: 0.6;

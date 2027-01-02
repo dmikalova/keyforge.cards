@@ -40,8 +40,8 @@ func qrRows(text string) string {
 	return string(j)
 }
 
-// amasserScanner checks the choice of the QR reader, the camera set-up and
-// the enhanced reader (barcode-detector with zxing-wasm, from /static).
+// amasserScanner checks the choice of the QR reader (the reader of the browser, and
+// the vendored one without it), the camera set-up and the read itself.
 func (c *checker) amasserScanner() {
 	c.dropScript()
 
@@ -49,21 +49,20 @@ func (c *checker) amasserScanner() {
 		return
 	}
 
-	defer c.eval(`localStorage.removeItem('scan-scanner')`)
-
 	c.wait(800 * time.Millisecond)
 
-	// Each check starts and stops the camera by the buttons, like a person.
+	// Each check starts and stops the camera by the buttons, like a person. It answers with
+	// the reader that reads, and whether the tap hint is hidden.
 	start := func(setup string) string {
 		return c.eval(`new Promise(r => {
-			localStorage.setItem('scan-scanner', 'auto');
 			` + setup + `
-			const note = document.getElementById('scan-camera-note');
+			const note = document.getElementById('scan-camera-note'), video = document.getElementById('scan-video');
+			delete video.dataset.reader;
 			document.getElementById('scan-camera').click();
 			const t0 = Date.now();
 			const wait = () => {
 				if (!document.getElementById('scan-stage').hidden || note.textContent.startsWith('The camera') || Date.now() - t0 > 8000) {
-					setTimeout(() => r([note.textContent, document.getElementById('scan-focus-hint').hidden].join(' | ')), 200);
+					setTimeout(() => r([video.dataset.reader || '-', document.getElementById('scan-focus-hint').hidden, note.hidden].join(' | ')), 200);
 				} else setTimeout(wait, 100);
 			};
 			wait();
@@ -74,32 +73,26 @@ func (c *checker) amasserScanner() {
 		c.wait(200 * time.Millisecond)
 	}
 
-	// With nothing stored the choice is Enhanced; a stored value is kept; garbage falls back to Enhanced.
-	def := c.eval(`(() => {
-		const out = [];
-		for (const v of [null, 'auto', 'builtin', 'enhanced', 'nonsense', '']) {
-			if (v === null) localStorage.removeItem('scan-scanner'); else localStorage.setItem('scan-scanner', v);
-			out.push(scanCamera.mode());
-		}
-		localStorage.removeItem('scan-scanner');
-		return out.join(',');
-	})()`)
+	// The page has no choice of reader, and keeps nothing about one.
+	got := c.eval(
+		`[document.getElementById('scan-scanner') === null, document.body.innerText.includes('Scanner'),
+		Object.keys(localStorage).some(k => k.includes('scan-scanner'))].join(' | ')`,
+	)
 	c.expect(
-		"the scanner is Enhanced when nothing is stored, a stored choice is kept, garbage falls back to Enhanced",
-		def == "enhanced,auto,builtin,enhanced,enhanced,enhanced",
-		def,
+		"the scan page has no scanner choice and keeps none",
+		got == "true | false | false",
+		got,
 	)
 
-	// Auto uses the reader of the browser when it has one. The enhanced reader stays unloaded.
-	got := start(`document.getElementById('scan-scanner').value = 'auto';`)
+	// The reader of the browser reads when it reads QR codes. The enhanced one stays unloaded.
+	got = start(``)
 	vendor := c.eval(
-		`performance.getEntriesByType('resource').filter(e => e.name.includes('/vendor/')).length + ' ' +
-		document.getElementById('scan-scanner').value + ' ' + window.amasserGumArg`,
+		`performance.getEntriesByType('resource').filter(e => e.name.includes('/vendor/')).length + ' ' + window.amasserGumArg`,
 	)
 	c.expect(
-		"Auto uses the built-in reader, loads nothing of the enhanced one, and asks for the back camera at 1280x720",
-		got == "Scanner: built-in | true" &&
-			vendor == `0 auto {"video":{"facingMode":"environment","width":{"ideal":1280},"height":{"ideal":720}}}`,
+		"the reader of the browser reads, nothing of the enhanced reader loads, and the camera is the back one at 1280x720",
+		got == "built-in | true | true" &&
+			vendor == `0 {"video":{"facingMode":"environment","width":{"ideal":1280},"height":{"ideal":720}}}`,
 		got+" / "+vendor,
 	)
 	stop()
@@ -111,7 +104,7 @@ func (c *checker) amasserScanner() {
 	applied := c.eval(`window.amasserApplied.join(' ')`)
 	c.expect(
 		"a camera with focus control starts in continuous focus at up to 1920x1080 and shows the tap hint",
-		got == "Scanner: built-in | false" &&
+		got == "built-in | false | true" &&
 			strings.Contains(
 				applied,
 				`"ideal":1920`,
@@ -130,13 +123,13 @@ func (c *checker) amasserScanner() {
 	)
 	stop()
 
-	// A camera that refuses the settings still starts. A camera without focus control shows no hint.
+	// A camera that refuses the settings still starts.
 	got = start(
 		`window.amasserApplied = []; window.amasserApplyThrows = true; window.amasserCaps = {focusMode: ['continuous']};`,
 	)
 	c.expect(
 		"a camera that refuses the settings still starts",
-		strings.HasPrefix(got, "Scanner: built-in"),
+		strings.HasPrefix(got, "built-in"),
 		got,
 	)
 	stop()
@@ -152,7 +145,7 @@ func (c *checker) amasserScanner() {
 	applied = c.eval(`window.amasserApplied.join(' ')`)
 	c.expect(
 		"a camera with only continuous focus shows no tap hint, and a tap changes nothing",
-		got == "Scanner: built-in | true" && !strings.Contains(applied, "single-shot") &&
+		got == "built-in | true | true" && !strings.Contains(applied, "single-shot") &&
 			!strings.Contains(applied, "pointsOfInterest"),
 		got+" / "+applied,
 	)
@@ -161,7 +154,7 @@ func (c *checker) amasserScanner() {
 	got = start(`window.amasserApplied = []; window.amasserCaps = {focusMode: ['single-shot']};`)
 	c.expect(
 		"a camera that can focus once shows the tap hint",
-		got == "Scanner: built-in | false",
+		got == "built-in | false | true",
 		got,
 	)
 	stop()
@@ -169,7 +162,7 @@ func (c *checker) amasserScanner() {
 	got = start(`window.amasserApplied = []; window.amasserCaps = {pointsOfInterest: {}};`)
 	c.expect(
 		"a camera with a point of interest shows the tap hint",
-		got == "Scanner: built-in | false",
+		got == "built-in | false | true",
 		got,
 	)
 	stop()
@@ -179,18 +172,29 @@ func (c *checker) amasserScanner() {
 	)
 	applied = c.eval(`window.amasserApplied.length + ''`)
 	c.expect("a camera without focus control gets no setting and no tap hint",
-		got == "Scanner: built-in | true" && applied == "0", got+" / "+applied)
+		got == "built-in | true | true" && applied == "0", got+" / "+applied)
 	stop()
 
-	// A browser without the reader: Auto takes the enhanced one, from this site.
-	got = start(`delete window.amasserCaps; delete window.BarcodeDetector;`)
+	// A BarcodeDetector that cannot read QR codes does not count: the enhanced reader reads.
+	got = start(
+		`delete window.amasserCaps; BarcodeDetector.getSupportedFormats = async () => ['ean_13'];`,
+	)
+	c.expect(
+		"a BarcodeDetector without qr_code is not used: the enhanced reader reads",
+		got == "enhanced | true | true",
+		got,
+	)
+	stop()
+
+	// A browser without BarcodeDetector: the enhanced reader, from this site and compressed.
+	got = start(`delete window.BarcodeDetector;`)
 	res := c.eval(
 		`JSON.stringify(performance.getEntriesByType('resource').filter(e => e.name.includes('/vendor/')).map(e =>
 		[new URL(e.name).origin === location.origin, new URL(e.name).pathname, e.encodedBodySize < e.decodedBodySize]))`,
 	)
 	c.expect(
-		"Auto takes the enhanced reader without BarcodeDetector, and loads its script and wasm from this site, compressed",
-		got == "Scanner: enhanced | true" &&
+		"without BarcodeDetector the enhanced reader reads, and its script and wasm come from this site, compressed",
+		got == "enhanced | true | true" &&
 			strings.Contains(
 				res,
 				`[true,"/static/js/vendor/barcode-detector-3.2.6.min.js",true]`,
@@ -200,27 +204,6 @@ func (c *checker) amasserScanner() {
 	)
 	stop()
 
-	// Built-in without a reader says so.
-	got = start(
-		`localStorage.setItem('scan-scanner', 'builtin'); document.getElementById('scan-scanner').value = 'builtin'; document.getElementById('scan-scanner').dispatchEvent(new Event('change'));`,
-	)
-	c.expect("Built-in without a reader of the browser says so",
-		strings.Contains(got, "no built-in QR reader"), got)
-
-	// The choice is kept, and a change while the camera runs starts it again with the other reader.
-	c.eval(
-		`document.getElementById('scan-scanner').value = 'enhanced'; document.getElementById('scan-scanner').dispatchEvent(new Event('change'))`,
-	)
-	stored := c.eval(`localStorage.getItem('scan-scanner')`)
-	c.open("/scan")
-	c.wait(800 * time.Millisecond)
-	got = c.eval(`document.getElementById('scan-scanner').value`)
-	c.expect(
-		"the scanner choice is kept in the browser",
-		stored == "enhanced" && got == "enhanced",
-		stored+" / "+got,
-	)
-
 	// A real read: the enhanced reader finds the QR code that the fake camera shows.
 	c.eval(`window.amasserQR = ` + qrRows(scanCode))
 	got = c.eval(`new Promise(r => {
@@ -229,14 +212,14 @@ func (c *checker) amasserScanner() {
 		const wait = () => {
 			const seen = window.amasserTexts || [];
 			if (seen.length || Date.now() - t0 > 12000) {
-				r([document.getElementById('scan-camera-note').textContent, seen.join(','), seen.length].join(' | '));
+				r([document.getElementById('scan-video').dataset.reader, seen.join(','), seen.length].join(' | '));
 			} else setTimeout(wait, 150);
 		};
 		wait();
 	})`)
 	c.expect(
 		"the enhanced reader reads a QR code from the camera, once",
-		got == "Scanner: enhanced | "+scanCode+" | 1",
+		got == "enhanced | "+scanCode+" | 1",
 		got,
 	)
 	c.shot("scan-enhanced")
@@ -257,52 +240,15 @@ func (c *checker) amasserScanner() {
 		got,
 	)
 
-	// A fresh page for the start and restart checks: the built-in reader of the fake.
+	// A fresh page: a track that ends while the camera starts leaves no camera on the screen, and the tap does nothing.
 	if !c.open("/scan") {
 		return
 	}
 
 	c.wait(800 * time.Millisecond)
 
-	// A change of the reader while the camera runs starts it again with the other one: the first camera
-	// ends, and one loop reads, not two.
 	got = c.eval(`new Promise(r => {
-		const sel = document.getElementById('scan-scanner'), note = document.getElementById('scan-camera-note');
-		const pick = (v) => { sel.value = v; sel.dispatchEvent(new Event('change')); };
-		pick('builtin');
-		document.getElementById('scan-camera').click();
-		setTimeout(() => {
-			const first = window.amasserTracks.slice(-1)[0], before = note.textContent;
-			pick('enhanced');
-			const t0 = Date.now();
-			const wait = () => {
-				if (note.textContent === 'Scanner: enhanced' || Date.now() - t0 > 10000) {
-					let builtin = 0, enhanced = 0, frames = 0;
-					const od = BarcodeDetector.prototype.detect;
-					BarcodeDetector.prototype.detect = function () { builtin++; return od.apply(this, arguments); };
-					const oe = BarcodeDetectionAPI.BarcodeDetector.prototype.detect;
-					BarcodeDetectionAPI.BarcodeDetector.prototype.detect = function () { enhanced++; return oe.apply(this, arguments); };
-					const video = document.getElementById('scan-video');
-					const count = () => { frames++; video.requestVideoFrameCallback(count); };
-					video.requestVideoFrameCallback(count);
-					setTimeout(() => r([first.readyState, before, note.textContent, window.amasserGum, builtin, enhanced >= 3, enhanced <= frames + 2,
-						getComputedStyle(document.getElementById('scan-camera')).display].join(' | ')), 2000);
-				} else setTimeout(wait, 100);
-			};
-			wait();
-		}, 800);
-	})`)
-	c.expect(
-		"a change of the scanner while the camera runs restarts it: first track ended, one loop reads",
-		got == "ended | Scanner: built-in | Scanner: enhanced | 2 | 0 | true | true | none",
-		got,
-	)
-	stop()
-
-	// A track that ends while the camera starts leaves no camera on the screen, and the tap does nothing.
-	got = c.eval(`new Promise(r => {
-		const sel = document.getElementById('scan-scanner'), note = document.getElementById('scan-camera-note');
-		sel.value = 'builtin'; sel.dispatchEvent(new Event('change'));
+		const note = document.getElementById('scan-camera-note');
 		window.amasserEndAtOpen = true; window.amasserApplied = []; window.amasserCaps = {focusMode: ['single-shot']};
 		document.getElementById('scan-camera').click();
 		setTimeout(() => {
@@ -321,32 +267,6 @@ func (c *checker) amasserScanner() {
 		got == "none | flex | The camera stopped. Start it again. | ended | 0 | true",
 		got,
 	)
-
-	// A change of the scanner while the camera starts is not lost.
-	got = c.eval(`new Promise(r => {
-		const sel = document.getElementById('scan-scanner'), note = document.getElementById('scan-camera-note');
-		const pick = (v) => { sel.value = v; sel.dispatchEvent(new Event('change')); };
-		pick('builtin');
-		const gum = window.amasserGum, first = () => window.amasserTracks[window.amasserTracks.length - 1];
-		window.amasserGumDelay = 800;
-		document.getElementById('scan-camera').click();
-		const firstTrack = () => window.amasserTracks.find((t, i) => i === window.amasserTracks.length - 1);
-		setTimeout(() => {
-			pick('enhanced');
-			const t0 = Date.now();
-			const wait = () => {
-				if (note.textContent === 'Scanner: enhanced' || Date.now() - t0 > 12000) {
-					window.amasserGumDelay = 0;
-					r([window.amasserGum - gum, window.amasserTracks[window.amasserTracks.length - 2].readyState, note.textContent,
-						getComputedStyle(document.getElementById('scan-stage')).display !== 'none'].join(' | '));
-				} else setTimeout(wait, 100);
-			};
-			wait();
-		}, 150);
-	})`)
-	c.expect("a change of the scanner while the camera starts starts it again with the new one",
-		got == "2 | ended | Scanner: enhanced | true", got)
-	stop()
 }
 
 // amasserMVTarget checks that the scan page says which Master Vault account
@@ -459,7 +379,8 @@ func (c *checker) amasserMVTarget() {
 }
 
 // amasserEnhancedFallback checks what happens when the enhanced reader cannot
-// load: the default falls back to the built-in reader, an explicit choice says so.
+// load, in a browser that has no reader of its own: the camera says so and
+// what to do instead.
 func (c *checker) amasserEnhancedFallback() {
 	c.dropScript()
 
@@ -467,12 +388,11 @@ func (c *checker) amasserEnhancedFallback() {
 		return
 	}
 
-	defer c.eval(`localStorage.removeItem('scan-scanner')`)
-
 	c.wait(600 * time.Millisecond)
 
 	try := func(setup string) string {
 		return c.eval(`new Promise(r => {
+			delete window.BarcodeDetector;
 			` + setup + `
 			const note = document.getElementById('scan-camera-note');
 			document.getElementById('scan-camera').click();
@@ -485,52 +405,28 @@ func (c *checker) amasserEnhancedFallback() {
 			wait();
 		})`)
 	}
-	stop := func() {
-		c.eval(
-			`document.getElementById('scan-camera-stop').hidden || document.getElementById('scan-camera-stop').click()`,
-		)
-		c.wait(200 * time.Millisecond)
+
+	breaks := []struct{ name, js, reason string }{
+		{
+			"no WebAssembly",
+			`Object.defineProperty(window, 'WebAssembly', {configurable: true, value: undefined});`,
+			"this browser blocks WebAssembly",
+		},
+		{
+			"a script that 404s",
+			`document.getElementById('scan-app').dataset.zxingJs = '/static/js/vendor/missing.js';`,
+			"the file did not load",
+		},
 	}
-	reload := func() {
+
+	for _, b := range breaks {
 		c.open("/scan")
 		c.wait(600 * time.Millisecond)
-	}
 
-	// The two failures: no WebAssembly, and a script that is not there.
-	breaks := map[string]string{
-		"no WebAssembly":     `Object.defineProperty(window, 'WebAssembly', {configurable: true, value: undefined});`,
-		"a script that 404s": `document.getElementById('scan-app').dataset.zxingJs = '/static/js/vendor/missing.js';`,
-	}
-
-	for name, brk := range breaks {
-		// The default: no stored value.
-		reload()
-		got := try(`localStorage.removeItem('scan-scanner'); ` + brk)
-		name1 := c.eval(`document.getElementById('scan-camera-note').textContent`)
-		c.expect("by default, "+name+" falls back to the built-in reader and says so",
-			got == "Enhanced scanner could not load, using Built-in" && name1 == got, got)
-		stop()
-
-		// Explicit Enhanced: say why, and what to do.
-		reload()
-		got = try(`localStorage.setItem('scan-scanner', 'enhanced'); ` + brk)
-		want := "The camera did not start: The enhanced scanner did not load (the file did not load). Choose Built-in."
-		if name == "no WebAssembly" {
-			want = "The camera did not start: The enhanced scanner did not load (this browser blocks WebAssembly). Choose Built-in."
-		}
+		got := try(b.js)
 		c.expect(
-			"with Enhanced chosen, "+name+" says it did not load and to choose Built-in",
-			got == want,
-			got,
-		)
-
-		// Without a built-in reader there is nothing to fall back to.
-		reload()
-		got = try(`localStorage.removeItem('scan-scanner'); delete window.BarcodeDetector; ` + brk)
-		c.expect(
-			"without a built-in reader, "+name+" says the enhanced scanner did not load",
-			strings.HasPrefix(got, "The camera did not start: The enhanced scanner did not load (") &&
-				!strings.Contains(got, "Choose Built-in"),
+			"without a reader in the browser, "+b.name+" says the QR reader did not load and what to do",
+			got == "The camera did not start: The QR reader did not load ("+b.reason+"). Type the code, or use a USB scanner.",
 			got,
 		)
 	}

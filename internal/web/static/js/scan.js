@@ -1310,7 +1310,6 @@
     const video = $("scan-video");
     const note = $("scan-camera-note");
     const focusHint = $("scan-focus-hint");
-    const scanner = $("scan-scanner");
     const urlsOf = () => ({
       script: $("scan-app").dataset.zxingJs,
       wasm: $("scan-app").dataset.zxingWasm,
@@ -1332,15 +1331,6 @@
         $("scan-camera").focus();
       }
     };
-    scanner.value = globalThis.scanCamera.mode();
-    scanner.addEventListener("change", () => {
-      globalThis.scanCamera.setMode(scanner.value);
-      // A change while the camera is on starts it again with the other reader.
-      if (session) {
-        stopCamera();
-        $("scan-camera").click();
-      }
-    });
     const handle = (codes) => {
       const now = Date.now();
       for (const [k, t] of lastSeen) {
@@ -1380,7 +1370,6 @@
         return;
       }
       starting = true;
-      let restart = false;
       try {
         const s = await globalThis.scanCamera.open({
           video,
@@ -1408,26 +1397,18 @@
         session = s;
         $("scan-stage").hidden = false;
         $("scan-camera").hidden = true;
-        note.textContent = s.fellBack
-          ? "Enhanced scanner could not load, using Built-in"
-          : "Scanner: " + s.name;
-        note.hidden = false;
+        // Which reader reads: for the checks of the page only.
+        video.dataset.reader = s.name;
+        note.hidden = true;
         focusHint.hidden = !s.canFocus;
         $("scan-camera-stop").focus();
         s.run(handle);
-        // The choice changed while the camera started: start again with it.
-        restart = s.mode !== scanner.value;
       } catch (err) {
         stopCamera();
         note.textContent = "The camera did not start: " + String(err.message || err);
         note.hidden = false;
       } finally {
         starting = false;
-      }
-      if (restart) {
-        restart = false;
-        stopCamera();
-        $("scan-camera").click();
       }
     });
     // A hidden tab or a closed page must not keep the camera on.

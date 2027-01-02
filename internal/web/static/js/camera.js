@@ -3,37 +3,12 @@
 // a code means. A code is handed to onCode and goes nowhere else: it is not
 // stored, logged or sent.
 //
-// Two readers find the code. The built-in one is the BarcodeDetector of the
-// browser. The enhanced one is barcode-detector with zxing-wasm, loaded from
-// this site the first time it is used (see static/js/vendor/VENDOR.md).
+// Two readers find the code, and the page has no choice between them. The
+// built-in one is the BarcodeDetector of the browser, used when it reads QR
+// codes. Any other browser (Firefox, Safari) gets barcode-detector with
+// zxing-wasm, loaded from this site when the camera starts (see
+// static/js/vendor/VENDOR.md).
 (() => {
-  const KEY = "scan-scanner";
-  const MODES = ["auto", "builtin", "enhanced"];
-
-  const mode = () => {
-    try {
-      const v = localStorage.getItem(KEY);
-      return MODES.includes(v) ? v : "enhanced";
-    } catch {
-      return "enhanced";
-    }
-  };
-  // explicit is true when the person chose the reader: the default is not a choice.
-  const explicit = () => {
-    try {
-      return MODES.includes(localStorage.getItem(KEY));
-    } catch {
-      return false;
-    }
-  };
-  const setMode = (v) => {
-    try {
-      localStorage.setItem(KEY, v);
-    } catch {
-      // A browser without storage keeps the choice until the page closes.
-    }
-  };
-
   // A short reason for the person, from the error of the script or the wasm.
   const reasonOf = (err) => {
     const m = String((err && err.message) || err || "");
@@ -70,7 +45,7 @@
       const s = document.createElement("script");
       s.src = src;
       s.onload = resolve;
-      s.onerror = () => reject(new Error("The enhanced scanner did not load."));
+      s.onerror = () => reject(new Error("The script did not load."));
       document.head.append(s);
     });
   // The script and the wasm come from this site, never from a CDN: the
@@ -210,36 +185,23 @@
   };
 
   // open starts the camera and the reader. It returns a session with stop(),
-  // run(onCode), name (the reader in use), mode (the choice it was opened
-  // with), ended, canFocus. onEnded runs when the
+  // run(onCode), name (the reader in use), ended, canFocus. onEnded runs when the
   // camera ends by itself. It throws a message for the person when it cannot.
   const open = async ({ video, urls, onStatus, onEnded }) => {
-    const want = mode();
     let detector;
-    let fellBack = false;
-    if (want === "builtin" || (want === "auto" && (await hasBuiltin()))) {
-      if (!(await hasBuiltin())) {
-        throw new Error("This browser has no built-in QR reader. Choose Enhanced or Auto.");
-      }
+    if (await hasBuiltin()) {
       detector = builtinDetector();
     } else {
-      onStatus?.("Loading the enhanced scanner…");
+      onStatus?.("Loading the QR reader…");
       try {
         if (typeof WebAssembly === "undefined") {
           throw new Error("WebAssembly is off");
         }
         detector = enhancedDetector(await loadEnhanced(urls));
       } catch (err) {
-        // Enhanced needs the script and WebAssembly. Without them, the reader of
-        // the browser still works, so the default does not leave a person stuck.
-        if (!(await hasBuiltin())) {
-          throw new Error(`The enhanced scanner did not load (${reasonOf(err)}).`);
-        }
-        if (want === "enhanced" && explicit()) {
-          throw new Error(`The enhanced scanner did not load (${reasonOf(err)}). Choose Built-in.`);
-        }
-        detector = builtinDetector();
-        fellBack = true;
+        throw new Error(
+          `The QR reader did not load (${reasonOf(err)}). Type the code, or use a USB scanner.`,
+        );
       }
     }
 
@@ -299,8 +261,6 @@
 
     return {
       name: detector.name,
-      mode: want,
-      fellBack,
       canFocus,
       // ended is true when a track ended by itself, for example during the start.
       get ended() {
@@ -346,5 +306,5 @@
     };
   };
 
-  globalThis.scanCamera = { open, mode, setMode };
+  globalThis.scanCamera = { open };
 })();

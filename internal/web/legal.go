@@ -13,7 +13,7 @@ import (
 // key or new server data on any site (project-standards ADR 0012).
 var Legal = mustLegal(legal.Config{
 	Name:    LandingHost,
-	Changed: time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC),
+	Changed: time.Date(2027, time.January, 2, 0, 0, 0, 0, time.UTC),
 	Sites: []string{
 		"keyforge.cards", "Learn", "Decks", "Cards", "KeyFordle", "Chains", "Bingo",
 		"the Amasser page",
