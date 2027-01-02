@@ -151,6 +151,16 @@ func (c *checker) amasserImport() {
 		got,
 	)
 
+	c.expectSelectLook("the import separator", "#import-sep")
+	got = c.eval(
+		`(() => { const b = getComputedStyle(document.getElementById('import-file'), '::file-selector-button'); return [b.borderTopWidth, b.backgroundColor !== 'rgba(0, 0, 0, 0)'].join(' | '); })()`,
+	)
+	c.expect(
+		"the file input has the button of mk-file",
+		got != "" && !strings.HasPrefix(got, "0px | false"),
+		got,
+	)
+
 	// A file: the preview has the counts, the notice, five rows, and the start button works.
 	good := csvOf("", 7)
 	c.eval(pickFile(good))

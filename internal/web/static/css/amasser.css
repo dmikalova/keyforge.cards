@@ -179,8 +179,7 @@
   line-height: 1.45;
 }
 
-/* The log filters sit over the log. The select uses the theme roles, as
-   the other fields of the page do. */
+/* The log filters sit over the log. */
 .log-filters {
   align-items: center;
 }
@@ -189,16 +188,6 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.log-site select {
-  min-height: 32px;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--outline);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--on-surface);
-  font: inherit;
 }
 
 /* A hint after a list of choices starts a new group, so it needs space. */
@@ -494,7 +483,6 @@ html.amasser-syncing .amasser-glow {
 }
 
 #scan-app input[type="text"],
-#scan-app select,
 .layout,
 .clones input[type="text"] {
   min-height: 32px;
@@ -612,29 +600,6 @@ html.amasser-syncing .amasser-glow {
   max-height: 60vh;
   border-radius: 10px;
   background: var(--surface-container-lowest);
-}
-
-/* The X stops the camera: it turns to the error role on hover and on focus. */
-.scan-stop:hover,
-.scan-stop:focus-visible {
-  border-color: var(--error);
-  color: var(--error);
-}
-
-.scan-stop {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--outline);
-  border-radius: 50%;
-  background: var(--surface-container);
-  color: var(--on-surface);
-  cursor: pointer;
 }
 
 .scan-stack {
@@ -894,8 +859,7 @@ html.amasser-syncing .amasser-glow {
   color: var(--on-surface-variant);
 }
 
-.fld input,
-.fld select {
+.fld input {
   width: 100%;
   box-sizing: border-box;
 }

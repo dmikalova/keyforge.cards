@@ -440,6 +440,25 @@ func (c *checker) withScript(src string) bool {
 	return true
 }
 
+// expectSelectLook checks the computed style of a select of mklv-ui: the
+// arrow is there (two gradients, no native look) and the room for it is in
+// the padding at the end, not the start. A site rule that sets padding or
+// background on the select would show here.
+func (c *checker) expectSelectLook(what, selector string) {
+	got := c.eval(`(() => {
+		const s = document.querySelector('` + selector + `');
+		if (!s) return 'no select';
+		const c = getComputedStyle(s), px = (v) => parseFloat(v);
+		return [s.classList.contains('mk-select'), c.appearance, px(c.paddingInlineEnd) >= 32, px(c.paddingInlineEnd) > px(c.paddingInlineStart) + 12,
+			(c.backgroundImage.match(/linear-gradient/g) || []).length, px(c.minHeight) >= 36 || s.getBoundingClientRect().height >= 36].join(' | ');
+	})()`)
+	c.expect(
+		what+" has the padding and the arrow of mk-select",
+		got == "true | none | true | true | 2 | true",
+		got,
+	)
+}
+
 // dropScript removes the script of withScript.
 func (c *checker) dropScript() {
 	_ = chromedp.Run(c.ctx, chromedp.ActionFunc(func(ctx context.Context) error {
@@ -725,6 +744,8 @@ func amasserSync(c *checker) {
 			"20:53:20 INFO  an old line | 0",
 		got,
 	)
+
+	c.expectSelectLook("the site filter of the log", "#amasser-log-site")
 
 	// The filters change the view only: no settings message goes out.
 	got = c.eval(`new Promise(r => {

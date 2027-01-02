@@ -253,8 +253,8 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				</button>
 				<div id="scan-stage" class="scan-stage" hidden>
 					<video id="scan-video" class="scan-video" playsinline muted></video>
-					<button type="button" id="scan-camera-stop" class="scan-stop" aria-label="Stop the camera">
-						<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+					<button type="button" id="scan-camera-stop" class="mk-icon-btn mk-close mk-corner" aria-label="Stop the camera">
+						@icons.Close()
 					</button>
 				</div>
 			</div>
@@ -281,7 +281,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<label class="check"><input type="radio" name="scan-mode" value="refile"/> <span>Refile: give the deck a new slot</span></label>
 				<label class="check"><input type="checkbox" id="scan-file" checked/> <span>File away: give each deck a slot</span></label>
 				<label for="scan-box">Box</label>
-				<select id="scan-box"><option value="">Next free slot</option></select>
+				<select id="scan-box" class="mk-select"><option value="">Next free slot</option></select>
 				<label class="check"><input type="checkbox" id="scan-mute"/> <span>Mute the sound and the vibration</span></label>
 				<div id="amasser-scan-section" class="scan-layout" role="group" aria-labelledby="amasser-h-boxes" hidden>
 					<h4 id="amasser-h-boxes">Sort decks into locations</h4>
@@ -404,7 +404,7 @@ templ AmasserImport(s *layout.Site, p layout.Page) {
 						</div>
 						<div class="import-field">
 							<label for="import-sep">Between the label and the position</label>
-							<select id="import-sep">
+							<select id="import-sep" class="mk-select">
 								<option value="space">Space (A1 5)</option>
 								<option value="dash">Dash (A1-5)</option>
 								<option value="none">None (A15)</option>
@@ -498,7 +498,7 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 							<label class="check"><input type="checkbox" id="amasser-log-problems"/> <span>Errors and warnings only</span></label>
 							<label class="log-site">
 								<span>Site</span>
-								<select id="amasser-log-site">
+								<select id="amasser-log-site" class="mk-select">
 									<option value="">All sites</option>
 									<option value="mv">MV</option>
 									<option value="dok">DoK</option>
@@ -892,7 +892,7 @@ templ Account(s *layout.Site, p layout.Page) {
 							<input id="account-field-input" class="account-input" name="field" maxlength="32" autocomplete="off"/>
 							<span class="account-kind">
 								<label class="account-inline" for="account-field-kind">Kind</label>
-								<select id="account-field-kind" class="account-input account-select" name="kind">
+								<select id="account-field-kind" class="mk-select account-select" name="kind">
 									<option value="number">Number</option>
 									<option value="text">Text</option>
 								</select>
