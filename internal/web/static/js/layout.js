@@ -16,6 +16,7 @@
   const maxEntries = 1000;
   const maxAffix = 8;
   const maxSep = 3;
+  const maxPrefix = 16;
   const maxNum = 999999;
   const affixRe = /^[A-Z0-9._-]*$/;
   const idRe = /^([A-Z]{1,8})(\d{1,6})$/;
@@ -63,6 +64,8 @@
   // kindOf derives the kind of a primary index from its ends: both capital
   // letters is "letters", both whole numbers is "numbers", anything else is
   // null. A kind that the layout gives is kept (checkGroup tests it).
+  const isEmpty = (v) => v === undefined || v === null || v === "";
+
   const kindOf = (p) => {
     if (p.kind === "letters" || p.kind === "numbers") {
       return p.kind;
@@ -72,13 +75,28 @@
     }
     const letters = (v) => typeof v === "string" && /^[A-Z]+$/.test(v);
     const digits = (v) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v));
-    if (letters(p.from) && letters(p.to)) {
+    if (letters(p.from) && (isEmpty(p.to) || letters(p.to))) {
       return "letters";
     }
-    if (digits(p.from) && digits(p.to)) {
+    if (digits(p.from) && (isEmpty(p.to) || digits(p.to))) {
       return "numbers";
     }
     return null;
+  };
+
+  // nextTen is the end of a range without one: the next multiple of 10 above
+  // the start (4 gives 10, 32 gives 40, 156 gives 160).
+  const nextTen = (n) => (Math.floor(n / 10) + 1) * 10;
+
+  // defaultTo is the end that an empty "to" stands for, or "" when the start
+  // does not say: Z for letters (ZZ for a start of two letters), the next
+  // multiple of 10 for numbers.
+  const defaultTo = (from, kind) => {
+    const t = String(from === undefined || from === null ? "" : from).trim();
+    if (kind === "letters") {
+      return /^[A-Z]+$/.test(t) ? "Z".repeat(t.length) : "";
+    }
+    return /^\d+$/.test(t) ? String(nextTen(Number(t))) : "";
   };
 
   // withKind is the group with the kind of its primary index filled in.
@@ -93,11 +111,23 @@
     }
     const k = kindOf(g.primary);
     const num = (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
-    const p =
-      k === "numbers"
-        ? { ...g.primary, from: num(g.primary.from), to: num(g.primary.to) }
-        : g.primary;
-    return k === null ? g : { ...g, primary: { ...p, kind: k } };
+    let out = g;
+    if (k !== null) {
+      let p = g.primary;
+      if (k === "numbers") {
+        p = { ...p, from: num(p.from), to: num(p.to) };
+      }
+      if (isEmpty(p.to)) {
+        const d = defaultTo(p.from, k);
+        p = { ...p, to: k === "numbers" && d !== "" ? Number(d) : d };
+      }
+      out = { ...g, primary: { ...p, kind: k } };
+    }
+    const sec = g.secondary;
+    if (sec !== null && typeof sec === "object" && isEmpty(sec.to) && isInt(sec.from, 0, maxNum)) {
+      out = { ...out, secondary: { ...sec, to: nextTen(sec.from) } };
+    }
+    return out;
   };
 
   const primaryCount = (p) =>
@@ -107,12 +137,20 @@
     if (o === null || typeof o !== "object") {
       return "the group is not an object";
     }
-    for (const k of ["prefix", "suffix"]) {
-      const v = o[k];
-      if (v !== undefined && (typeof v !== "string" || v.length > maxAffix || !affixRe.test(v))) {
-        return `the ${k} is up to ${maxAffix} of A-Z 0-9 . _ -`;
-      }
+    // The prefix is any text, as typed. The suffix is only for a layout that has one.
+    if (
+      o.prefix !== undefined &&
+      (typeof o.prefix !== "string" || [...o.prefix].length > maxPrefix)
+    ) {
+      return `the prefix is up to ${maxPrefix} characters`;
     }
+    if (
+      o.suffix !== undefined &&
+      (typeof o.suffix !== "string" || o.suffix.length > maxAffix || !affixRe.test(o.suffix))
+    ) {
+      return `the suffix is up to ${maxAffix} of A-Z 0-9 . _ -`;
+    }
+    const n = withKind(o);
     if (o.sep !== undefined) {
       if (typeof o.sep !== "string" || o.sep.length > maxSep || !affixRe.test(o.sep)) {
         return `the separator is up to ${maxSep} of A-Z 0-9 . _ -`;
@@ -121,7 +159,7 @@
         return "a separator needs a secondary index";
       }
     }
-    const p = withKind(o).primary;
+    const p = n.primary;
     if (p === undefined || p === null || typeof p !== "object") {
       return "the group needs a primary index";
     }
@@ -146,7 +184,7 @@
     } else {
       return 'the primary index is "letters" or "numbers"';
     }
-    const s = o.secondary;
+    const s = n.secondary;
     if (s !== undefined) {
       if (s === null || typeof s !== "object") {
         return "the secondary index is a number range";
@@ -185,6 +223,8 @@
         const head = `${prefix}${primary}${secondary === null ? "" : `${g.sep || ""}${pad(secondary, secondaryPad)}`}`;
         out.push({
           id: `${head}${suffix}`,
+          primary,
+          secondary,
           head,
           tail: suffix,
           capacity: g.capacity,
@@ -260,7 +300,7 @@
       const made = expand(g, gi);
       const dup = made.find((b) => byId.has(b.id));
       if (dup !== undefined) {
-        err(line, `box ${dup.id} is already in the layout`);
+        err(line, `Group ${byId.get(dup.id).group + 1} and group ${line} overlap at ${dup.id}`);
         return;
       }
       const entries = Object.entries(g.perBox || {});
@@ -485,7 +525,55 @@
     return boxes.length === 1 ? `${n} · ${one(first)}` : `${n} · ${one(first)} · ${one(last)}`;
   };
 
+  // blockedCount is the number of blocked positions of a box.
+  const blockedCount = (b) => {
+    const ranges = [...b.blocked].sort((x, y) => x[0] - y[0]);
+    let n = 0;
+    let end = -1;
+    for (const [from, to] of ranges) {
+      const lo = Math.max(from, end + 1);
+      if (to >= lo) {
+        n += to - lo + 1;
+        end = to;
+      }
+    }
+    return n;
+  };
+
+  // boxSummary is the numbers of a layout and its boxes as a grid per group:
+  // the rows are the primary values, the cells the boxes of a row in order of
+  // the secondary index. The page shows the first two and the last two rows and
+  // columns of it.
+  const boxSummary = (boxes) => {
+    const groups = [];
+    let slots = 0;
+    for (const b of boxes) {
+      slots += b.capacity - blockedCount(b);
+      let g = groups[groups.length - 1];
+      if (g === undefined || g.index !== b.group) {
+        g = { index: b.group, rows: [] };
+        groups.push(g);
+      }
+      let r = g.rows[g.rows.length - 1];
+      if (r === undefined || r.label !== b.primary) {
+        r = { label: b.primary, cells: [] };
+        g.rows.push(r);
+      }
+      r.cells.push(b);
+    }
+    return { boxes: boxes.length, slots, groups };
+  };
+
+  // cellText is the box and its first and last free slot: "A1 (A100-A199)".
+  const cellText = (b) => {
+    const s = firstLast(b);
+    return s === null ? `${b.id} (full)` : `${b.id} (${s[0]}-${s[1]})`;
+  };
+
   globalThis.amasserLayout = {
+    boxSummary,
+    cellText,
+    defaultTo,
     parseLayout,
     compile,
     kindOf,

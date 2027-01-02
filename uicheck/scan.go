@@ -414,7 +414,7 @@ func (c *checker) amasserScan() {
 	c.expect(
 		"the scan page has the scan section first, the new texts and the options at the bottom",
 		got == "Scan decks,Location options,Clones without a deck | Type or use a USB scanner to register a deck code. | Scan with camera | "+
-			"Location options | Sort decks into locations | true | true | true | true | true | true | MV: ada, bob",
+			"Location options | Location builder | true | true | true | true | true | true | MV: ada, bob",
 		got,
 	)
 
@@ -868,7 +868,7 @@ func (c *checker) amasserScan() {
 		})`)
 		c.expect(
 			"a blank layout with File away on shows the hint, and File away off hides it",
-			got == "true | true | No box layout: scans are not filed. Set one under Sort decks into locations.",
+			got == "true | true | No box layout: scans are not filed. Set one under Location builder.",
 			got,
 		)
 		c.amasserGroups()
@@ -915,13 +915,13 @@ func (c *checker) amasserEditor() {
 	got = c.eval(`new Promise(r => {
 		document.getElementById('amasser-layout-convert').click();
 		setTimeout(() => r([document.querySelectorAll('#amasser-groups > li').length,
-			[...document.querySelectorAll('.group-summary')].map(p => p.textContent).join(';'),
+			[...document.querySelectorAll('.group-summary')].map(p => [...p.querySelectorAll('tr')].map(tr => [...tr.children].map(c => c.textContent).join(' ')).join(' / ')).join(';'),
 			window.amasserLayoutSaved.layout,
 			document.getElementById('amasser-layout').value.startsWith('{'),
 			getComputedStyle(document.getElementById('amasser-layout-form')).display !== 'none'].join(' | ')), 900);
 	})`)
 	c.expect("Convert to groups makes the groups of the text and saves the JSON",
-		got == "2 | 1 box · A1 A100 to A159;2 boxes · B1 B100 to B199 · B2 B200 to B299 | "+
+		got == "2 | A A1 (A100-A159);B B1 (B100-B199) B2 (B200-B299) | "+
 			`{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"A"},"secondary":{"from":1,"to":1},"capacity":60,"reserved":true},`+
 			`{"primary":{"kind":"letters","from":"B","to":"B"},"secondary":{"from":1,"to":2},"capacity":100}]} | true | true`, got)
 
@@ -953,7 +953,7 @@ const jsEditor = `
 	const row = (n) => document.querySelectorAll('#amasser-groups > li')[n - 1];
 	const f = (n, name) => row(n).querySelector('[data-f=' + name + ']');
 	const err = (n) => row(n).querySelector('.layout-errors').textContent;
-	const sum = () => [...document.querySelectorAll('.group-summary')].map(p => p.textContent);
+	const sum = () => [...document.querySelectorAll('.group-summary')].map(p => [...p.querySelectorAll('tr')].map(tr => [...tr.children].map(c => c.textContent).join(' ')).join(' / '));
 	const saved = () => window.amasserLayoutSaved.layout;
 	const want = '` + exampleJSON + `';
 `
@@ -978,9 +978,9 @@ func (c *checker) amasserGroups() {
 	})`)
 	c.expect(
 		"the example fills the groups of the real layout, previews them, saves the JSON, and the scan hint goes",
-		got == "2 boxes · A1 A100 to A159 · A2 A200 to A299;2 boxes · B3 B300 to B399 · B4 B400 to B499;"+
-			"5 boxes · C1 C100 to C199 · C5 C500 to C599;6 boxes · D1 D100 to D199 · D6 D600 to D699;"+
-			"6 boxes · E1 E100 to E199 · E6 E600 to E699 | "+exampleJSON+" | none | none | true",
+		got == "A A1 (A100-A159) A2 (A200-A299);B B3 (B300-B399) B4 (B400-B499);"+
+			"C C1 (C100-C199) C2 (C200-C299) … C4 (C400-C499) C5 (C500-C599);D D1 (D100-D199) D2 (D200-D299) … D5 (D500-D599) D6 (D600-D699);"+
+			"E E1 (E100-E199) E2 (E200-E299) … E5 (E500-E599) E6 (E600-E699) | "+exampleJSON+" | none | none | true",
 		got,
 	)
 	c.shot("scan-editor")
@@ -1000,7 +1000,7 @@ func (c *checker) amasserGroups() {
 	})`)
 	c.expect(
 		"a message shows next to its group, a bad layout is not saved, and the fix is",
-		got == "the capacity is a number from 1 to 10000 / true | box D1 is already in the layout | true | true | true",
+		got == "the capacity is a number from 1 to 10000 / true | Group 4 and group 5 overlap at D1 | true | true | true",
 		got,
 	)
 
@@ -1017,7 +1017,7 @@ func (c *checker) amasserGroups() {
 	})`)
 	c.expect(
 		"a blocked range shows its message next to the row, and is saved and left out of the preview",
-		got == "positions are from 0 to 59, and do not go down | true | 2 boxes · A1 A100 to A149 · A2 A200 to A299 | true",
+		got == "positions are from 0 to 59, and do not go down | true | A A1 (A100-A149) A2 (A200-A299) | true",
 		got,
 	)
 
@@ -1099,7 +1099,7 @@ func (c *checker) amasserGroups() {
 	c.expect(
 		"a group has a Separator field and no kind menu, the kind comes from the ends, the separator is checked and saved",
 		got == "true | 3 | true | the separator is up to 3 of A-Z 0-9 . _ - | the primary index is letters at both ends or numbers at both ends | false | true | true | "+
-			"a separator needs a secondary index | 2 boxes · B-3 B-300 to B-399 · B-4 B-400 to B-499 | true | false | 2 boxes · B3 B300 to B399 · B4 B400 to B499 | false",
+			"a separator needs a secondary index | B B-3 (B-300-B-399) B-4 (B-400-B-499) | true | false | B B3 (B300-B399) B4 (B400-B499) | false",
 		got,
 	)
 
@@ -1145,6 +1145,40 @@ func (c *checker) amasserGroups() {
 		got == "the layout is longer than 20000 characters | true | 0",
 		got,
 	)
+
+	// The location builder: any prefix as typed, no suffix field, empty ends with their defaults, a compact grid.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A'}, secondary: {from: 4}, capacity: 100, suffix: 'X'}, {primary: {from: 1, to: 10}, capacity: 10}]};
+		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
+		setTimeout(() => {
+			const a = row(1), out = [];
+			out.push(f(1, 'suffix') === null, f(1, 'prefix').value === ' 📦é ', f(1, 'to').placeholder, f(1, 'sto').placeholder, f(2, 'to').value);
+			set(f(1, 'prefix'), ' 📦ab ');
+			set(f(1, 'from'), '32'); out.push(f(1, 'to').placeholder);
+			set(f(1, 'from'), 'A');
+			set(f(1, 'sfrom'), '156'); out.push(f(1, 'sto').placeholder);
+			set(f(1, 'sfrom'), '4');
+			set(f(1, 'prefix'), 'é'.repeat(17));
+			out.push(err(1));
+			set(f(1, 'prefix'), ' 📦ab ');
+			setTimeout(() => {
+				const total = document.getElementById('amasser-layout-total').textContent;
+				const s1 = saved(), g1 = JSON.parse(s1).groups[0];
+				const grid = row(2).querySelector('.group-summary');
+				const rows = [...grid.querySelectorAll('tr')].map(tr => tr.firstElementChild.textContent);
+				const scroll = grid.querySelector('.grid-scroll');
+				out.push(total, g1.prefix === ' 📦ab ', g1.suffix, 'to' in g1.primary, 'to' in g1.secondary, rows.join(','),
+					scroll.getAttribute('role'), scroll.tabIndex, document.documentElement.scrollWidth <= window.innerWidth);
+				r(out.join(' | '));
+			}, 1000);
+		}, 900);
+	})`)
+	c.expect(
+		"the builder keeps a prefix as typed, has no suffix field but keeps one, shows the default ends, and previews a compact grid",
+		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | X | false | false | 1,2,…,9,10 | region | 0 | true",
+		got,
+	)
+	c.shot("scan-builder")
 }
 
 // amasserOldScan checks an Amasser with only the capability "scan": rows have

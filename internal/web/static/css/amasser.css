@@ -906,8 +906,58 @@ html.amasser-syncing .amasser-glow {
 }
 
 .advanced summary {
-  cursor: pointer;
   font-weight: 600;
+}
+
+.layout-total {
+  margin: 0.5rem 0;
+  font-weight: 600;
+}
+
+.layout-total:empty {
+  display: none;
+}
+
+/* The boxes of a group as a grid: a row for each primary value, a cell for
+   each box. It scrolls across when it is wider than the card. */
+.group-summary:empty {
+  display: none;
+}
+
+.grid-scroll {
+  margin-top: 0.5rem;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.box-grid {
+  border-collapse: separate;
+  border-spacing: 0.25rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.box-grid th,
+.box-grid td {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 6px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  text-align: start;
+  font-weight: 400;
+}
+
+.box-grid th {
+  color: var(--on-surface-variant);
+  font-weight: 600;
+}
+
+.box-grid .gap {
+  border-style: dashed;
+  background: transparent;
+  color: var(--on-surface-variant);
+  text-align: center;
 }
 
 /* The navigation of the Amasser pages: a tab bar on a narrow screen, a list

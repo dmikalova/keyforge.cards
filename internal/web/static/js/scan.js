@@ -169,14 +169,16 @@
         return /^[A-Z]+$/.test(t) ? "letters" : /^\d+$/.test(t) ? "numbers" : "";
       };
       const k = one(a);
-      return k !== "" && k === one(b) ? k : null;
+      // An empty end stands for the default end of the kind.
+      return k !== "" && (b.trim() === "" || k === one(b)) ? k : null;
     };
 
     const readGroup = (li) => {
       const q = (name) => li.querySelector(`[data-f="${name}"]`);
       const upper = (name) => q(name).value.trim().toUpperCase();
       const g = {};
-      const prefix = upper("prefix");
+      // The prefix is any text, exactly as typed.
+      const prefix = q("prefix").value;
       if (prefix) {
         g.prefix = prefix;
       }
@@ -184,19 +186,32 @@
       // The kind comes from the two ends: letters at both, or numbers at both.
       // Anything else has no kind, and the check says so next to the row.
       const kind = kindOfEnds(q("from").value, q("to").value);
+      const given = (name) => q(name).value.trim() !== "";
       if (kind === "letters") {
-        g.primary = { kind, from: upper("from"), to: upper("to") };
+        g.primary = { kind, from: upper("from") };
+        if (given("to")) {
+          g.primary.to = upper("to");
+        }
       } else if (kind === "numbers") {
-        g.primary = { kind, from: num(q("from").value), to: num(q("to").value) };
+        g.primary = { kind, from: num(q("from").value) };
+        if (given("to")) {
+          g.primary.to = num(q("to").value);
+        }
         const z = zeros("zeros");
         if (z !== undefined && z !== 0) {
           g.primary.leadingZeros = z;
         }
       } else {
-        g.primary = { from: upper("from"), to: upper("to") };
+        g.primary = { from: upper("from") };
+        if (given("to")) {
+          g.primary.to = upper("to");
+        }
       }
       if (q("second").checked) {
-        g.secondary = { from: num(q("sfrom").value), to: num(q("sto").value) };
+        g.secondary = { from: num(q("sfrom").value) };
+        if (given("sto")) {
+          g.secondary.to = num(q("sto").value);
+        }
         const z = zeros("szeros");
         if (z !== undefined && z !== 0) {
           g.secondary.leadingZeros = z;
@@ -206,9 +221,9 @@
       if (sep) {
         g.sep = sep;
       }
-      const suffix = upper("suffix");
-      if (suffix) {
-        g.suffix = suffix;
+      // The editor has no suffix field. A layout that has one keeps it.
+      if (li.dataset.suffix) {
+        g.suffix = li.dataset.suffix;
       }
       g.capacity = num(q("capacity").value);
       const perBox = {};
@@ -283,7 +298,7 @@
       const legend = el("h4", { className: "group-title", textContent: "Group" });
       legend.id = "lay" + ++uid;
       fs1.setAttribute("aria-labelledby", legend.id);
-      const prefix = text({ maxLength: 8, placeholder: "none" });
+      const prefix = text({ maxLength: 32, placeholder: "none", autocapitalize: "off" });
       const from = text({ maxLength: 8 });
       const to = text({ maxLength: 8 });
       const zeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
@@ -292,7 +307,6 @@
       const sfrom = text({ inputMode: "numeric", maxLength: 6 });
       const sto = text({ inputMode: "numeric", maxLength: 6 });
       const szeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
-      const suffix = text({ maxLength: 8, placeholder: "none" });
       const capacity = text({ inputMode: "numeric", maxLength: 5 });
       const reserved = el("input", { type: "checkbox" });
       for (const [name, input] of Object.entries({
@@ -305,7 +319,6 @@
         sfrom,
         sto,
         szeros,
-        suffix,
         capacity,
         reserved,
       })) {
@@ -326,7 +339,7 @@
       const errs = el("ul", { className: "layout-errors", role: "status" });
       errs.id = "lay" + ++uid;
       fs1.setAttribute("aria-describedby", errs.id);
-      const sum = el("p", { className: "hint group-summary" });
+      const sum = el("div", { className: "group-summary" });
       sum.dataset.part = "summary";
       fs1.append(
         legend,
@@ -338,7 +351,6 @@
           field("To", to, "narrow"),
           field("Leading zeros", zeros, "narrow zeros"),
           field("Separator", sep, "narrow"),
-          field("Suffix", suffix, "narrow"),
           field("Capacity", capacity, "narrow"),
         ),
         el(
@@ -385,11 +397,16 @@
         ),
       );
       const sync = () => {
-        fs1.querySelector(".zeros").hidden = kindOfEnds(from.value, to.value) !== "numbers";
+        const k = kindOfEnds(from.value, to.value);
+        fs1.querySelector(".zeros").hidden = k !== "numbers";
+        // An empty end shows the end that it stands for.
+        to.placeholder = (k && amasserLayout.defaultTo(from.value.trim().toUpperCase(), k)) || "";
+        sto.placeholder = amasserLayout.defaultTo(sfrom.value, "numbers");
         secondFields.hidden = !second.checked;
       };
       from.addEventListener("input", sync);
       to.addEventListener("input", sync);
+      sfrom.addEventListener("input", sync);
       second.addEventListener("change", sync);
       // Fill the row from a group of the spec.
       const p = g.primary || { kind: "letters" };
@@ -401,10 +418,10 @@
       if (g.secondary) {
         second.checked = true;
         sfrom.value = g.secondary.from;
-        sto.value = g.secondary.to;
+        sto.value = g.secondary.to === undefined ? "" : g.secondary.to;
         szeros.value = g.secondary.leadingZeros || "";
       }
-      suffix.value = g.suffix || "";
+      li.dataset.suffix = g.suffix || "";
       capacity.value = g.capacity === undefined ? "" : g.capacity;
       reserved.checked = g.reserved === true;
       for (const [id, cap] of Object.entries(g.perBox || {})) {
@@ -488,6 +505,43 @@
 
     // ---- checking and showing ----
 
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+    // The first two and the last two of a list; a gap mark between them.
+    const ends = (list) =>
+      list.length > 4 ? [...list.slice(0, 2), null, ...list.slice(-2)] : list;
+
+    // grid shows the boxes of a group as a table: a row for each primary value,
+    // a cell for each box of the row ("A1 (A100-A199)"). Only the first and the
+    // last two rows and columns show; the table scrolls across on a narrow screen.
+    const grid = (holder, boxes, n) => {
+      const g = amasserLayout.boxSummary(boxes).groups[0];
+      const gap = () => el("td", { className: "gap", textContent: "…" });
+      const body = el("tbody");
+      for (const row of ends(g.rows)) {
+        const tr = el("tr");
+        if (row === null) {
+          tr.append(el("th", { scope: "row", className: "gap", textContent: "…" }));
+          tr.append(...ends(g.rows[0].cells).map(() => gap()));
+        } else {
+          tr.append(el("th", { scope: "row", textContent: row.label }));
+          tr.append(
+            ...ends(row.cells).map((b) =>
+              b === null ? gap() : el("td", { textContent: amasserLayout.cellText(b) }),
+            ),
+          );
+        }
+        body.append(tr);
+      }
+      const wrap = el(
+        "div",
+        { className: "grid-scroll", role: "region", tabIndex: 0 },
+        el("table", { className: "box-grid" }, body),
+      );
+      wrap.setAttribute("aria-label", `Boxes of group ${n}`);
+      holder.replaceChildren(wrap);
+    };
+
     const messages = (errs, label) =>
       errs.map((e) =>
         el("li", { textContent: e.line ? label + " " + e.line + ": " + e.message : e.message }),
@@ -538,9 +592,9 @@
               }
             }
           }
-          sum.textContent = amasserLayout.summary(one.boxes);
+          grid(sum, one.boxes, i + 1);
         } else {
-          sum.textContent = "";
+          sum.replaceChildren();
         }
       });
       // A blocked range: the message is next to its row.
@@ -578,6 +632,13 @@
       );
       preview.hidden = true;
       preview.replaceChildren();
+      const total = $("amasser-layout-total");
+      if (whole && whole.boxes) {
+        const sm = amasserLayout.boxSummary(whole.boxes);
+        total.textContent = `${plural(sm.boxes, "box", "boxes")} - ${plural(sm.slots, "slot", "slots")}`;
+      } else {
+        total.textContent = "";
+      }
       if (spec.groups.length === 0 && !spec.blocked) {
         return "";
       }
