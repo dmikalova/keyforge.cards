@@ -763,6 +763,22 @@ func (c *checker) amasserCameraStall() {
 		got,
 	)
 
+	// A camera that another app holds rejects with AbortError (Firefox) without any cancel: the message shows.
+	c.open("/scan")
+	c.wait(800 * time.Millisecond)
+
+	got = c.eval(`new Promise(r => {
+		window.amasserGumAbort = true;
+		const tile = document.getElementById('scan-camera'), note = document.getElementById('scan-camera-note');
+		tile.click();
+		setTimeout(() => r([note.textContent, note.hidden, tile.classList.contains('busy')].join(' | ')), 600);
+	})`)
+	c.expect(
+		"a camera that fails with AbortError without a cancel shows the message",
+		got == "The camera did not start: Starting videoinput failed | false | false",
+		got,
+	)
+
 	// Cancel: a click on the tile while it loads ends the start, and the camera does not come up later.
 	c.open("/scan")
 	c.wait(800 * time.Millisecond)

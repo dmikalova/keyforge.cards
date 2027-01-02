@@ -41,7 +41,7 @@ const scanHandler = `
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if ((window.amasserSettingsFail || window.amasserSettingsFailOnce) && !d.request.settings) { window.amasserSettingsFailOnce = false; reply({error: 'boom'}); } else if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { (window.amasserSettingsSent ||= []).push(JSON.stringify(d.request.settings)); layout = {...layout, ...d.request.settings}; window.amasserLayoutSaved = layout; } const rp = () => reply(layout); if (d.request.settings && (window.amasserSaveDelays || []).length) setTimeout(rp, window.amasserSaveDelays.shift()); else rp(); } }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
-			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
+			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const tc = d.request.to || {}; if (tc.code !== undefined && (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(tc.code.trim()) || /\/(deck-details|decks)\//.test(tc.code))) { reply({error: 'This is not a deck code'}); return; } if (tc.deckId === undefined && tc.code === undefined) { reply({error: 'bad request'}); return; } const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
 			else if (t === 'SCAN_DISMISS_ALL') { window.amasserDismissAll = true; q = q.filter(i => i.status === 'queued' || i.status === 'working'); reply({ok: true}); push(); }
 				else if (t === 'SCAN_RETRY' || t === 'SCAN_RETRY_ALL' || t === 'SCAN_DISMISS') {
 				if (t === 'SCAN_DISMISS') q = q.filter(i => i.id !== d.request.id);
@@ -70,6 +70,7 @@ const scanNetSpy = `
 	Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: async (arg) => {
 		window.amasserGumArg = JSON.stringify(arg);
 		if (window.amasserDeny) throw new Error('Permission denied');
+		if (window.amasserGumAbort) throw new DOMException('Starting videoinput failed', 'AbortError');
 		window.amasserGum++;
 		if (window.amasserGumDelay) await new Promise(r => setTimeout(r, window.amasserGumDelay));
 		const cv = document.createElement('canvas');
@@ -898,6 +899,7 @@ func (c *checker) amasserScan() {
 	c.amasserKfcRemove()
 	c.amasserRowWords()
 	c.amasserCodeMask()
+	c.amasserCloneTarget()
 
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
@@ -1319,7 +1321,7 @@ func (c *checker) amasserCodeMask() {
 	})()`)
 	c.expect(
 		"the code field puts capitals and digits in XXXXX-XXXXX-XXXXX, keeps a clone's C-, leaves a link whole, and keeps the caret",
-		got == "ABCDE-FGH@9 | ABCDE-FGHIJ-KLMNO@17 | C-ABCDE-FG@10 | ABCDE@5 | https://www.keyforgegame.com/deck-details/abcde-fghij-klmno?x=1 | ABCDE-FGHIJ-KLMNO | "+
+		got == "ABCDE-FGH@9 | ABCDE-FGHIJ-KLMNOPQRST@22 | C-ABCDE-FG@10 | ABCDE@5 | https://www.keyforgegame.com/deck-details/abcde-fghij-klmno?x=1 | ABCDE-FGHIJ-KLMNO | "+
 			"https://www.keyforgegame.com/deck-details/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/ | C-ABCDE-FGHIJ-KLMNO | ABCXD-EFGHI-J@4 | ABCDF-GH@4 | ABCDE-GH@5",
 		got,
 	)
@@ -1370,6 +1372,26 @@ func (c *checker) amasserCodeMask() {
 		got,
 	)
 
+	// A deck ID typed key by key stays whole, a code with more than 15 characters is not cut, and HTTP inside a code is no link.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		window.amasserTexts = [];
+		const typeIn = (text) => { f.value = ''; f.focus(); for (const ch of text) { const p = f.selectionStart; f.value = f.value.slice(0, p) + ch; f.setSelectionRange(p + 1, p + 1); f.dispatchEvent(new InputEvent('input', {bubbles: true})); } return f.value; };
+		const uuid = '0123abcd-0123-4567-89ab-0123456789ab';
+		const out = [typeIn(uuid)];
+		document.getElementById('scan-add').click();
+		setTimeout(() => {
+			out.push(window.amasserTexts[0]);
+			out.push(typeIn('xhttpabcdefghij'), typeIn('abcdefghijklmnopq'), typeIn('abcde-fghij-klmno'));
+			r(out.join(' | '));
+		}, 300);
+	})`)
+	c.expect(
+		"a deck ID typed key by key stays whole and is sent as a deck link, a long code is kept in view, and HTTP inside a code is no link",
+		got == "0123ABCD-0123-4567-89AB-0123456789AB | https://www.keyforgegame.com/deck-details/0123abcd-0123-4567-89ab-0123456789ab | XHTTP-ABCDE-FGHIJ | ABCDE-FGHIJ-KLMNOPQ | ABCDE-FGHIJ-KLMNO",
+		got,
+	)
+
 	// A phone keyboard: beforeinput has the delete, keydown has none; an IME is left alone until it ends.
 	got = c.eval(`(() => {
 		const f = document.getElementById('scan-code');
@@ -1390,6 +1412,42 @@ func (c *checker) amasserCodeMask() {
 		got == "true | ABCDF-GH@4 | true | ABCDE-GH@5 | false | abcdefgh | ABCDE-FGH",
 		got,
 	)
+}
+
+// amasserCloneTarget checks what the original of a clone is sent as: a deck ID
+// (typed, or in a deck link) as deckId, and any other text as code. The fake
+// extension refuses a deck link in a code, as the engine does.
+func (c *checker) amasserCloneTarget() {
+	c.dropScript()
+
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+
+	got := c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code'), out = [];
+		const uuid = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+		const one = (text, n) => new Promise(ok => {
+			f.value = 'C-GGGGG-HHHHH-SSS' + n + 'Z';
+			document.getElementById('scan-add').click();
+			setTimeout(() => {
+				document.getElementById('scan-clone-code').value = text;
+				document.getElementById('scan-clone-link').click();
+				setTimeout(() => { out.push(JSON.stringify(window.amasserLinked.to)); ok(); }, 400);
+			}, 400);
+		});
+		one(uuid, 1).then(() => one('https://www.keyforgegame.com/deck-details/' + uuid.toUpperCase() + '/', 2))
+			.then(() => one('https://decksofkeyforge.com/decks/' + uuid, 3)).then(() => one('JJJJJ-KKKKK-LLLLL', 4)).then(() => r(out.join(' | ')));
+	})`)
+	c.expect(
+		"a deck ID, a deck link or a code for the original of a clone goes as deckId or as code, never as a link in code",
+		got == `{"deckId":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"} | {"deckId":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"} | `+
+			`{"deckId":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"} | {"code":"JJJJJ-KKKKK-LLLLL"}`,
+		got,
+	)
+
 }
 
 // amasserKfcRemove checks that Remove on a KF Cards card removes that account.

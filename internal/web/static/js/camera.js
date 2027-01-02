@@ -218,7 +218,7 @@
         await withLimit(loadEnhanced(urls), Number(urls.timeoutMs) || 15000, signal),
       );
     } catch (err) {
-      if (err && err.name === "AbortError") {
+      if (signal?.aborted) {
         throw err;
       }
       // A stalled download: the reader of the browser reads, if it can.

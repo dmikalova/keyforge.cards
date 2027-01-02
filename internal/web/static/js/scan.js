@@ -134,11 +134,37 @@
   // extension reads the link. A deck ID (a UUID) is sent as a deck link. A code
   // goes nowhere but the field and the request: it is never stored or logged.
   const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const isLink = (raw) => /[:/]|http/i.test(raw);
+  // A link has a scheme at its start or a slash.
+  const isLink = (raw) => /^\s*[a-z][a-z0-9+.-]*:|\//i.test(raw);
+  // The start of a deck ID (8, 4, 4, 4, 12 hex digits with hyphens): a scanner
+  // that types one key by key is not cut into a code.
+  const isUuidPrefix = (raw) => {
+    const parts = raw.split("-");
+    const max = [8, 4, 4, 4, 12];
+    return (
+      parts.length >= 2 &&
+      parts.length <= 5 &&
+      parts[0].length === 8 &&
+      parts.every((p, i) => p.length <= max[i] && /^[0-9a-f]*$/i.test(p))
+    );
+  };
+  // The first 8 hex digits were typed as a code, "0123A-BCD": the hyphen of the
+  // ID that follows them shows that it is an ID. Put the digits back together.
+  const unformatUuid = (raw) => {
+    const m = /^([0-9a-f]{5})-([0-9a-f]{3})-([0-9a-f-]*)$/i.exec(raw);
+    return m ? `${m[1]}${m[2]}-${m[3]}` : raw;
+  };
+  const alnumCount = (raw) => {
+    const t = raw.trim();
+    return (/^c-/i.test(t) ? t.slice(2) : t).replace(/[^A-Za-z0-9]/g, "").length;
+  };
+  // Text that the mask leaves as it is: a link, a deck ID, or more than a code has
+  // (15 letters and digits): it stays in view, so that the person sees the error.
+  const asIs = (raw) => isLink(raw) || isUuidPrefix(raw) || alnumCount(raw) > 15;
   const formatCode = (raw) => {
     const t = String(raw).trim();
-    if (isLink(t)) {
-      return String(raw);
+    if (asIs(t)) {
+      return isLink(t) ? String(raw) : String(raw).toUpperCase();
     }
     if (UUID_TEXT.test(t)) {
       return t.toUpperCase();
@@ -155,13 +181,28 @@
   // as the deck link that the extension reads.
   const codeToSend = (text) =>
     UUID_TEXT.test(text) ? `https://www.keyforgegame.com/deck-details/${text.toLowerCase()}` : text;
+  // cloneTarget is what CLONE_LINK gets for the original: a deck ID (typed, or in a
+  // deck link) goes as deckId, and any other text as code.
+  const cloneTarget = (text) => {
+    const m =
+      /(?:^|\/(?:deck-details|decks)\/)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f-])/i.exec(
+        text.trim(),
+      );
+    return m ? { deckId: m[1].toLowerCase() } : { code: text };
+  };
   const maskCode = (input) => {
     let composingNow = false;
     // apply puts raw in shape and the caret after the same count of characters.
-    const apply = (raw, caret) => {
-      if (isLink(raw)) {
-        if (input.value !== raw) {
-          input.value = raw;
+    const apply = (raw0, caret) => {
+      const raw = unformatUuid(raw0);
+      if (raw !== raw0) {
+        caret = raw.length;
+      }
+      if (asIs(raw)) {
+        const out = isLink(raw) ? raw : raw.toUpperCase();
+        if (input.value !== out) {
+          input.value = out;
+          input.setSelectionRange(Math.min(caret, out.length), Math.min(caret, out.length));
         }
         return;
       }
@@ -210,7 +251,7 @@
     // A phone keyboard sends no key to keydown (229): beforeinput has the same two cases.
     const over = (back) => {
       const s = input.selectionStart;
-      if (s === null || s !== input.selectionEnd || isLink(input.value)) {
+      if (s === null || s !== input.selectionEnd || asIs(input.value)) {
         return false;
       }
       const v = input.value;
@@ -1024,7 +1065,7 @@
             return;
           }
           code.value = "";
-          ask({ type: "CLONE_LINK", copyId: c.copyId, to: { code: text } }).then(() => {
+          ask({ type: "CLONE_LINK", copyId: c.copyId, to: cloneTarget(text) }).then(() => {
             // Remove only this row: the codes typed in the other rows stay.
             const row = code.closest("li");
             const next = row.nextElementSibling || row.previousElementSibling;
@@ -1792,7 +1833,7 @@
     $("scan-clone-skip").addEventListener("click", closeClone);
     $("scan-clone-link").addEventListener("click", () => {
       const target = cloneFor;
-      const text = codeToSend($("scan-clone-code").value.trim());
+      const text = $("scan-clone-code").value.trim();
       if (!text || !target || linkingFor === target) {
         return;
       }
@@ -1805,7 +1846,7 @@
           if (!list.some((c) => c.copyId === target.copyId)) {
             throw new Error("This clone is already linked or gone");
           }
-          return ask({ type: "CLONE_LINK", copyId: target.copyId, to: { code: text } });
+          return ask({ type: "CLONE_LINK", copyId: target.copyId, to: cloneTarget(text) });
         })
         .then(
           () => {
@@ -1954,8 +1995,12 @@
         $("scan-camera-stop").focus();
         s.run(handle);
       } catch (err) {
+        // Only a cancel by the person is quiet: a camera that another app holds
+        // also rejects with AbortError (Firefox), and that says why. Look before
+        // stopCamera, which aborts too.
+        const cancelled = abort.signal.aborted;
         stopCamera();
-        if (err && err.name === "AbortError") {
+        if (cancelled) {
           return;
         }
         note.textContent = "The camera did not start: " + String(err.message || err);
