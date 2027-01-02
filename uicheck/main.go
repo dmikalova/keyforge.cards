@@ -612,6 +612,7 @@ func (c *checker) amasserSettings() {
 	c.amasserScanner()
 	c.amasserMVTarget()
 	c.amasserEnhancedFallback()
+	c.amasserCameraStall()
 	c.amasserMVOrder()
 	c.amasserImport()
 	c.amasserRecord()

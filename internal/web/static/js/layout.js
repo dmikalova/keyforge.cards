@@ -146,11 +146,29 @@
       }
     }
     const sec = g.secondary;
-    if (sec !== null && typeof sec === "object" && isEmpty(sec.to) && Number.isInteger(sec.from)) {
-      out = { ...out, secondary: { ...sec, to: nextTen(sec.from) } };
+    if (sec !== null && typeof sec === "object" && isEmpty(sec.to)) {
+      if (sec.kind === "letters" && typeof sec.from === "string" && /^[A-Z]{1,8}$/.test(sec.from)) {
+        out = { ...out, secondary: { ...sec, to: "Z".repeat(sec.from.length) } };
+      } else if (sec.kind !== "letters" && Number.isInteger(sec.from)) {
+        out = { ...out, secondary: { ...sec, to: nextTen(sec.from) } };
+      }
     }
     return out;
   };
+
+  // withSecondaryKind: a secondary with a string start and no kind is a letter index.
+  const withSecondaryKind = (g) => {
+    const sec = g === null || typeof g !== "object" ? null : g.secondary;
+    if (sec === null || sec === undefined || typeof sec !== "object" || sec.kind !== undefined) {
+      return g;
+    }
+    return typeof sec.from === "string" && (typeof sec.to === "string" || isEmpty(sec.to))
+      ? { ...g, secondary: { ...sec, kind: "letters" } }
+      : g;
+  };
+
+  const secondaryCount = (x) =>
+    x.kind === "letters" ? letterNum(x.to) - letterNum(x.from) + 1 : x.to - x.from + 1;
 
   const primaryCount = (p) =>
     p.kind === "letters" ? letterNum(p.to) - letterNum(p.from) + 1 : p.to - p.from + 1;
@@ -205,13 +223,25 @@
     const s = o.secondary;
     if (s !== undefined) {
       if (s === null || typeof s !== "object") {
-        return "the secondary index is a number range";
+        return "the secondary index is a number range or a letter range";
       }
-      if (!isInt(s.from, 0, maxNum) || !isInt(s.to, 0, maxNum) || s.to < s.from) {
-        return `the secondary index is a range from 0 to ${maxNum} that does not go down`;
-      }
-      if (s.leadingZeros !== undefined && !isInt(s.leadingZeros, 0, 6)) {
-        return "leadingZeros is a width from 0 to 6";
+      if (s.kind === "letters") {
+        const ok = (x) => typeof x === "string" && /^[A-Z]{1,8}$/.test(x);
+        if (!ok(s.from) || !ok(s.to)) {
+          return "a letter index is 1 to 8 capital letters at both ends (A to CC is A..Z, AA..CC)";
+        }
+        if (letterNum(s.to) < letterNum(s.from)) {
+          return `the letter range ${s.from}-${s.to} goes down`;
+        }
+      } else if (s.kind !== undefined && s.kind !== "numbers") {
+        return 'the secondary index is "numbers" or "letters"';
+      } else {
+        if (!isInt(s.from, 0, maxNum) || !isInt(s.to, 0, maxNum) || s.to < s.from) {
+          return `the secondary index is a range from 0 to ${maxNum} that does not go down`;
+        }
+        if (s.leadingZeros !== undefined && !isInt(s.leadingZeros, 0, 6)) {
+          return "leadingZeros is a width from 0 to 6";
+        }
       }
     }
     if (!isInt(o.capacity, 1, maxCapacity)) {
@@ -230,12 +260,17 @@
       const primaryPad = p.kind === "numbers" ? p.leadingZeros || 0 : 0;
       const primary =
         p.kind === "letters" ? letterStr(letterNum(p.from) + i) : pad(primaryNum, primaryPad);
-      const from = g.secondary ? g.secondary.from : 0;
-      const to = g.secondary ? g.secondary.to : 0;
+      const sx = g.secondary;
+      const letters = sx !== undefined && sx.kind === "letters";
+      const from = sx === undefined ? 0 : letters ? letterNum(sx.from) : sx.from;
+      const to = sx === undefined ? 0 : letters ? letterNum(sx.to) : sx.to;
+      const sep = sx === undefined ? "" : g.sep || "";
       for (let sec = from; sec <= to; sec++) {
-        const secondary = g.secondary === undefined ? null : sec;
-        const secondaryPad = g.secondary ? g.secondary.leadingZeros || 0 : 0;
-        const head = `${prefix}${primary}${secondary === null ? "" : `${g.sep || ""}${pad(secondary, secondaryPad)}`}`;
+        const secondary = sx === undefined ? null : sec;
+        const secondaryPad = sx === undefined || letters ? 0 : sx.leadingZeros || 0;
+        const secondaryText =
+          secondary === null ? "" : letters ? letterStr(secondary) : pad(secondary, secondaryPad);
+        const head = `${prefix}${primary}${secondary === null ? "" : `${sep}${secondaryText}`}`;
         out.push({
           id: head,
           primary,
@@ -253,53 +288,58 @@
     return out;
   };
 
+  // span is where two index ranges of one kind meet, and how to write a place.
+  const span = (a, b) => {
+    const la = a.kind === "letters";
+    if (la !== (b.kind === "letters")) {
+      return null;
+    }
+    let lo;
+    let hi;
+    let name;
+    if (la) {
+      lo = Math.max(letterNum(a.from), letterNum(b.from));
+      hi = Math.min(letterNum(a.to), letterNum(b.to));
+      name = letterStr;
+    } else {
+      if ((a.leadingZeros || 0) !== (b.leadingZeros || 0)) {
+        return null;
+      }
+      const w = a.leadingZeros || 0;
+      lo = Math.max(a.from, b.from);
+      hi = Math.min(a.to, b.to);
+      name = (n) => pad(n, w);
+    }
+    return hi < lo ? null : { lo, hi, name };
+  };
+
   // overlap tells if two groups make the same boxes (same prefix, separator,
   // and ranges that meet). It returns where, such as "A1-A5".
   const overlap = (a, b) => {
     const same =
       fold(a.prefix || "") === fold(b.prefix || "") &&
       (a.secondary === undefined) === (b.secondary === undefined) &&
-      (a.secondary === undefined || (a.sep || "") === (b.sep || "")) &&
-      a.primary.kind === b.primary.kind &&
-      ((a.secondary && a.secondary.leadingZeros) || 0) ===
-        ((b.secondary && b.secondary.leadingZeros) || 0);
+      (a.secondary === undefined || fold(a.sep || "") === fold(b.sep || ""));
     if (!same) {
       return null;
     }
-    let lo;
-    let hi;
-    let name;
-    if (a.primary.kind === "letters") {
-      lo = Math.max(letterNum(a.primary.from), letterNum(b.primary.from));
-      hi = Math.min(letterNum(a.primary.to), letterNum(b.primary.to));
-      name = (n) => letterStr(n);
-    } else {
-      if ((a.primary.leadingZeros || 0) !== (b.primary.leadingZeros || 0)) {
-        return null;
-      }
-      const w = a.primary.leadingZeros || 0;
-      lo = Math.max(a.primary.from, b.primary.from);
-      hi = Math.min(a.primary.to, b.primary.to);
-      name = (n) => pad(n, w);
-    }
-    if (hi < lo) {
+    const p = span(a.primary, b.primary);
+    if (p === null) {
       return null;
     }
     const prefix = a.prefix || "";
     const join = (x, y) => (x === y ? x : `${x}-${y}`);
     if (a.secondary === undefined) {
-      return join(`${prefix}${name(lo)}`, `${prefix}${name(hi)}`);
+      return join(`${prefix}${p.name(p.lo)}`, `${prefix}${p.name(p.hi)}`);
     }
-    const slo = Math.max(a.secondary.from, b.secondary.from);
-    const shi = Math.min(a.secondary.to, b.secondary.to);
-    if (shi < slo) {
+    const q = span(a.secondary, b.secondary);
+    if (q === null) {
       return null;
     }
-    const w = a.secondary.leadingZeros || 0;
     const sep = a.sep || "";
     return join(
-      `${prefix}${name(lo)}${sep}${pad(slo, w)}`,
-      `${prefix}${name(hi)}${sep}${pad(shi, w)}`,
+      `${prefix}${p.name(p.lo)}${sep}${q.name(q.lo)}`,
+      `${prefix}${p.name(p.hi)}${sep}${q.name(q.hi)}`,
     );
   };
 
@@ -357,13 +397,13 @@
     const byId = new Map();
     spec.groups.forEach((raw, gi) => {
       const line = gi + 1;
-      const g = normalize(withKind(raw));
+      const g = normalize(withSecondaryKind(withKind(raw)));
       const bad = checkGroup(g);
       if (bad !== null) {
         err(line, bad);
         return;
       }
-      const sec = g.secondary === undefined ? 1 : g.secondary.to - g.secondary.from + 1;
+      const sec = g.secondary === undefined ? 1 : secondaryCount(g.secondary);
       if (boxes.length + primaryCount(g.primary) * sec > maxBoxes) {
         err(line, `the layout has more than ${maxBoxes} boxes`);
         return;
@@ -437,7 +477,10 @@
             break;
           }
           if (hit) {
-            err(b.group + 1, `box ${b.id} and box ${x.id} would have the same slot names`);
+            err(
+              b.group + 1,
+              `box ${b.id} and box ${x.id} would have the same slot names: turn on padding or change the capacity`,
+            );
             break;
           }
         }

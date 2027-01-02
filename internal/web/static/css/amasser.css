@@ -678,8 +678,21 @@ html.amasser-syncing .amasser-glow {
   visibility: hidden;
 }
 
-.scan-tile-busy {
+.scan-tile-busy,
+.scan-tile-cancel {
   visibility: hidden;
+}
+
+.scan-tile-cancel {
+  position: absolute;
+  inset: auto 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  text-align: center;
+}
+
+.scan-tile.busy .scan-tile-cancel {
+  visibility: visible;
 }
 
 .scan-tile.busy .scan-spin.big,

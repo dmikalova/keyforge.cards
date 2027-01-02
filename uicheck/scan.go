@@ -1146,6 +1146,22 @@ func (c *checker) amasserGroups() {
 		got,
 	)
 
+	// An Amasser without the Archivist takes numbers for the secondary index.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		f(1, 'second').click();
+		commit(f(1, 'sfrom'), 'a'); commit(f(1, 'sto'), 'c');
+		setTimeout(() => {
+			const a = err(1);
+			f(1, 'second').click();
+			setTimeout(() => r([a, err(1) === ''].join(' | ')), 900);
+		}, 500);
+	})`)
+	c.expect(
+		"without the Archivist a letter secondary index is refused with a message",
+		got == "this Amasser takes numbers for the secondary index | true",
+		got,
+	)
+
 	// An Amasser without the Archivist takes a short prefix of A-Z 0-9 . _ - and explicit ends.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
 		const out = [f(1, 'prefix').maxLength, !!row(1).querySelector('.hint'), f(1, 'pad') === null];
@@ -1302,9 +1318,9 @@ func (c *checker) amasserCodeMask() {
 		return out.join(' | ');
 	})()`)
 	c.expect(
-		"the code field puts capitals and digits in XXXXX-XXXXX-XXXXX, keeps a clone's C-, takes a link's last segment, and keeps the caret",
-		got == "ABCDE-FGH@9 | ABCDE-FGHIJ-KLMNO@17 | C-ABCDE-FG@10 | ABCDE@5 | ABCDE-FGHIJ-KLMNO | ABCDE-FGHIJ-KLMNO | "+
-			"0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D | C-ABCDE-FGHIJ-KLMNO | ABCXD-EFGHI-J@4 | ABCDF-GH@4 | ABCDE-GH@5",
+		"the code field puts capitals and digits in XXXXX-XXXXX-XXXXX, keeps a clone's C-, leaves a link whole, and keeps the caret",
+		got == "ABCDE-FGH@9 | ABCDE-FGHIJ-KLMNO@17 | C-ABCDE-FG@10 | ABCDE@5 | https://www.keyforgegame.com/deck-details/abcde-fghij-klmno?x=1 | ABCDE-FGHIJ-KLMNO | "+
+			"https://www.keyforgegame.com/deck-details/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/ | C-ABCDE-FGHIJ-KLMNO | ABCXD-EFGHI-J@4 | ABCDF-GH@4 | ABCDE-GH@5",
 		got,
 	)
 
@@ -1324,6 +1340,54 @@ func (c *checker) amasserCodeMask() {
 	c.expect(
 		"Enter sends the formatted code, the field empties, the clone field has the mask, and nothing is stored",
 		got == "ABCDE-FGHIJ-KLMNO | true | C-ABCDE | false",
+		got,
+	)
+
+	// A scanner that types a link key by key gets the link, not a code made of its letters; a bare deck ID goes as a deck link.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		window.amasserTexts = [];
+		const typeIn = (text) => { f.value = ''; f.focus(); for (const ch of text) { const p = f.selectionStart; f.value = f.value.slice(0, p) + ch; f.setSelectionRange(p + 1, p + 1); f.dispatchEvent(new InputEvent('input', {bubbles: true})); } };
+		const url = 'https://www.keyforgegame.com/qr/ABCDE-FGHIJ-KLMNO';
+		typeIn(url);
+		const typed = f.value;
+		document.getElementById('scan-add').click();
+		setTimeout(() => {
+			f.value = ''; const dt = new DataTransfer(); dt.setData('text', '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'); f.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}));
+			const uuid = f.value;
+			document.getElementById('scan-add').click();
+			setTimeout(() => {
+				const k = document.getElementById('scan-clone-code');
+				k.value = ''; for (const ch of 'http://x.test/C-ABCDE-FGHIJ-KLMNO') { k.value += ch; k.setSelectionRange(k.value.length, k.value.length); k.dispatchEvent(new InputEvent('input', {bubbles: true})); }
+				r([typed.toUpperCase() === url.toUpperCase() && typed.toUpperCase().startsWith('HTTPS:'), window.amasserTexts[0].toUpperCase() === url.toUpperCase(), uuid, window.amasserTexts[1],
+					k.value.toUpperCase() === 'HTTP://X.TEST/C-ABCDE-FGHIJ-KLMNO'].join(' | '));
+			}, 300);
+		}, 300);
+	})`)
+	c.expect(
+		"a link typed key by key is sent as it is, a pasted deck ID is sent as a deck link, and the clone field leaves a link alone",
+		got == "true | true | 0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D | https://www.keyforgegame.com/deck-details/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d | true",
+		got,
+	)
+
+	// A phone keyboard: beforeinput has the delete, keydown has none; an IME is left alone until it ends.
+	got = c.eval(`(() => {
+		const f = document.getElementById('scan-code');
+		const del = (type) => { const e = new InputEvent('beforeinput', {inputType: type, bubbles: true, cancelable: true}); f.dispatchEvent(e); return e.defaultPrevented; };
+		const out = [];
+		f.value = 'ABCDE-FGH'; f.setSelectionRange(6, 6); out.push(del('deleteContentBackward'), f.value + '@' + f.selectionStart);
+		f.value = 'ABCDE-FGH'; f.setSelectionRange(5, 5); out.push(del('deleteContentForward'), f.value + '@' + f.selectionStart);
+		f.value = 'ABCDE-FGH'; f.setSelectionRange(3, 3); out.push(del('deleteContentBackward'));
+		f.value = ''; f.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+		f.value = 'abcdefgh'; f.setSelectionRange(8, 8); f.dispatchEvent(new InputEvent('input', {bubbles: true, isComposing: true}));
+		out.push(f.value);
+		f.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true}));
+		out.push(f.value);
+		return out.join(' | ');
+	})()`)
+	c.expect(
+		"Backspace and Delete over a hyphen work from beforeinput, and an IME composition is formatted when it ends",
+		got == "true | ABCDF-GH@4 | true | ABCDE-GH@5 | false | abcdefgh | ABCDE-FGH",
 		got,
 	)
 }
@@ -1969,8 +2033,8 @@ func (c *checker) amasserBuilder() {
 	})`)
 	c.expect(
 		"the builder keeps a prefix as typed, has no suffix field, shows the default ends, and lists the first two and the last box",
-		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | false | false | true | "+
-			"Box  📦ab A400 -  📦ab A499 / Box  📦ab A500 -  📦ab A599 / … / Box  📦ab Z1000 -  📦ab Z1099 | Box 10 - 19 / Box 20 - 29 / … / Box 100 - 109 | true",
+		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | false | false |  | "+
+			"Box  📦ab A400 -  📦ab A499 / Box  📦ab A500 -  📦ab A599 / … / Box  📦ab Z1000 -  📦ab Z1099 | Box 100 - 109 / Box 200 - 209 / … / Box 1000 - 1009 | true",
 		got,
 	)
 	c.shot("scan-builder")
@@ -2060,6 +2124,56 @@ func (c *checker) amasserBuilder() {
 	c.expect(
 		"a layout with capacities per box, reserved ranges and leading zeros keeps them when a group is edited",
 		got == `true | 120 | false | {"A01":60} | 2 | [{"box":"B02","from":90,"to":99}] | true`,
+		got,
+	)
+
+	// A group stored without pad keeps no pad when a field is left, and its preview does not change.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		set(document.getElementById('amasser-layout'), JSON.stringify({v: 2, groups: [{primary: {from: 'A', to: 'B'}, capacity: 10}]}));
+		setTimeout(() => {
+			const before = [sum()[0], f(1, 'pad').checked, row(1).querySelector('.hint:not([hidden])') !== null];
+			commit(f(1, 'capacity'), '10');
+			row(1).dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
+			document.getElementById('amasser-layout-form').dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
+			setTimeout(() => {
+				const kept = saved();
+				out = [...before, sum()[0], kept.includes('pad'), saved() === kept];
+				f(1, 'pad').click();
+				setTimeout(() => {
+					out.push(saved().includes('"pad":false'), sum()[0], [...row(1).querySelectorAll('.hint')].every(h => h.hidden));
+					r(out.join(' | '));
+				}, 900);
+			}, 900);
+		}, 900);
+		var out;
+	})`)
+	c.expect(
+		"a group stored without pad stays without it when a field is left, its preview is the old one, and a change of the box writes pad",
+		got == "Box A00 - A09 / Box B00 - B09 | true | true | Box A00 - A09 / Box B00 - B09 | false | true | true | Box A0 - A9 / Box B0 - B9 | true",
+		got,
+	)
+
+	// The secondary index can be letters, from its two ends like the primary: A to B with AA to... C makes AA..BC.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		set(document.getElementById('amasser-layout'), JSON.stringify({v: 2, groups: [{primary: {from: 'A', to: 'B'}, capacity: 10}]}));
+		setTimeout(() => {
+			f(1, 'second').click();
+			commit(f(1, 'sfrom'), 'a'); commit(f(1, 'sto'), 'c');
+			setTimeout(() => {
+				const out = [err(1) === '', f(1, 'sfrom').value, f(1, 'sto').value, document.getElementById('amasser-layout-total').textContent, sum()[0],
+					saved().includes('"secondary":{"kind":"letters","from":"A","to":"C"}')];
+				commit(f(1, 'sto'), '');
+				setTimeout(() => {
+					out.push(f(1, 'sto').placeholder, saved().includes('"to":"Z"'));
+					commit(f(1, 'sfrom'), 'a1');
+					setTimeout(() => { out.push(err(1)); r(out.join(' | ')); }, 400);
+				}, 400);
+			}, 900);
+		}, 900);
+	})`)
+	c.expect(
+		"the secondary index is letters when both ends are letters, with the end of its own default, and a mix is refused",
+		got == "true | A | C | 6 boxes - 60 slots | Box AA00 - AA09 / Box AB00 - AB09 / … / Box BC00 - BC09 | true | Z | false | the secondary index is \"numbers\" or \"letters\"",
 		got,
 	)
 
@@ -2220,7 +2334,7 @@ func (c *checker) amasserReviewFixes() {
 	c.expect(
 		"numeric strings are refused as in the engine, a 16-character prefix with an invisible mark is fine, and slot names that differ only in case collide",
 		got == "a letter index is 1 to 8 capital letters | a number index is a range from 0 to 999999 that does not go down | "+
-			"the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | ok | box X10 and box x1 would have the same slot names",
+			"the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | ok | box X10 and box x1 would have the same slot names: turn on padding or change the capacity",
 		got,
 	)
 }

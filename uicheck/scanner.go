@@ -713,3 +713,76 @@ func (c *checker) amasserRecord() {
 
 	c.dropScript()
 }
+
+// amasserCameraStall checks a reader download that stalls: the camera falls
+// back to the reader of the browser, or says so and can be tried again, and a
+// click on the tile while it loads cancels the start.
+func (c *checker) amasserCameraStall() {
+	c.dropScript()
+
+	if !c.withScript(fakeScan()) {
+		return
+	}
+
+	// The script of the reader never loads (no request, no answer).
+	const stall = `Object.defineProperty(HTMLScriptElement.prototype, 'src', {configurable: true, set(v) {}, get() { return ''; }});
+		document.getElementById('scan-app').dataset.zxingTimeout = '`
+
+	run := func(setup, ms string) string {
+		c.open("/scan")
+		c.wait(800 * time.Millisecond)
+
+		return c.eval(`new Promise(r => {
+			` + stall + ms + `';
+			` + setup + `
+			const note = document.getElementById('scan-camera-note'), video = document.getElementById('scan-video'), tile = document.getElementById('scan-camera');
+			tile.click();
+			const t0 = Date.now();
+			const wait = () => {
+				if (!document.getElementById('scan-stage').hidden || note.textContent.startsWith('The camera') || Date.now() - t0 > 6000) {
+					setTimeout(() => r([video.dataset.reader || '-', note.textContent, tile.classList.contains('busy'), tile.getAttribute('aria-busy')].join(' | ')), 200);
+				} else setTimeout(wait, 100);
+			};
+			wait();
+		})`)
+	}
+
+	var got string
+
+	got = run(``, "300")
+	c.expect(
+		"when the download of the reader stalls, the reader of the browser reads",
+		got == "built-in |  | false | ",
+		got,
+	)
+
+	got = run(`delete window.BarcodeDetector;`, "300")
+	c.expect(
+		"without a reader in the browser a stalled download says so, and the tile is free to try again",
+		got == "- | The camera did not start: The QR reader did not load (the download was too slow). Type the code, or use a USB scanner. | false | ",
+		got,
+	)
+
+	// Cancel: a click on the tile while it loads ends the start, and the camera does not come up later.
+	c.open("/scan")
+	c.wait(800 * time.Millisecond)
+
+	got = c.eval(`new Promise(r => {
+		` + stall + `20000';
+		const tile = document.getElementById('scan-camera'), note = document.getElementById('scan-camera-note');
+		tile.click();
+		const busy = tile.classList.contains('busy');
+		setTimeout(() => {
+			const cancel = getComputedStyle(tile.querySelector('.scan-tile-cancel')).visibility;
+			tile.click();
+			setTimeout(() => r([busy, cancel, tile.classList.contains('busy'), document.getElementById('scan-stage').hidden, note.hidden, (window.amasserTracks || []).length].join(' | ')), 600);
+		}, 300);
+	})`)
+	c.expect(
+		"a click on the tile while the camera loads cancels the start, with no camera and no message",
+		got == "true | visible | false | true | true | 0",
+		got,
+	)
+
+	c.dropScript()
+}

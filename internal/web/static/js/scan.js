@@ -129,11 +129,17 @@
   // A deck code is XXXXX-XXXXX-XXXXX, and a clone's is C-XXXXX-XXXXX-XXXXX. The
   // field puts what is typed or pasted in that shape as it goes: capitals and
   // digits only, a hyphen after each 5, and the caret stays after the same
-  // character. A deck ID (a UUID) is left as it is. A code goes nowhere but the
-  // field and the request: it is never stored or logged.
+  // character. A link (a text with : or / or http) is left as it is: a USB scanner
+  // that types one key by key must not get a code made of its letters, and the
+  // extension reads the link. A deck ID (a UUID) is sent as a deck link. A code
+  // goes nowhere but the field and the request: it is never stored or logged.
   const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const isLink = (raw) => /[:/]|http/i.test(raw);
   const formatCode = (raw) => {
     const t = String(raw).trim();
+    if (isLink(t)) {
+      return String(raw);
+    }
     if (UUID_TEXT.test(t)) {
       return t.toUpperCase();
     }
@@ -145,26 +151,26 @@
     const groups = chars.match(/.{1,5}/g) || [];
     return (clone ? "C-" : "") + groups.join("-");
   };
-  // A pasted link gives its last path segment, as the QR reader of the Master Vault does.
-  const codeOfPaste = (text) => {
-    const t = String(text).trim();
-    if (!t.includes("/")) {
-      return t;
-    }
-    const path = t.split(/[?#]/)[0].split("/").filter(Boolean);
-    return path.length > 0 ? path[path.length - 1] : "";
-  };
+  // codeToSend is what the extension gets: the text of the field, a bare deck ID
+  // as the deck link that the extension reads.
+  const codeToSend = (text) =>
+    UUID_TEXT.test(text) ? `https://www.keyforgegame.com/deck-details/${text.toLowerCase()}` : text;
   const maskCode = (input) => {
+    let composingNow = false;
     // apply puts raw in shape and the caret after the same count of characters.
     const apply = (raw, caret) => {
+      if (isLink(raw)) {
+        if (input.value !== raw) {
+          input.value = raw;
+        }
+        return;
+      }
       const before = formatCode(raw.slice(0, caret));
       const out = formatCode(raw);
       // The caret goes after as many letters and digits as were before it.
       const n = before.replace(/[^A-Z0-9]/g, "").length - (/^C-/.test(before) ? 1 : 0);
-      let at = 0;
+      let at = /^C-/.test(out) ? 2 : 0;
       let seen = 0;
-      const lead = /^C-/.test(out) ? 2 : 0;
-      at = lead;
       while (at < out.length && seen < n) {
         if (out[at] !== "-") {
           seen++;
@@ -174,33 +180,66 @@
       input.value = out;
       input.setSelectionRange(at, at);
     };
-    input.addEventListener("input", () =>
-      apply(input.value, input.selectionStart ?? input.value.length),
-    );
+    const now = () => apply(input.value, input.selectionStart ?? input.value.length);
+    input.addEventListener("input", (e) => {
+      // A composition (an IME) is not touched until it ends.
+      if (composingNow || e.isComposing) {
+        return;
+      }
+      now();
+    });
+    input.addEventListener("compositionstart", () => {
+      composingNow = true;
+    });
+    input.addEventListener("compositionend", () => {
+      composingNow = false;
+      now();
+    });
     input.addEventListener("paste", (e) => {
       const text = e.clipboardData && e.clipboardData.getData("text");
       if (typeof text !== "string") {
         return;
       }
+      // The whole text goes in: a link is read by the extension as it is.
       e.preventDefault();
       const s = input.selectionStart ?? input.value.length;
       const end = input.selectionEnd ?? s;
-      const seg = codeOfPaste(text);
-      apply(input.value.slice(0, s) + seg + input.value.slice(end), s + seg.length);
+      apply(input.value.slice(0, s) + text.trim() + input.value.slice(end), s + text.trim().length);
     });
     // Backspace over a hyphen takes the letter before it; Delete the one after it.
-    input.addEventListener("keydown", (e) => {
+    // A phone keyboard sends no key to keydown (229): beforeinput has the same two cases.
+    const over = (back) => {
       const s = input.selectionStart;
-      if (s === null || s !== input.selectionEnd || e.isComposing) {
-        return;
+      if (s === null || s !== input.selectionEnd || isLink(input.value)) {
+        return false;
       }
       const v = input.value;
-      if (e.key === "Backspace" && s >= 2 && v[s - 1] === "-") {
-        e.preventDefault();
+      if (back && s >= 2 && v[s - 1] === "-") {
         apply(v.slice(0, s - 2) + v.slice(s), s - 2);
-      } else if (e.key === "Delete" && v[s] === "-" && s + 2 <= v.length) {
-        e.preventDefault();
+        return true;
+      }
+      if (!back && v[s] === "-" && s + 2 <= v.length) {
         apply(v.slice(0, s + 1) + v.slice(s + 2), s + 1);
+        return true;
+      }
+      return false;
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.isComposing || (e.key !== "Backspace" && e.key !== "Delete")) {
+        return;
+      }
+      if (over(e.key === "Backspace")) {
+        e.preventDefault();
+      }
+    });
+    input.addEventListener("beforeinput", (e) => {
+      if (e.isComposing || composingNow) {
+        return;
+      }
+      if (e.inputType === "deleteContentBackward" || e.inputType === "deleteContentForward") {
+        if (over(e.inputType === "deleteContentBackward")) {
+          e.preventDefault();
+        }
       }
     });
   };
@@ -315,14 +354,30 @@
         }
       }
       if (q("second").checked) {
-        g.secondary = { from: num(q("sfrom").value) };
-        if (given("sto")) {
-          g.secondary.to = num(q("sto").value);
-        } else if (!archivist() && Number.isInteger(g.secondary.from)) {
-          g.secondary.to = Number(amasserLayout.defaultTo(g.secondary.from, "numbers"));
-        }
-        if (kept.secondaryZeros) {
-          g.secondary.leadingZeros = kept.secondaryZeros;
+        // Like the primary index, the kind comes from the two ends: letters or numbers.
+        const sk = kindOfEnds(q("sfrom").value, q("sto").value);
+        if (sk === "letters") {
+          g.secondary = { kind: sk, from: upper("sfrom") };
+          if (given("sto")) {
+            g.secondary.to = upper("sto");
+          } else if (!archivist()) {
+            g.secondary.to = amasserLayout.defaultTo(g.secondary.from, "letters");
+          }
+        } else if (sk === "numbers") {
+          g.secondary = { from: num(q("sfrom").value) };
+          if (given("sto")) {
+            g.secondary.to = num(q("sto").value);
+          } else if (!archivist() && Number.isInteger(g.secondary.from)) {
+            g.secondary.to = Number(amasserLayout.defaultTo(g.secondary.from, "numbers"));
+          }
+          if (kept.secondaryZeros) {
+            g.secondary.leadingZeros = kept.secondaryZeros;
+          }
+        } else {
+          g.secondary = { kind: "", from: upper("sfrom") };
+          if (given("sto")) {
+            g.secondary.to = upper("sto");
+          }
         }
         // The separator is any text, exactly as typed.
         const sep = archivist()
@@ -336,7 +391,9 @@
       if (kept.perBox) {
         g.perBox = kept.perBox;
       }
-      if (archivist()) {
+      // A group stored without pad stays without it until the box is changed:
+      // the engine reads it by the old rule, and a new key would rename the slots.
+      if (archivist() && (kept.pad !== undefined || li._padTouched)) {
         g.pad = q("pad").checked;
       }
       if (q("reserved").checked) {
@@ -407,10 +464,15 @@
           ? { maxLength: 32, autocapitalize: "off", placeholder: "none" }
           : { maxLength: 3, placeholder: "none" },
       );
-      const sfrom = text({ inputMode: "numeric", maxLength: 6 });
-      const sto = text({ inputMode: "numeric", maxLength: 6 });
+      const sfrom = text({ maxLength: 8 });
+      const sto = text({ maxLength: 8 });
       const capacity = text({ inputMode: "numeric", maxLength: 5 });
       const pad = el("input", { type: "checkbox" });
+      const padHint = el("p", {
+        className: "hint",
+        textContent:
+          "Stored without a padding setting: the slots have at least 2 digits. Changing this changes the slot names.",
+      });
       const reserved = el("input", { type: "checkbox" });
       for (const [name, input] of Object.entries({
         prefix,
@@ -430,8 +492,8 @@
         "div",
         { className: "group-line sub" },
         fld("Separator", sep, "sep"),
-        fld("From", sfrom, "num"),
-        fld("To", sto, "num"),
+        fld("From", sfrom, "idx"),
+        fld("To", sto, "idx"),
       );
       const errs = el("ul", { className: "layout-errors", role: "status" });
       errs.id = "lay" + ++uid;
@@ -456,7 +518,7 @@
           "div",
           { className: "group-line" },
           fld("Capacity", capacity, "num"),
-          ...(archivist() ? [check("Pad with leading zeros", pad)] : []),
+          ...(archivist() ? [check("Pad with leading zeros", pad), padHint] : []),
         ),
         sum,
         errs,
@@ -483,7 +545,9 @@
         const k = kindOfEnds(from.value, to.value);
         // An empty end shows the end that it stands for.
         to.placeholder = (k && amasserLayout.defaultTo(from.value.trim().toUpperCase(), k)) || "";
-        sto.placeholder = amasserLayout.defaultTo(sfrom.value, "numbers");
+        const sk = kindOfEnds(sfrom.value, sto.value);
+        sto.placeholder =
+          (sk && amasserLayout.defaultTo(sfrom.value.trim().toUpperCase(), sk)) || "";
         secondFields.hidden = !second.checked;
       };
       from.addEventListener("input", sync);
@@ -510,6 +574,7 @@
         sto.value = g.secondary.to === undefined ? "" : g.secondary.to;
       }
       li._kept = {
+        pad: g.pad,
         perBox: g.perBox,
         primaryZeros: p.leadingZeros,
         secondaryZeros: g.secondary && g.secondary.leadingZeros,
@@ -517,6 +582,11 @@
       capacity.value = g.capacity === undefined ? "" : g.capacity;
       // A layout stored before pad pads (at least 2 digits): its box shows checked.
       pad.checked = g.pad !== false;
+      padHint.hidden = g.pad !== undefined;
+      pad.addEventListener("change", () => {
+        li._padTouched = true;
+        padHint.hidden = true;
+      });
       reserved.checked = g.reserved === true;
       sync();
       li.append(box);
@@ -629,6 +699,14 @@
         const sp = spec.groups[i].sep || "";
         if (!archivist() && (sp.length > 3 || !/^[A-Z0-9._-]*$/.test(sp))) {
           message = "the separator is up to 3 of A-Z 0-9 . _ - for this Amasser";
+          oldBad = true;
+        }
+        if (
+          !archivist() &&
+          spec.groups[i].secondary &&
+          spec.groups[i].secondary.kind === "letters"
+        ) {
+          message = "this Amasser takes numbers for the secondary index";
           oldBad = true;
         }
         const pr = spec.groups[i].primary;
@@ -1648,7 +1726,7 @@
       }
       // The code leaves the field at once: the page keeps nothing of it.
       code.value = "";
-      submit(text).then(() => code.focus());
+      submit(codeToSend(text)).then(() => code.focus());
     };
     $("scan-add").addEventListener("click", add);
     code.addEventListener("keydown", (e) => {
@@ -1694,7 +1772,7 @@
     $("scan-clone-skip").addEventListener("click", closeClone);
     $("scan-clone-link").addEventListener("click", () => {
       const target = cloneFor;
-      const text = $("scan-clone-code").value.trim();
+      const text = codeToSend($("scan-clone-code").value.trim());
       if (!text || !target || linkingFor === target) {
         return;
       }
@@ -1748,11 +1826,15 @@
     const urlsOf = () => ({
       script: $("scan-app").dataset.zxingJs,
       wasm: $("scan-app").dataset.zxingWasm,
+      timeoutMs: $("scan-app").dataset.zxingTimeout,
     });
     let session = null;
     const lastSeen = new Map();
     let starting = false;
+    let startAbort = null;
     const stopCamera = () => {
+      // A start that is still loading ends too.
+      startAbort?.abort();
       lastSeen.clear();
       const stage = $("scan-stage");
       const hadFocus = stage.contains(document.activeElement);
@@ -1793,8 +1875,13 @@
     };
     $("scan-camera-stop").addEventListener("click", stopCamera);
     $("scan-camera").addEventListener("click", async () => {
+      // A click on the tile while it loads cancels the start.
+      if (starting) {
+        startAbort?.abort();
+        return;
+      }
       // One stream at a time: a second start would orphan the first.
-      if (session || starting) {
+      if (session) {
         return;
       }
       note.hidden = true;
@@ -1805,6 +1892,8 @@
         return;
       }
       starting = true;
+      startAbort = new AbortController();
+      const abort = startAbort;
       // The tile shows a spinner and "Loading the camera" in place of the icon and
       // the label, from the click until the video plays: nothing moves.
       const tile = $("scan-camera");
@@ -1814,9 +1903,14 @@
         const s = await globalThis.scanCamera.open({
           video,
           urls: urlsOf(),
+          signal: abort.signal,
           // A track that ends (the camera is taken, unplugged) ends the scan.
           onEnded: stopCamera,
         });
+        if (abort.signal.aborted) {
+          s.stop();
+          return;
+        }
         if (s.ended) {
           // The camera was taken or unplugged while it started.
           s.stop();
@@ -1841,10 +1935,14 @@
         s.run(handle);
       } catch (err) {
         stopCamera();
+        if (err && err.name === "AbortError") {
+          return;
+        }
         note.textContent = "The camera did not start: " + String(err.message || err);
         note.hidden = false;
       } finally {
         starting = false;
+        startAbort = null;
         tile.classList.remove("busy");
         tile.removeAttribute("aria-busy");
       }

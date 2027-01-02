@@ -13,6 +13,9 @@
   const reasonOf = (err) => {
     const m = String((err && err.message) || err || "");
     // A network error first: its text can name the wasm file too.
+    if (/took too long/i.test(m)) {
+      return "the download was too slow";
+    }
     if (/did not load|fetch|network|load failed|offline|404|not found/i.test(m)) {
       return "the file did not load";
     }
@@ -184,17 +187,41 @@
     return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
   };
 
+  // withLimit gives up on a promise after ms, or when the signal aborts.
+  const withLimit = (p, ms, signal) =>
+    new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("The reader took too long to load")), ms);
+      const abort = () => reject(new DOMException("The start was cancelled", "AbortError"));
+      signal?.addEventListener("abort", abort, { once: true });
+      p.then(
+        (v) => {
+          clearTimeout(t);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(t);
+          reject(e);
+        },
+      );
+    });
+
   // open starts the camera and the reader. It returns a session with stop(),
   // run(onCode), name (the reader in use), ended, canFocus. onEnded runs when the
   // camera ends by itself. It throws a message for the person when it cannot.
-  const open = async ({ video, urls, onEnded }) => {
+  const open = async ({ video, urls, signal, onEnded }) => {
     let detector;
     try {
       if (typeof WebAssembly === "undefined") {
         throw new Error("WebAssembly is off");
       }
-      detector = enhancedDetector(await loadEnhanced(urls));
+      detector = enhancedDetector(
+        await withLimit(loadEnhanced(urls), Number(urls.timeoutMs) || 15000, signal),
+      );
     } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw err;
+      }
+      // A stalled download: the reader of the browser reads, if it can.
       if (!(await hasBuiltin())) {
         throw new Error(
           `The QR reader did not load (${reasonOf(err)}). Type the code, or use a USB scanner.`,
@@ -206,6 +233,12 @@
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
     });
+    if (signal?.aborted) {
+      for (const t of stream.getTracks()) {
+        t.stop();
+      }
+      throw new DOMException("The start was cancelled", "AbortError");
+    }
     const track = stream.getVideoTracks()[0];
     let stopped = false;
     let ended = false;
