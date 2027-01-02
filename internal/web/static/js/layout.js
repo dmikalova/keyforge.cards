@@ -15,6 +15,7 @@
   const maxGroups = 200;
   const maxEntries = 1000;
   const maxAffix = 8;
+  const maxSep = 3;
   const maxNum = 999999;
   const affixRe = /^[A-Z0-9._-]*$/;
   const idRe = /^([A-Z]{1,8})(\d{1,6})$/;
@@ -59,6 +60,46 @@
     return /^\d+$/.test(d) && Number(d) < b.capacity ? Number(d) : null;
   };
 
+  // kindOf derives the kind of a primary index from its ends: both capital
+  // letters is "letters", both whole numbers is "numbers", anything else is
+  // null. A kind that the layout gives is kept (checkGroup tests it).
+  const kindOf = (p) => {
+    if (p.kind === "letters" || p.kind === "numbers") {
+      return p.kind;
+    }
+    if (p.kind !== undefined) {
+      return null;
+    }
+    const letters = (v) => typeof v === "string" && /^[A-Z]+$/.test(v);
+    const digits = (v) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v));
+    if (letters(p.from) && letters(p.to)) {
+      return "letters";
+    }
+    if (digits(p.from) && digits(p.to)) {
+      return "numbers";
+    }
+    return null;
+  };
+
+  // withKind is the group with the kind of its primary index filled in.
+  const withKind = (g) => {
+    if (
+      g === null ||
+      typeof g !== "object" ||
+      g.primary === null ||
+      typeof g.primary !== "object"
+    ) {
+      return g;
+    }
+    const k = kindOf(g.primary);
+    const num = (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
+    const p =
+      k === "numbers"
+        ? { ...g.primary, from: num(g.primary.from), to: num(g.primary.to) }
+        : g.primary;
+    return k === null ? g : { ...g, primary: { ...p, kind: k } };
+  };
+
   const primaryCount = (p) =>
     p.kind === "letters" ? letterNum(p.to) - letterNum(p.from) + 1 : p.to - p.from + 1;
 
@@ -72,9 +113,20 @@
         return `the ${k} is up to ${maxAffix} of A-Z 0-9 . _ -`;
       }
     }
-    const p = o.primary;
+    if (o.sep !== undefined) {
+      if (typeof o.sep !== "string" || o.sep.length > maxSep || !affixRe.test(o.sep)) {
+        return `the separator is up to ${maxSep} of A-Z 0-9 . _ -`;
+      }
+      if (o.sep !== "" && o.secondary === undefined) {
+        return "a separator needs a secondary index";
+      }
+    }
+    const p = withKind(o).primary;
     if (p === undefined || p === null || typeof p !== "object") {
       return "the group needs a primary index";
+    }
+    if (p.kind === undefined) {
+      return "the primary index is letters at both ends or numbers at both ends";
     }
     if (p.kind === "letters") {
       const ok = (s) => typeof s === "string" && /^[A-Z]{1,8}$/.test(s);
@@ -130,7 +182,7 @@
       for (let sec = from; sec <= to; sec++) {
         const secondary = g.secondary === undefined ? null : sec;
         const secondaryPad = g.secondary ? g.secondary.leadingZeros || 0 : 0;
-        const head = `${prefix}${primary}${secondary === null ? "" : pad(secondary, secondaryPad)}`;
+        const head = `${prefix}${primary}${secondary === null ? "" : `${g.sep || ""}${pad(secondary, secondaryPad)}`}`;
         out.push({
           id: `${head}${suffix}`,
           head,
@@ -192,9 +244,10 @@
     }
     const boxes = [];
     const byId = new Map();
-    spec.groups.forEach((g, gi) => {
+    spec.groups.forEach((raw, gi) => {
       const line = gi + 1;
-      const bad = checkGroup(g);
+      const bad = checkGroup(raw);
+      const g = withKind(raw);
       if (bad !== null) {
         err(line, bad);
         return;
@@ -435,6 +488,7 @@
   globalThis.amasserLayout = {
     parseLayout,
     compile,
+    kindOf,
     textToLayout,
     slotOf,
     describe,

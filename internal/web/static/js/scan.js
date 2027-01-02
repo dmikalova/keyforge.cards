@@ -163,6 +163,15 @@
 
     // readGroup makes the spec of one row. A field that is empty or not a
     // number becomes NaN: the check says so next to the row.
+    const kindOfEnds = (a, b) => {
+      const one = (v) => {
+        const t = v.trim().toUpperCase();
+        return /^[A-Z]+$/.test(t) ? "letters" : /^\d+$/.test(t) ? "numbers" : "";
+      };
+      const k = one(a);
+      return k !== "" && k === one(b) ? k : null;
+    };
+
     const readGroup = (li) => {
       const q = (name) => li.querySelector(`[data-f="${name}"]`);
       const upper = (name) => q(name).value.trim().toUpperCase();
@@ -172,14 +181,19 @@
         g.prefix = prefix;
       }
       const zeros = (name) => (q(name).value.trim() === "" ? undefined : num(q(name).value));
-      if (q("kind").value === "letters") {
-        g.primary = { kind: "letters", from: upper("from"), to: upper("to") };
-      } else {
-        g.primary = { kind: "numbers", from: num(q("from").value), to: num(q("to").value) };
+      // The kind comes from the two ends: letters at both, or numbers at both.
+      // Anything else has no kind, and the check says so next to the row.
+      const kind = kindOfEnds(q("from").value, q("to").value);
+      if (kind === "letters") {
+        g.primary = { kind, from: upper("from"), to: upper("to") };
+      } else if (kind === "numbers") {
+        g.primary = { kind, from: num(q("from").value), to: num(q("to").value) };
         const z = zeros("zeros");
         if (z !== undefined && z !== 0) {
           g.primary.leadingZeros = z;
         }
+      } else {
+        g.primary = { from: upper("from"), to: upper("to") };
       }
       if (q("second").checked) {
         g.secondary = { from: num(q("sfrom").value), to: num(q("sto").value) };
@@ -187,6 +201,10 @@
         if (z !== undefined && z !== 0) {
           g.secondary.leadingZeros = z;
         }
+      }
+      const sep = upper("sep");
+      if (sep) {
+        g.sep = sep;
       }
       const suffix = upper("suffix");
       if (suffix) {
@@ -265,15 +283,11 @@
       const legend = el("h4", { className: "group-title", textContent: "Group" });
       legend.id = "lay" + ++uid;
       fs1.setAttribute("aria-labelledby", legend.id);
-      const kind = el("select");
-      kind.append(
-        el("option", { value: "letters", textContent: "Letters" }),
-        el("option", { value: "numbers", textContent: "Numbers" }),
-      );
       const prefix = text({ maxLength: 8, placeholder: "none" });
       const from = text({ maxLength: 8 });
       const to = text({ maxLength: 8 });
       const zeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
+      const sep = text({ maxLength: 3, placeholder: "none" });
       const second = el("input", { type: "checkbox" });
       const sfrom = text({ inputMode: "numeric", maxLength: 6 });
       const sto = text({ inputMode: "numeric", maxLength: 6 });
@@ -282,7 +296,7 @@
       const capacity = text({ inputMode: "numeric", maxLength: 5 });
       const reserved = el("input", { type: "checkbox" });
       for (const [name, input] of Object.entries({
-        kind,
+        sep,
         prefix,
         from,
         to,
@@ -320,10 +334,10 @@
           "div",
           { className: "fields" },
           field("Prefix", prefix, "narrow"),
-          field("Boxes are", kind),
           field("From", from, "narrow"),
           field("To", to, "narrow"),
           field("Leading zeros", zeros, "narrow zeros"),
+          field("Separator", sep, "narrow"),
           field("Suffix", suffix, "narrow"),
           field("Capacity", capacity, "narrow"),
         ),
@@ -371,14 +385,15 @@
         ),
       );
       const sync = () => {
-        fs1.querySelector(".zeros").hidden = kind.value !== "numbers";
+        fs1.querySelector(".zeros").hidden = kindOfEnds(from.value, to.value) !== "numbers";
         secondFields.hidden = !second.checked;
       };
-      kind.addEventListener("change", sync);
+      from.addEventListener("input", sync);
+      to.addEventListener("input", sync);
       second.addEventListener("change", sync);
       // Fill the row from a group of the spec.
       const p = g.primary || { kind: "letters" };
-      kind.value = p.kind === "numbers" ? "numbers" : "letters";
+      sep.value = g.sep || "";
       prefix.value = g.prefix || "";
       from.value = p.from === undefined ? "" : p.from;
       to.value = p.to === undefined ? "" : p.to;
@@ -962,6 +977,8 @@
     const label = {
       queued: "In queue",
       working: "Working",
+      done: "Done",
+      waiting: "Waiting for Decks",
       owned: "Registered",
       yours: "Already yours",
       claimed: "Claimed by another user",
@@ -982,13 +999,17 @@
       return label[it.status] || it.status;
     };
     const busy = (it) => it.status === "queued" || it.status === "working";
-    // The stage of a deck is small text: "waiting-for-decks" reads "Waiting for decks".
-    const stageWord = (it) => {
-      if (typeof it.stage !== "string" || !it.stage) {
-        return "";
-      }
-      const t = it.stage.replace(/[-_]+/g, " ").trim();
-      return t.charAt(0).toUpperCase() + t.slice(1);
+    // The stage of a deck is small text under the status. It shows only when it
+    // says more than the status: "Registered" twice would be noise.
+    const stages = {
+      registered: "Registered",
+      labelled: "Labelled",
+      waiting: "Waiting for Decks",
+      done: "Done",
+    };
+    const stageWord = (it, state) => {
+      const w = typeof it.stage === "string" ? stages[it.stage] : undefined;
+      return w && w !== state ? w : "";
     };
 
     // The buttons for all rows show only when a row can use them. The extension
@@ -1075,7 +1096,7 @@
         state.append(el("span", { className: "scan-spin", ariaHidden: "true" }));
       }
       state.append(el("span", { className: "state", textContent: stateWord(it) }));
-      const stage = stageWord(it);
+      const stage = stageWord(it, stateWord(it));
       if (stage) {
         state.append(el("span", { className: "stage", textContent: stage }));
       }

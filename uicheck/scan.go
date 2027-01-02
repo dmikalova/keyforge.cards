@@ -31,11 +31,11 @@ const scanHandler = `
 				window.amasserOpts.push(o);
 				reply(item);
 				const last = q[q.length - 1];
-					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed' && !last.slot) last.slot = 'B150'; if (/STAGEX/.test(d.request.text)) last.stage = 'waiting-for-decks'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'waiting'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
 			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; const rr = {scanAccount: null, scanAccountState: 'unknown', ...(window.amasserScanAccount || {})}; if (window.amasserRefreshDelay) setTimeout(() => reply(rr), window.amasserRefreshDelay); else reply(rr); }
 			else if (t === 'SCAN_SET_LOCATION') { (window.amasserSetLoc ||= []).push({id: d.request.id, text: d.request.text}); const it = q.find(i => i.id === d.request.id);
-				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; reply({ok: true, slot: it.slot}); push(); } }
-			else if (t === 'SCAN_AGAIN') { const it = q.find(i => i.id === d.request.id); if (it) { it.scannedAt = Date.now() + 100000; } reply({ok: true}); push(); }
+				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; if (window.amasserSetLocWaiting) it.status = 'waiting'; reply({ok: true, slot: it.slot}); push(); } }
+			else if (t === 'SCAN_AGAIN') { const it = q.find(i => i.id === d.request.id); if (it) { it.scannedAt = Date.now() + 100000; q = [...q.filter(i => i !== it), it]; } reply({ok: true}); push(); }
 			else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
@@ -119,6 +119,11 @@ func fakeScan() string {
 	return s
 }
 
+// sepExample is the example layout of the extension with a separator: the
+// kind of the primary index is not written, the extension derives it.
+const sepExample = `{"v":2,"groups":[{"prefix":"","primary":{"from":"A","to":"E"},"secondary":{"from":1,"to":6,"leadingZeros":0},` +
+	`"sep":"-","suffix":"","capacity":100,"perBox":{"A-1":60},"reserved":false}],"blocked":[{"box":"A-2","from":90,"to":99}]}`
+
 // adrExample is the layout of ADR 0002 of keyforge-amasser. The extension
 // tests parse the same text: keep the two in step.
 const adrExample = "# boxes   capacity  flags\\nA1-A2     60        reserved\\nB1-B2     100\\n" +
@@ -145,6 +150,29 @@ func (c *checker) amasserScan() {
 		want := "A1 A2 B1 B2 B3 B4 C1 C2 C3 C4 C5 D1 D2 D3 D4 D5 D6 E1 E2 E3 E4 E5 E6 | A100-A159 | B200-B299 | A1,A2,B3 | " +
 			"Z906 AB10100 AB11100 | 3,4,5,6,7,8,9 | 2 | 1,1"
 		c.expect("the layout rules are the rules of the extension", got == want, got)
+
+		// The separator and the derived kind (the layout of the extension's example).
+		got = c.eval(`(() => {
+			const L = amasserLayout;
+			const ok = L.parseLayout('` + sepExample + `');
+			const ids = ok.boxes.map(b => b.id);
+			const a1 = ok.boxes[0], a2 = ok.boxes[1];
+			const slots = [L.slotOf(a1, 0), L.slotOf(a1, 59), L.slotOf(a2, 0), L.slotOf(a2, 99)].join(' ');
+			const blocked = JSON.stringify(a2.blocked);
+			const err = (j) => { const r = L.parseLayout(JSON.stringify(j)); return r.errors ? r.errors[0].message : 'ok'; };
+			const g = (o) => ({groups: [{primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2}, capacity: 10, ...o}], v: 2});
+			const nums = L.parseLayout(JSON.stringify({v: 2, groups: [{primary: {from: 1, to: 2}, secondary: {from: 1, to: 2}, sep: '.', capacity: 10}]})).boxes.map(b => b.id).join(' ');
+			return [ids.length, ids[0], ids[29], slots, blocked, nums,
+				err(g({primary: {from: 'A', to: '2'}})), err(g({sep: 'ab'})), err(g({sep: '*'})), err({v: 2, groups: [{primary: {from: 'A', to: 'B'}, sep: '-', capacity: 10}]}),
+				err(g({sep: '-', perBox: {A1: 5}}))].join(' | ');
+		})()`)
+		c.expect(
+			"the layout has a separator and derives the kind of the index from its ends",
+			got == "30 | A-1 | E-6 | A-100 A-159 A-200 A-299 | [[90,99]] | 1.1 1.2 2.1 2.2 | "+
+				"the primary index is letters at both ends or numbers at both ends | the separator is up to 3 of A-Z 0-9 . _ - | "+
+				"the separator is up to 3 of A-Z 0-9 . _ - | a separator needs a secondary index | perBox names box A1, which is not in this group",
+			got,
+		)
 	}
 
 	// Without the capability, the new options stay hidden.
@@ -312,7 +340,7 @@ func (c *checker) amasserScan() {
 	})`)
 	c.shot("scan-camera-on")
 
-	// The X is bold, and the focus turns it to the error role with enough contrast.
+	// The X is the close button of mklv-ui: it takes the focus, shows its icon and is readable.
 	// A key press makes the next focus a keyboard focus.
 	_ = chromedp.Run(c.ctx, chromedp.KeyEvent("\t"))
 	c.eval(`document.getElementById('scan-camera-stop').focus()`)
@@ -326,12 +354,12 @@ func (c *checker) amasserScan() {
 		const cs = getComputedStyle(stop);
 		const lum = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
 		const hi = Math.max(lum(cs.color), lum(cs.backgroundColor)), lo = Math.min(lum(cs.color), lum(cs.backgroundColor));
-		return [document.activeElement === stop, cs.color === err, getComputedStyle(stop.querySelector('svg')).strokeWidth,
+		return [document.activeElement === stop, parseFloat(getComputedStyle(stop.querySelector('svg')).width) >= 16,
 			(hi + 0.05) / (lo + 0.05) >= 3].join(' | ');
 	})()`)
 	c.expect(
-		"the camera X is bold, red on focus, and readable",
-		got == "true | true | 3.5px | true",
+		"the camera X takes the focus, shows its icon and is readable",
+		got == "true | true | true",
 		got,
 	)
 	c.eval(`document.getElementById('scan-camera-stop').click()`)
@@ -1045,6 +1073,36 @@ func (c *checker) amasserGroups() {
 		got,
 	)
 
+	// The separator and the kind: the kind comes from the two ends, the separator sits between the indexes.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const zerosShown = () => getComputedStyle(row(1).querySelector('.zeros')).display !== 'none';
+		const out = [f(1, 'kind') === null, f(1, 'sep').maxLength, row(1).querySelector('select') === null];
+		set(f(1, 'sep'), '-');
+		const sumSep = sum()[0];
+		set(f(1, 'sep'), '*');
+		out.push(err(1));
+		set(f(1, 'sep'), '-');
+		set(f(1, 'to'), '2');
+		out.push(err(1), zerosShown());
+		set(f(1, 'from'), '1');
+		out.push(err(1) === '', zerosShown());
+		set(f(1, 'from'), 'B'); set(f(1, 'to'), 'B');
+		f(1, 'second').click();
+		out.push(err(1));
+		f(1, 'second').click();
+		setTimeout(() => {
+			out.push(sumSep, saved().includes('"secondary":{"from":3,"to":4},"sep":"-","capacity":100'), zerosShown());
+			set(f(1, 'sep'), '');
+			setTimeout(() => { out.push(sum()[0], saved().includes('"sep"')); r(out.join(' | ')); }, 900);
+		}, 900);
+	})`)
+	c.expect(
+		"a group has a Separator field and no kind menu, the kind comes from the ends, the separator is checked and saved",
+		got == "true | 3 | true | the separator is up to 3 of A-Z 0-9 . _ - | the primary index is letters at both ends or numbers at both ends | false | true | true | "+
+			"a separator needs a secondary index | 2 boxes · B-3 B-300 to B-399 · B-4 B-400 to B-499 | true | false | 2 boxes · B3 B300 to B399 · B4 B400 to B499 | false",
+		got,
+	)
+
 	// Leading zeros that are not a number, and a box listed twice, are errors and are not saved.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
 		const before = saved();
@@ -1163,6 +1221,19 @@ func (c *checker) amasserScanRows() {
 	}
 
 	c.wait(800 * time.Millisecond)
+	c.expectSelectLook("the box choice of the scan options", "#scan-box")
+
+	// The camera X is the corner close button of mklv-ui.
+	got0 := c.eval(
+		`(() => { const b = document.getElementById('scan-camera-stop'), c = getComputedStyle(b);
+		return [b.classList.contains('mk-corner'), c.position, b.getAttribute('aria-label'), !!b.querySelector('svg')].join(' | '); })()`,
+	)
+	c.expect(
+		"the camera stop button is the corner close of mklv-ui",
+		got0 == "true | absolute | Stop the camera | true",
+		got0,
+	)
+
 	// The cards: the queue has its own title, Dismiss all sits at the right of it, the options are another card.
 	got := c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
@@ -1220,7 +1291,7 @@ func (c *checker) amasserScanRows() {
 	})`)
 	c.expect(
 		"a claimed deck says Claimed by another user and is not styled as an error, and the stage is small text",
-		got == "scan-item claimed | Claimed by another user | Waiting for decks | Not found | Error: Master Vault is down | true",
+		got == "scan-item claimed | Claimed by another user | Waiting for Decks | Not found | Error: Master Vault is down | true",
 		got,
 	)
 	c.shot("scan-rows-states")
@@ -1234,12 +1305,12 @@ func (c *checker) amasserScanRows() {
 			const a = rows[0].querySelector('a.scan-kfc');
 			r([a && a.getAttribute('href'), a && a.rel, a && a.target, a && a.getAttribute('aria-label'),
 				a && a.querySelector('img').getAttribute('src'),
-				rows.slice(1).some(li => li.querySelector('a.scan-kfc'))].join(' | '));
+				rows.slice(1).filter(li => li.querySelector('a.scan-kfc')).length].join(' | '));
 		}, 500);
 	})`)
 	c.expect(
-		"a deck with a UUID has the kf.c link to Decks in a new tab, and other rows have none",
-		got == "https://decks.keyforge.cards/d/0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30 | noopener | _blank | Open the deck on Decks | /favicon.svg | false",
+		"a deck with a UUID has the kf.c link to Decks in a new tab, and only the claimed row of the others has one",
+		got == "https://decks.keyforge.cards/d/0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30 | noopener | _blank | Open the deck on Decks | /favicon.svg | 1",
 		got,
 	)
 
@@ -1294,6 +1365,28 @@ func (c *checker) amasserScanRows() {
 		got,
 	)
 	c.shot("scan-rows-edit")
+
+	// After an edit the deck may wait for Decks: the row says so, and a claimed deck has the kf.c link too.
+	got = c.eval(`new Promise(r => {
+		const rows = () => [...document.querySelectorAll('#scan-queue li')];
+		const row = rows()[5];
+		row.querySelector('[data-act=edit]').click();
+		const inp = row.querySelector('input.scan-loc');
+		inp.value = 'C7';
+		window.amasserSetLocWaiting = true;
+		inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+		setTimeout(() => {
+			const claimed = rows()[3];
+			r([row.querySelector('.state').textContent, row.querySelector('.slot').textContent, row.className,
+				claimed.querySelector('.state').textContent, !!claimed.querySelector('a.scan-kfc'),
+				claimed.querySelector('[data-act=edit]') !== null].join(' | '));
+		}, 400);
+	})`)
+	c.expect(
+		"a deck that turns waiting after an edit says Waiting for Decks, and a claimed deck has the kf.c link and the pencil",
+		got == "Waiting for Decks | C7 | scan-item waiting | Claimed by another user | true | true",
+		got,
+	)
 
 	// Dismiss with the X, and the queue card keeps the big row on the newest.
 	got = c.eval(`new Promise(r => {
