@@ -535,7 +535,7 @@
   // extension takes the credentials out before it keeps a line.
   const logText = (log) => {
     const groups = [];
-    for (const e of [...log].reverse()) {
+    for (const e of log.toReversed()) {
       const run = e.run || 0;
       const last = groups.at(-1);
       if (last && last.run === run) {

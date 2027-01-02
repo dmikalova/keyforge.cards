@@ -23,6 +23,10 @@
     return n;
   };
 
+  // The Enter that ends an IME composition picks a word and must not submit.
+  // Safari gives that Enter only as keyCode 229.
+  const composing = (e) => e.isComposing || e.keyCode === 229;
+
   let toast = () => {};
   const showError = (err) => {
     toast();
@@ -847,6 +851,7 @@
         code.addEventListener("keydown", (e) => {
           if (e.key === "Enter") {
             e.preventDefault();
+            if (composing(e)) return;
             link1();
           }
         });
@@ -1008,7 +1013,7 @@
       items = list;
       updateBulk();
       queue.replaceChildren();
-      for (const it of [...list].reverse()) {
+      for (const it of list.toReversed()) {
         // The name and the location, never the hash or the code. An older
         // extension has no name.
         const line = el(
@@ -1214,6 +1219,7 @@
     code.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
+        if (composing(e)) return;
         add();
       }
     });
@@ -1293,6 +1299,7 @@
     $("scan-clone-code").addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
+        if (composing(e)) return;
         $("scan-clone-link").click();
       }
     });
