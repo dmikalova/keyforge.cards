@@ -225,7 +225,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					<p id="scan-looking">Looking for the Amasser extension…</p>
 				</div>
 				<div class="settings">
-			<div id="scan-app" class="scan-stack" data-zxing-js={ ScannerScript } data-zxing-wasm={ ScannerWasm } hidden>
+			<div id="scan-app" class="scan-stack" data-zxing-js={ ScannerScript } data-zxing-wasm={ ScannerWasm } data-kfc-icon={ amasserSites["kfcdecks"].Icon } hidden>
 			<section class="scan-card" aria-labelledby="amasser-h-scan">
 			<h2 id="amasser-h-scan">Scan decks</h2>
 			<div id="scan-mv" class="scan-mv" role="status">
@@ -262,12 +262,14 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 			<p id="scan-focus-hint" class="hint" hidden>Tap the picture to focus.</p>
 			</section>
 			<section class="scan-card scan-queue-box" aria-labelledby="scan-h-queue">
-				<h3 id="scan-h-queue">Queue</h3>
-				<p id="scan-status" role="status"></p>
-				<div id="scan-bulk" class="row" hidden>
-					<button type="button" id="scan-retry-all" class="button small secondary" hidden>Retry all</button>
-					<button type="button" id="scan-dismiss-all" class="button small danger" hidden>Dismiss all</button>
+				<div class="scan-card-head">
+					<h2 id="scan-h-queue">Scanned decks</h2>
+					<div id="scan-bulk" class="scan-bulk" hidden>
+						<button type="button" id="scan-retry-all" class="button small secondary" hidden>Retry all</button>
+						<button type="button" id="scan-dismiss-all" class="button small danger" hidden>Dismiss all</button>
+					</div>
 				</div>
+				<p id="scan-status" class="hint" role="status"></p>
 				<ul id="scan-queue" class="scan-queue"></ul>
 			</section>
 			<section class="scan-card scan-options" aria-labelledby="scan-h-options">

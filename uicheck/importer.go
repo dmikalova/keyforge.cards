@@ -57,8 +57,8 @@ const importHandler = `
 func fakeImport() string {
 	s := strings.Replace(
 		fakeScan(),
-		"scan-account locations",
-		"scan-account locations import-archivist",
+		"scan-account scan-edit-location locations",
+		"scan-account scan-edit-location locations import-archivist",
 		1,
 	)
 

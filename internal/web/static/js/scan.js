@@ -960,10 +960,11 @@
     // The words of a status. Only what the extension says: an owned deck is
     // "Registered", and its message (such as "Already filed at B215") is its own line.
     const label = {
-      queued: "Waiting",
+      queued: "In queue",
       working: "Working",
       owned: "Registered",
-      claimed: "Claimed by someone else",
+      yours: "Already yours",
+      claimed: "Claimed by another user",
       invalid: "Not found",
       error: "Error",
       clone: "Clone",
@@ -980,6 +981,15 @@
       }
       return label[it.status] || it.status;
     };
+    const busy = (it) => it.status === "queued" || it.status === "working";
+    // The stage of a deck is small text: "waiting-for-decks" reads "Waiting for decks".
+    const stageWord = (it) => {
+      if (typeof it.stage !== "string" || !it.stage) {
+        return "";
+      }
+      const t = it.stage.replace(/[-_]+/g, " ").trim();
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    };
 
     // The buttons for all rows show only when a row can use them. The extension
     // may count them (retryable, dismissable); an older one does not.
@@ -992,6 +1002,7 @@
     const nameOf = (it) =>
       caps.includes("scan-name") && typeof it.name === "string" && it.name ? it.name : "Deck";
     const whereOf = (it) => (it.slot ? `Location ${it.slot}` : "No location");
+    const slotOf = (it) => (it.slot ? String(it.slot) : "No location");
     let retryCount = 0;
     const updateBulk = () => {
       const retry =
@@ -1001,7 +1012,7 @@
       const drop =
         typeof counts.dismissable === "number"
           ? counts.dismissable
-          : items.filter((i) => i.status !== "queued" && i.status !== "working").length;
+          : items.filter((i) => !busy(i)).length;
       retryCount = retry;
       const dismiss = canDismissAll() && drop > 0;
       $("scan-retry-all").hidden = retry === 0;
@@ -1009,46 +1020,272 @@
       $("scan-bulk").hidden = retry === 0 && !dismiss;
     };
 
+    // ---- the rows ----
+
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const X =
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>';
+    const PENCIL =
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>';
+    const iconButton = (act, label, svg, onClick) => {
+      const b = el("button", { type: "button", className: `scan-icon scan-${act}` });
+      b.dataset.act = act;
+      b.setAttribute("aria-label", label);
+      b.innerHTML = svg; // A fixed picture, no text of the extension.
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    // The rows by id: a row stays the same element when the list moves, so a
+    // repeat scan that goes to the top keeps its focus.
+    const rows = new Map();
+    const editing = new Set();
+    const canEdit = (it) =>
+      caps.includes("scan-edit-location") &&
+      !busy(it) &&
+      it.status !== "error" &&
+      it.status !== "invalid";
+
+    // The list, the newest first: by scannedAt when the extension gives it,
+    // else the queue is oldest first and is turned round.
+    const newestFirst = (list) => {
+      const a = [...list];
+      if (a.every((i) => typeof i.scannedAt === "number")) {
+        return a.sort((x, y) => y.scannedAt - x.scannedAt);
+      }
+      return a.reverse();
+    };
+
+    const fill = (li, it, big) => {
+      const name = nameOf(it);
+      const kind = it.status === "claimed" ? "claimed" : it.status;
+      li.className = `scan-item ${kind}${big ? " big" : ""}`;
+      const title = el("div", { className: "scan-item-title" });
+      if (canEdit(it)) {
+        title.append(
+          iconButton("edit", `Edit the location of ${name}`, PENCIL, () => startEdit(li, it, big)),
+        );
+      }
+      title.append(
+        el("span", { className: "slot", textContent: slotOf(it) }),
+        el("span", { className: "dash", textContent: "—", ariaHidden: "true" }),
+        el("span", { className: "name", textContent: name }),
+      );
+      const state = el("div", { className: "scan-item-state" });
+      if (busy(it)) {
+        state.append(el("span", { className: "scan-spin", ariaHidden: "true" }));
+      }
+      state.append(el("span", { className: "state", textContent: stateWord(it) }));
+      const stage = stageWord(it);
+      if (stage) {
+        state.append(el("span", { className: "stage", textContent: stage }));
+      }
+      if (it.message && it.status !== "error") {
+        state.append(el("span", { className: "message", textContent: String(it.message) }));
+      }
+      const actions = el("div", { className: "scan-item-actions" });
+      if (it.status === "error") {
+        const retry = el("button", {
+          type: "button",
+          className: "button small secondary",
+          textContent: "Retry",
+        });
+        retry.dataset.act = "retry";
+        retry.addEventListener("click", () =>
+          ask({ type: "SCAN_RETRY", id: it.id }).catch(showError),
+        );
+        actions.append(retry);
+      }
+      // The deck on Decks, only for a deck that the extension names by a real id.
+      if (typeof it.deckId === "string" && UUID.test(it.deckId)) {
+        const link = el("a", {
+          className: "scan-kfc",
+          href: `https://decks.keyforge.cards/d/${it.deckId}`,
+          target: "_blank",
+          rel: "noopener",
+        });
+        link.dataset.act = "open";
+        link.setAttribute("aria-label", "Open the deck on Decks");
+        link.append(
+          el("img", {
+            src: $("scan-app").dataset.kfcIcon || "/favicon.svg",
+            alt: "",
+            width: 20,
+            height: 20,
+          }),
+        );
+        actions.append(link);
+      }
+      if (!busy(it)) {
+        actions.append(
+          iconButton("dismiss", `Dismiss ${name}`, X, () =>
+            ask({ type: "SCAN_DISMISS", id: it.id }).then(refresh, showError),
+          ),
+        );
+      }
+      li.replaceChildren(el("div", { className: "scan-item-main" }, title, state), actions);
+    };
+
+    // A click on the pencil: the location turns into a field. Enter saves, Escape
+    // and leaving the field cancel. The answer of the extension says when the
+    // text is not good, and the field stays for the person to mend it.
+    const startEdit = (li, it, big) => {
+      const name = nameOf(it);
+      editing.add(it.id);
+      const title = li.querySelector(".scan-item-title");
+      const input = el("input", {
+        type: "text",
+        className: "scan-loc",
+        value: it.slot ? String(it.slot) : "",
+        autocomplete: "off",
+        spellcheck: false,
+      });
+      input.setAttribute("aria-label", `Location of ${name}`);
+      const note = el("span", { className: "scan-loc-note", role: "alert" });
+      note.id = `scan-loc-note-${it.id}`;
+      note.hidden = true;
+      input.setAttribute("aria-describedby", note.id);
+      title.querySelector("[data-act=edit]").hidden = true;
+      title.querySelector(".slot").replaceWith(input);
+      li.querySelector(".scan-item-main").append(note);
+      let finished = false;
+      let saving = false;
+      const close = (focusPencil) => {
+        finished = true;
+        editing.delete(it.id);
+        const now = items.find((i) => i.id === it.id) || it;
+        fill(li, now, big);
+        if (focusPencil) {
+          li.querySelector("[data-act=edit]")?.focus();
+        }
+      };
+      const problem = (t) => {
+        if ([...t].length > 32) {
+          return "Use 32 characters or fewer.";
+        }
+        if (
+          /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/.test(
+            t,
+          )
+        ) {
+          return "Remove the hidden or control characters.";
+        }
+        return "";
+      };
+      const fail = (message) => {
+        note.textContent = message;
+        note.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+      };
+      const save = async () => {
+        if (saving) {
+          return;
+        }
+        const text = input.value.trim();
+        const why = problem(text);
+        if (why) {
+          fail(why);
+          return;
+        }
+        saving = true;
+        try {
+          const r = await ask({ type: "SCAN_SET_LOCATION", id: it.id, text });
+          if (r && r.ok === true) {
+            const mine = items.find((i) => i.id === it.id);
+            if (mine) {
+              mine.slot = typeof r.slot === "string" && r.slot ? r.slot : text || null;
+            }
+            close(true);
+            refresh();
+          } else {
+            const e = r && r.error;
+            fail(typeof e === "string" ? e : (e && e.message) || "The location was not saved.");
+          }
+        } catch (err) {
+          fail(String((err && err.message) || err));
+        } finally {
+          saving = false;
+        }
+      };
+      input.addEventListener("input", () => {
+        note.hidden = true;
+        input.removeAttribute("aria-invalid");
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          close(true);
+        }
+      });
+      input.addEventListener("blur", () => {
+        // Leaving the field drops the change. A save on its way is not dropped.
+        if (!finished && !saving) {
+          close(false);
+        }
+      });
+      input.focus();
+      input.select();
+    };
+
     const render = (list) => {
       items = list;
       updateBulk();
-      queue.replaceChildren();
-      for (const it of list.toReversed()) {
-        // The name and the location, never the hash or the code. An older
-        // extension has no name.
-        const line = el(
-          "li",
-          { className: `scan-item ${it.status}` },
-          el("span", { className: "name", textContent: nameOf(it) }),
-          el("span", { className: "slot", textContent: whereOf(it) }),
-          el("span", { className: "state", textContent: stateWord(it) }),
-        );
-        if (it.message && it.status !== "error") {
-          line.append(el("span", { className: "message", textContent: it.message }));
+      const sorted = newestFirst(list);
+      const active = document.activeElement;
+      const seen = new Set();
+      const kept =
+        active && active.dataset && active.dataset.act && active.closest("li")
+          ? { id: active.closest("li").dataset.id, act: active.dataset.act }
+          : null;
+      sorted.forEach((it, i) => {
+        seen.add(it.id);
+        let li = rows.get(it.id);
+        if (!li) {
+          li = el("li");
+          li.dataset.id = it.id;
+          rows.set(it.id, li);
         }
-        if (it.status === "error") {
-          const retry = el("button", {
-            type: "button",
-            className: "button small secondary",
-            textContent: "Retry",
-          });
-          retry.addEventListener("click", () =>
-            ask({ type: "SCAN_RETRY", id: it.id }).catch(showError),
-          );
-          line.append(retry);
+        const fp = JSON.stringify([
+          it.status,
+          it.stage,
+          it.slot,
+          it.name,
+          it.deckId,
+          it.message,
+          it.clone,
+          i === 0,
+          canEdit(it),
+        ]);
+        if (li.dataset.fp !== fp && !editing.has(it.id)) {
+          // A rebuilt row keeps the focus on the same kind of control.
+          const act = li.contains(active) && active.dataset ? active.dataset.act : "";
+          fill(li, it, i === 0);
+          li.dataset.fp = fp;
+          if (act) {
+            li.querySelector(`[data-act="${act}"]`)?.focus();
+          }
         }
-        if (it.status !== "queued" && it.status !== "working") {
-          const drop = el("button", {
-            type: "button",
-            className: "button small secondary",
-            textContent: "Dismiss",
-          });
-          drop.addEventListener("click", () =>
-            ask({ type: "SCAN_DISMISS", id: it.id }).then(refresh, showError),
-          );
-          line.append(drop);
+        const at = queue.children[i];
+        if (at !== li) {
+          queue.insertBefore(li, at || null);
         }
-        queue.append(line);
+      });
+      for (const [id, li] of rows) {
+        if (!seen.has(id)) {
+          li.remove();
+          rows.delete(id);
+          editing.delete(id);
+        }
+      }
+      // A row that moved, or was rebuilt, may have lost the focus with the move.
+      if (kept && (document.activeElement === document.body || !document.activeElement)) {
+        rows.get(kept.id)?.querySelector(`[data-act="${kept.act}"]`)?.focus();
+      } else if (active && active.isConnected && document.activeElement !== active) {
+        active.focus();
       }
     };
 
@@ -1059,9 +1296,7 @@
       banner.textContent = s.banner || "";
       banner.hidden = !s.banner;
       const eta = s.etaMs ? ` (about ${Math.ceil(s.etaMs / 1000)} s)` : "";
-      statusLine.textContent = s.left
-        ? `${s.left} deck${s.left === 1 ? "" : "s"} left${eta}`
-        : "Nothing left to register";
+      statusLine.textContent = s.left ? `${s.left} deck${s.left === 1 ? "" : "s"} left${eta}` : "";
     };
 
     const refresh = () =>

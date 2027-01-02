@@ -25,14 +25,17 @@ const scanHandler = `
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
-					deckId: /LINKED/.test(d.request.text) ? 'dk1' : null, message: '', name: (d.request.text.match(/NAME-([A-Z0-9]+)/) ? 'Deck ' + d.request.text.match(/NAME-([A-Z0-9]+)/)[1] : /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null)};
+					deckId: /LINKED/.test(d.request.text) ? 'dk1' : /UUIDX/.test(d.request.text) ? '0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30' : null, stage: '', scannedAt: Date.now() + n, message: '', name: (d.request.text.match(/NAME-([A-Z0-9]+)/) ? 'Deck ' + d.request.text.match(/NAME-([A-Z0-9]+)/)[1] : /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null)};
 				q.push({...item});
 				if (clone && item.deckId === null) if (!clones.some(c => c.copyId === item.copyId)) clones.push({copyId: item.copyId, slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
 				reply(item);
 				const last = q[q.length - 1];
-					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : clone ? 'clone' : 'owned'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed' && !last.slot) last.slot = 'B150'; if (/STAGEX/.test(d.request.text)) last.stage = 'waiting-for-decks'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; push(); }, 50);
 			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; const rr = {scanAccount: null, scanAccountState: 'unknown', ...(window.amasserScanAccount || {})}; if (window.amasserRefreshDelay) setTimeout(() => reply(rr), window.amasserRefreshDelay); else reply(rr); }
+			else if (t === 'SCAN_SET_LOCATION') { (window.amasserSetLoc ||= []).push({id: d.request.id, text: d.request.text}); const it = q.find(i => i.id === d.request.id);
+				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; reply({ok: true, slot: it.slot}); push(); } }
+			else if (t === 'SCAN_AGAIN') { const it = q.find(i => i.id === d.request.id); if (it) { it.scannedAt = Date.now() + 100000; } reply({ok: true}); push(); }
 			else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
@@ -102,7 +105,7 @@ func fakeScan() string {
 	s := strings.Replace(
 		fakeAmasser,
 		"dataset.amasser = '2.0.0'",
-		"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'scan scan-name scan-dismiss-all scan-account locations'",
+		"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'scan scan-name scan-dismiss-all scan-account scan-edit-location locations'",
 		1,
 	)
 	s = strings.Replace(s, "window.amasserSent = [];", "window.amasserSent = [];"+scanNetSpy, 1)
@@ -418,7 +421,7 @@ func (c *checker) amasserScan() {
 	})`)
 	c.expect(
 		"typing a code and Enter queues it, clears the field and shows the slot big",
-		got == `cleared | → B100 | Deck Location B100:Registered | {"mode":"add","fileAway":true}`,
+		got == `cleared | → B100 | Deck B100:Registered | {"mode":"add","fileAway":true}`,
 		got,
 	)
 
@@ -813,6 +816,8 @@ func (c *checker) amasserScan() {
 	}
 
 	c.amasserEditor()
+	c.amasserScanRows()
+	c.amasserScanRowsNoEdit()
 	c.amasserOldScan()
 	c.amasserKfcRemove()
 
@@ -1091,7 +1096,7 @@ func (c *checker) amasserOldScan() {
 	if !c.withScript(
 		strings.Replace(
 			fakeScan(),
-			"scan scan-name scan-dismiss-all scan-account locations",
+			"scan scan-name scan-dismiss-all scan-account scan-edit-location locations",
 			"scan locations",
 			1,
 		),
@@ -1146,4 +1151,193 @@ func (c *checker) amasserKfcRemove() {
 		got,
 	)
 	c.dropScript()
+}
+
+// amasserScanRows checks the cards of the scan page and the rows of the
+// queue: the big newest row, the status, the inline edit of the location, the
+// link to the deck on Decks and the buttons that dismiss.
+func (c *checker) amasserScanRows() {
+	c.dropScript()
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(800 * time.Millisecond)
+	// The cards: the queue has its own title, Dismiss all sits at the right of it, the options are another card.
+	got := c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'NAMEX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const h = document.getElementById('scan-h-queue'), card = h.closest('section');
+			const all = document.getElementById('scan-dismiss-all').getBoundingClientRect(), cr = card.getBoundingClientRect();
+			const opt = document.querySelector('.scan-options');
+			r([h.tagName + ':' + h.textContent, opt.closest('section') === opt && !card.contains(opt),
+				Math.abs(cr.right - all.right) < 30 + 16, all.left > cr.left + cr.width / 2,
+				document.getElementById('scan-status').textContent === '',
+				document.getElementById('scan-scanner') === null,
+				document.getElementById('scan-code').placeholder].join(' | '));
+		}, 500);
+	})`)
+	c.expect(
+		"the queue card is Scanned decks with Dismiss all at its right, the options are their own card, the hint is the placeholder",
+		got == "H2:Scanned decks | true | true | true | true | true | Type or use a USB scanner to register a deck code.",
+		got,
+	)
+
+	// The newest row is big, with the name and the location; older rows are normal; the status is under the title.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'NAME-DRAGON-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')];
+			const big = rows[0].querySelector('.scan-item-title'), small = rows[1].querySelector('.scan-item-title');
+			const sz = (e) => parseFloat(getComputedStyle(e).fontSize);
+			r([rows.length, rows[0].classList.contains('big'), rows[1].classList.contains('big'),
+				sz(big) > sz(small) * 1.3, [...big.children].map(e => e.textContent).join(''),
+				rows[0].querySelector('.state').textContent,
+				rows[0].querySelector('.scan-item-state').getBoundingClientRect().top >= big.getBoundingClientRect().bottom - 2,
+				rows[0].querySelector('[data-act=dismiss]').getAttribute('aria-label')].join(' | '));
+		}, 500);
+	})`)
+	c.expect(
+		"the newest row is big and reads location, a dash and the name, with the status under it and a dismiss button",
+		got == "2 | true | false | true | B101—Deck DRAGON | Registered | true | Dismiss Deck DRAGON",
+		got,
+	)
+	c.shot("scan-rows")
+
+	// A claimed deck is neutral, not an error; a deck that is not found and a failed one say so.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		for (const t of ['CLAIMEDX-AAAAA-BBBBB STAGEX', 'INVALIDX-AAAAA-BBBBB', 'FAILZ-AAAAA-BBBBB']) { f.value = t; document.getElementById('scan-add').click(); }
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')];
+			const col = (li) => getComputedStyle(li).borderTopColor;
+			r([rows[2].className, rows[2].querySelector('.state').textContent, rows[2].querySelector('.stage').textContent,
+				rows[1].querySelector('.state').textContent, rows[0].querySelector('.state').textContent,
+				col(rows[2]) !== col(rows[0])].join(' | '));
+		}, 600);
+	})`)
+	c.expect(
+		"a claimed deck says Claimed by another user and is not styled as an error, and the stage is small text",
+		got == "scan-item claimed | Claimed by another user | Waiting for decks | Not found | Error: Master Vault is down | true",
+		got,
+	)
+	c.shot("scan-rows-states")
+
+	// The kf.c link shows only for a deck id that is a UUID.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'UUIDX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')];
+			const a = rows[0].querySelector('a.scan-kfc');
+			r([a && a.getAttribute('href'), a && a.rel, a && a.target, a && a.getAttribute('aria-label'),
+				a && a.querySelector('img').getAttribute('src'),
+				rows.slice(1).some(li => li.querySelector('a.scan-kfc'))].join(' | '));
+		}, 500);
+	})`)
+	c.expect(
+		"a deck with a UUID has the kf.c link to Decks in a new tab, and other rows have none",
+		got == "https://decks.keyforge.cards/d/0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30 | noopener | _blank | Open the deck on Decks | /favicon.svg | false",
+		got,
+	)
+
+	// Edit the location: the pencil opens a field, Escape and blur cancel, Enter saves.
+	got = c.eval(`new Promise(r => {
+		const rows = () => [...document.querySelectorAll('#scan-queue li')];
+		const row = rows()[5], pen = row.querySelector('[data-act=edit]');
+		const before = row.querySelector('.slot').textContent;
+		const out = [pen.getAttribute('aria-label'), pen.compareDocumentPosition(row.querySelector('.slot')) & 4 ? 'before' : 'after'];
+		pen.click();
+		const inp = row.querySelector('input.scan-loc');
+		out.push(document.activeElement === inp, inp.value === before, inp.getAttribute('aria-label'));
+		inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+		out.push(row.querySelector('input.scan-loc') === null, document.activeElement === row.querySelector('[data-act=edit]'), row.querySelector('.slot').textContent === before);
+		row.querySelector('[data-act=edit]').click();
+		row.querySelector('input.scan-loc').blur();
+		row.querySelector('input.scan-loc')?.dispatchEvent(new FocusEvent('blur'));
+		out.push(row.querySelector('input.scan-loc') === null, (window.amasserSetLoc || []).length);
+		r(out.join(' | '));
+	})`)
+	c.expect(
+		"the pencil sits before the location, opens a field with it, Escape and leaving the field cancel without a request",
+		got == "Edit the location of Deck | before | true | true | Location of Deck | true | true | true | true | 0",
+		got,
+	)
+
+	got = c.eval(`new Promise(r => {
+		const row = document.querySelectorAll('#scan-queue li')[5];
+		row.querySelector('[data-act=edit]').click();
+		const inp = row.querySelector('input.scan-loc');
+		inp.value = 'x'.repeat(33);
+		inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+		const note = row.querySelector('.scan-loc-note');
+		const out = [note.hidden, note.textContent, inp.getAttribute('aria-invalid'), (window.amasserSetLoc || []).length, document.activeElement === inp, inp.getAttribute('aria-describedby') === note.id];
+		inp.value = 'Shelf 3';
+		window.amasserSetLocFail = 'That location is taken';
+		inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+		setTimeout(() => {
+			out.push(note.hidden, note.textContent, row.querySelector('input.scan-loc') === inp, JSON.stringify(window.amasserSetLoc));
+			window.amasserSetLocFail = null;
+			inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+			setTimeout(() => {
+				out.push(row.querySelector('input.scan-loc') === null, row.querySelector('.slot').textContent,
+					document.activeElement === row.querySelector('[data-act=edit]'), (window.amasserSetLoc || []).length);
+				r(out.join(' | '));
+			}, 400);
+		}, 300);
+	})`)
+	c.expect(
+		"a location of 33 characters shows a message and sends nothing; a refusal keeps the field; Enter saves and shows the answer",
+		got == `false | Use 32 characters or fewer. | true | 0 | true | true | false | That location is taken | true | [{"id":"1","text":"Shelf 3"}] | true | SHELF 3 | true | 2`,
+		got,
+	)
+	c.shot("scan-rows-edit")
+
+	// Dismiss with the X, and the queue card keeps the big row on the newest.
+	got = c.eval(`new Promise(r => {
+		const n = document.querySelectorAll('#scan-queue li').length;
+		document.querySelector('#scan-queue li [data-act=dismiss]').click();
+		setTimeout(() => {
+			const rows = [...document.querySelectorAll('#scan-queue li')];
+			r([n - rows.length, rows[0].classList.contains('big'), rows.filter(li => li.classList.contains('big')).length].join(' | '));
+		}, 400);
+	})`)
+	c.expect("the dismiss X removes its row and the next newest row becomes the big one",
+		got == "1 | true | 1", got)
+
+	// A repeat scan moves the row to the top and keeps the same element.
+	got = c.eval(`new Promise(r => {
+		const rows = () => [...document.querySelectorAll('#scan-queue li')];
+		const last = rows()[rows().length - 1], id = last.dataset.id;
+		last.querySelector('[data-act=dismiss]').focus();
+		window.amasserSent.length = 0;
+		window.amasserBridgeAgain = true;
+		amasserBridge.ask({type: 'SCAN_AGAIN', id}).then(() => setTimeout(() => {
+			const now = rows();
+			r([now[0] === last, now[0].classList.contains('big'), now.filter(li => li.classList.contains('big')).length,
+				document.activeElement === now[0].querySelector('[data-act=dismiss]')].join(' | '));
+		}, 400));
+	})`)
+	c.expect("a repeat scan moves its row to the top as the big row, and keeps the focus in it",
+		got == "true | true | 1 | true", got)
+}
+
+// amasserScanRowsNoEdit checks that there is no pencil without the capability.
+func (c *checker) amasserScanRowsNoEdit() {
+	c.dropScript()
+	if !c.withScript(
+		strings.Replace(fakeScan(), "scan-edit-location ", "", 1),
+	) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(800 * time.Millisecond)
+	got := c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'NAMEX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => r(document.querySelectorAll('#scan-queue li').length + ' | ' + document.querySelectorAll('[data-act=edit]').length), 500);
+	})`)
+	c.expect("without scan-edit-location a row has no pencil", got == "1 | 0", got)
 }

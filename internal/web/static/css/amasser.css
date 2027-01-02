@@ -672,29 +672,95 @@ html.amasser-syncing .amasser-glow {
   background: var(--surface-container-high);
 }
 
-.scan-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-
-.scan-item .name,
 .clones .slot {
   font-size: 1.1rem;
   font-weight: 700;
 }
 
-.scan-item .slot::before {
-  content: "— ";
+.scan-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
 }
 
-.scan-item .slot {
+.scan-card-head h2 {
+  margin: 0;
+}
+
+.scan-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.scan-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.scan-item-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.scan-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.4rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.scan-item .slot,
+.scan-item .dash {
   color: var(--on-surface-variant);
 }
 
+.scan-item .name {
+  color: var(--on-surface);
+}
+
+.scan-item.big {
+  padding: 0.85rem 1rem;
+}
+
+.scan-item.big .scan-item-title {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.scan-item-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.6rem;
+  color: var(--on-surface-variant);
+  font-size: 0.9rem;
+}
+
+.scan-item.big .scan-item-state {
+  font-size: 1rem;
+}
+
+.scan-item .state {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+.scan-item.error .state {
+  color: var(--error);
+}
+
+.scan-item .stage,
 .scan-item .message {
-  color: var(--on-surface-variant);
   font-size: 0.85rem;
 }
 
@@ -707,8 +773,72 @@ html.amasser-syncing .amasser-glow {
   border-color: var(--outline);
 }
 
-.scan-item .button {
-  margin-left: auto;
+.scan-item-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: flex-start;
+}
+
+.scan-icon,
+.scan-kfc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+
+.scan-icon:hover,
+.scan-kfc:hover {
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+}
+
+.scan-kfc img {
+  display: block;
+}
+
+.scan-loc {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 16rem;
+  font: inherit;
+}
+
+.scan-loc-note {
+  color: var(--error);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.scan-spin {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--outline-variant);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: scan-spin 0.9s linear infinite;
+}
+
+@keyframes scan-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-spin {
+    animation: none;
+  }
 }
 
 /* The box layout editor: a list of groups, each a form of its own. */
