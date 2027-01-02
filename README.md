@@ -38,7 +38,10 @@ The site is Go and [templ](https://templ.guide). It needs Go and
 [mage](https://magefile.org).
 
 ```bash
-# Run the site on port 8080
+# Run the site on port 8080, with the test sign-in and the fixture card pool
+mage dev
+
+# Run it without the test sign-in
 go run ./cmd/keyforge-cards
 
 # Write the Go code of the .templ files again (commit the result)
@@ -51,6 +54,14 @@ mage ci:fix && mage ci:check
 mage ui:check
 mage ui:live
 ```
+
+`mage dev` and `mage ui:check` build with the tag `devsignin` and start the site
+with `-dev-sign-in`. Then
+`http://localhost:8080/dev/sign-in?as=user|other|admin|roles&next=/account`
+signs a test person in (a normal user, a second user, an admin, a user with
+roles). It answers only GET on a loopback host. The production binary and the
+image are built without the tag, so they have no flag, no route and no code of
+it.
 
 Use a `Host` header to preview the Amasser page locally:
 

@@ -515,7 +515,10 @@ func TestFeedback(t *testing.T) {
 		t.Error("the page has the feedback form with the form off")
 	}
 
-	on := New(nil).WithFeedback(Feedback("https://discord.com/api/webhooks/1/x", nil)).Handler()
+	on := New(
+		nil,
+	).WithFeedback(Feedback("https://discord.com/api/webhooks/1/x", nil, nil)).
+		Handler()
 	for host := range hosts {
 		page := serve(t, on, http.MethodGet, host, "/").Body.String()
 		if !strings.Contains(page, `id="mk-feedback"`) {

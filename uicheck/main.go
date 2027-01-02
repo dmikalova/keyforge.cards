@@ -1124,11 +1124,14 @@ func (c *checker) accountPage() {
 	// The signed-in view asks login on purpose: keep those asks out of the
 	// signed-out count.
 	before := len(*c.asks)
-	c.eval(`document.cookie = 'kf_signed_in=1; path=/'`)
 
-	if !c.open("/account") {
+	// The test sign-in of the local build sets the session and the hint.
+	if !c.devSignIn("user") || !c.open("/account") {
 		return
 	}
+
+	got = c.eval(`String(document.cookie.includes('kf_signed_in=1'))`)
+	c.expect("the reader has the sign-in hint after the dev sign-in", got == "true", got)
 
 	c.wait(500 * time.Millisecond)
 	got = c.eval(`[

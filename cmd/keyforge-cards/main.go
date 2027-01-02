@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/feedback"
 
 	"github.com/dmikalova/keyforge.cards/internal/server"
@@ -32,9 +34,28 @@ func main() {
 	}
 }
 
+// devSignIn is set by devsignin.go, which only a build with the tag
+// devsignin has. It returns the login client that the site trusts and the
+// handler of /dev/sign-in, or nils when the flag is off.
+var devSignIn func(*slog.Logger) (*client.Client, http.Handler, error)
+
 func run() error {
+	flag.Parse()
+
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
+
+	var (
+		auth    *client.Client
+		devSign http.Handler
+	)
+
+	if devSignIn != nil {
+		var err error
+		if auth, devSign, err = devSignIn(log); err != nil {
+			return err
+		}
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -65,9 +86,10 @@ func run() error {
 	srv := &http.Server{
 		Addr: ":" + port,
 		Handler: server.New(log).
-			WithFeedback(server.Feedback(webhook, log)).
+			WithFeedback(server.Feedback(webhook, log, auth)).
 			WithReports(reports).
 			WithTileCards(cards).
+			WithDevSignIn(devSign).
 			Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}

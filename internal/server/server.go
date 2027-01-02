@@ -13,6 +13,7 @@ import (
 
 	"github.com/a-h/templ"
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -80,6 +81,9 @@ type Server struct {
 	cards    *tilecards.Pool
 	randomOG *randomOG
 	sites    map[string]site
+	// devSignIn is the test sign-in of a local run. Nil, as in every
+	// production build, leaves /dev/sign-in a 404.
+	devSignIn http.Handler
 }
 
 // New returns a Server. A nil logger means slog.Default.
@@ -99,6 +103,14 @@ func New(log *slog.Logger) *Server {
 func (s *Server) WithFeedback(h *feedback.Handler) *Server {
 	s.feedback = h
 	s.setSites()
+
+	return s
+}
+
+// WithDevSignIn serves h at /dev/sign-in. Only the build with the tag
+// devsignin calls it (cmd/keyforge-cards/devsignin.go).
+func (s *Server) WithDevSignIn(h http.Handler) *Server {
+	s.devSignIn = h
 
 	return s
 }
@@ -150,11 +162,16 @@ func (s *Server) setSites() {
 // Feedback returns the handler of the feedback form. On Cloud Run it sends
 // each message to the admin inbox, with the Discord webhook as the fallback
 // (feedback.NewSender). Elsewhere it posts to the Discord webhook, and an
-// empty webhook turns the form off.
-func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
+// empty webhook turns the form off. A nil auth is the login client of the
+// live site.
+func Feedback(webhook string, log *slog.Logger, auth *client.Client) *feedback.Handler {
+	if auth == nil {
+		auth = client.New(client.Config{})
+	}
+
 	return feedback.New(feedback.Config{
 		Site:     web.LandingHost,
-		Identify: signedIn(),
+		Identify: identify(auth),
 		Sender:   feedback.NewSender(webhook),
 		Logger:   log,
 	})
@@ -197,6 +214,10 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET "+RandomOGPath, s.serveRandomOG)
 	mux.HandleFunc("GET /health", health)
+	if s.devSignIn != nil {
+		mux.Handle("GET /dev/sign-in", s.devSignIn)
+	}
+
 	mux.HandleFunc("GET /robots.txt", s.serveRobots)
 	mux.HandleFunc("GET "+sitemap.Path, s.serveSitemap)
 	mux.HandleFunc("GET "+sitemap.PartPattern, s.serveSitemap)

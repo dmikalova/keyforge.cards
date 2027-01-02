@@ -31,7 +31,16 @@ type UI mg.Namespace
 // Chrome, so it is not part of ci:check.
 func (UI) Check() error {
 	bin := "tmp/ui/keyforge-cards"
-	if err := sh.RunV("go", "build", "-o", bin, "./cmd/keyforge-cards"); err != nil {
+	// The tag devsignin adds the test sign-in. The production build has none.
+	if err := sh.RunV(
+		"go",
+		"build",
+		"-tags",
+		"devsignin",
+		"-o",
+		bin,
+		"./cmd/keyforge-cards",
+	); err != nil {
 		return err
 	}
 
@@ -49,7 +58,7 @@ func (UI) Check() error {
 
 	defer func() { _ = fixture.Close() }()
 
-	srv := exec.Command(bin)
+	srv := exec.Command(bin, "-dev-sign-in")
 	srv.Env = append(os.Environ(), "PORT="+strconv.Itoa(port), tilecards.URLEnv+"="+fixture.URL)
 	srv.Stderr = os.Stderr
 
