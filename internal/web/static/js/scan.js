@@ -58,7 +58,26 @@
     });
   };
 
-  const readLayout = () => ask({ type: "SCAN_SETTINGS" });
+  // The settings of the scan: the layout and, with the Archivist, enabled, rescan
+  // and fill. The page keeps the last ones it has and sends them whole with each
+  // change, so that a change of one never drops the others.
+  let curSettings = {};
+  let settingsRead = null;
+  const readLayout = () => {
+    settingsRead ||= ask({ type: "SCAN_SETTINGS" }).then((s) => {
+      curSettings = { ...s };
+      return s;
+    });
+    return settingsRead;
+  };
+  const saveSettings = (patch) => {
+    curSettings = { ...curSettings, ...patch };
+    return ask({ type: "SCAN_SETTINGS", settings: curSettings });
+  };
+  // The Archivist is the engine that assigns the location itself (capability
+  // scan-archivist). arch is what the parts of the page share about it.
+  const arch = { enabled: false };
+  const archivist = () => caps.includes("scan-archivist");
 
   // ---- the layout on the sync page ----
 
@@ -728,7 +747,7 @@
       }
       // A bad layout is not saved: the switch saves with the last good one.
       const layout = candidate === null ? savedLayout : candidate;
-      ask({ type: "SCAN_SETTINGS", settings: { layout, fillGaps: gaps.checked } }).then(() => {
+      saveSettings(archivist() ? { layout } : { layout, fillGaps: gaps.checked }).then(() => {
         savedLayout = layout;
         dispatchEvent(new CustomEvent("amasser-layout-saved", { detail: layout }));
         showError(null);
@@ -986,6 +1005,8 @@
     let linkingFor = null; // The clone whose link is on its way.
 
     const mode = () => document.querySelector("input[name=scan-mode]:checked").value;
+    const refreshQueue = () => refresh();
+    addEventListener("amasser-scan-refresh", refreshQueue);
     // Refile mode stays until the person leaves it: say so next to the code field.
     const showMode = () => {
       $("scan-refile-note").hidden = mode() !== "refile";
@@ -1099,7 +1120,7 @@
       const dismiss = canDismissAll() && drop > 0;
       $("scan-retry-all").hidden = retry === 0;
       $("scan-dismiss-all").hidden = !dismiss;
-      $("scan-bulk").hidden = retry === 0 && !dismiss;
+      $("scan-bulk").hidden = retry === 0 && !dismiss && $("scan-assign").hidden;
     };
 
     // ---- the rows ----
@@ -1408,9 +1429,10 @@
     const fileAway = $("scan-file");
     let layoutBlank = false;
     const showNoLayout = () => {
-      nolayout.hidden = !(layoutBlank && fileAway.checked);
+      nolayout.hidden = !(layoutBlank && (archivist() ? arch.enabled : fileAway.checked));
     };
     fileAway.addEventListener("change", showNoLayout);
+    addEventListener("amasser-archivist", showNoLayout);
     // The layout editor is on the same page: the hint and the box picker follow
     // the layout that it saves.
     const useLayout = (layout) => {
@@ -1495,11 +1517,15 @@
     }
 
     const submit = (text) => {
-      const opts = { mode: mode(), fileAway: $("scan-file").checked };
-      if (box.value) {
-        opts.reservedBox = box.value;
+      // With the Archivist the extension decides the location: the code is all it gets.
+      const req = { type: "SCAN", text };
+      if (!archivist()) {
+        req.opts = { mode: mode(), fileAway: $("scan-file").checked };
+        if (box.value) {
+          req.opts.reservedBox = box.value;
+        }
       }
-      return ask({ type: "SCAN", text, opts }).then(
+      return ask(req).then(
         (item) => {
           feedback(item.status !== "error");
           slotBig.textContent = item.slot ? `→ ${item.slot}` : item.message || "";
@@ -1756,6 +1782,118 @@
     });
   };
 
+  // ---- the Archivist settings ----
+
+  const initArchivist = () => {
+    if (!archivist()) {
+      return;
+    }
+    const enable = $("scan-enable");
+    const body = $("scan-archivist-body");
+    const assign = $("scan-assign");
+    const noSlots = $("scan-noslots");
+    $("scan-h-options").textContent = "Archivist settings";
+    for (const id of ["scan-archivist-intro", "scan-enable-label", "scan-rescan", "scan-fill"]) {
+      $(id).hidden = false;
+    }
+    $("scan-legacy").hidden = true;
+    $("amasser-fillgaps-row").hidden = true;
+
+    const radio = (name, value) => {
+      for (const r of document.querySelectorAll(`input[name=scan-${name}]`)) {
+        r.checked = r.value === value;
+      }
+    };
+    const showEnabled = () => {
+      body.hidden = !arch.enabled;
+      showWarnings();
+      dispatchEvent(new CustomEvent("amasser-archivist"));
+    };
+
+    // The state: the examples of the fill choices, no slots left, the decks that wait for one.
+    let st = {};
+    const showWarnings = () => {
+      noSlots.hidden = !(arch.enabled && st.scanNoSlots === true);
+      const backlog = Number(st.scanBacklog) || 0;
+      assign.hidden = !(arch.enabled && backlog > 0);
+      // The heading row shows its buttons when one of them does.
+      $("scan-bulk").hidden =
+        assign.hidden && $("scan-retry-all").hidden && $("scan-dismiss-all").hidden;
+    };
+    const exText = (id, v) => {
+      $(id).textContent = typeof v === "string" && v ? ` (for example ${v})` : "";
+    };
+    const takeState = (next) => {
+      st = { ...st, ...next };
+      const ex = st.scanFillExamples || {};
+      exText("scan-fill-lowest", ex.lowest);
+      exText("scan-fill-last", ex.last);
+      showWarnings();
+    };
+    let seq = 0;
+    const load = () => {
+      const n = ++seq;
+      return ask({ type: "GET_STATE" }).then(
+        (r) => {
+          if (n === seq) {
+            takeState(r);
+          }
+        },
+        () => {},
+      );
+    };
+
+    readLayout().then((s) => {
+      arch.enabled = s.enabled === true;
+      enable.checked = arch.enabled;
+      radio("rescan", s.rescan === "assign" ? "assign" : "keep");
+      radio("fill", s.fill === "last" ? "last" : "lowest");
+      showEnabled();
+    }, showError);
+    load();
+
+    enable.addEventListener("change", () => {
+      arch.enabled = enable.checked;
+      showEnabled();
+      saveSettings({ enabled: arch.enabled }).then(() => {
+        showError(null);
+        load();
+      }, showError);
+    });
+    for (const name of ["rescan", "fill"]) {
+      for (const r of document.querySelectorAll(`input[name=scan-${name}]`)) {
+        r.addEventListener("change", () => {
+          if (r.checked) {
+            saveSettings({ [name]: r.value }).then(() => showError(null), showError);
+          }
+        });
+      }
+    }
+    assign.addEventListener("click", () => {
+      assign.disabled = true;
+      ask({ type: "SCAN_ASSIGN" })
+        .then((r) => {
+          const n = r && Number(r.assigned);
+          $("scan-assign-msg").textContent = n
+            ? `Assigned a location to ${n} deck${n === 1 ? "" : "s"}.`
+            : "No deck got a location.";
+          showError(null);
+        }, showError)
+        .finally(() => {
+          assign.disabled = false;
+          load();
+          dispatchEvent(new CustomEvent("amasser-scan-refresh"));
+        });
+    });
+    onChange((status) => {
+      if ("scanNoSlots" in status || "scanBacklog" in status || "scanFillExamples" in status) {
+        takeState(status);
+      } else {
+        load();
+      }
+    });
+  };
+
   // ---- the Master Vault status at the top of the section ----
 
   const initMV = () => {
@@ -1944,6 +2082,7 @@
     initClones();
     initScan();
     initMV();
+    initArchivist();
     app.hidden = false;
     // The old refile link (/scan?refile=1) comes to type the code of a clone.
     if (new URLSearchParams(location.search).has("refile")) {

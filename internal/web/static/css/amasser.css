@@ -549,7 +549,40 @@ html.amasser-syncing .amasser-glow {
 
 .scan-mv-icon {
   flex: none;
-  color: var(--on-surface-variant);
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0;
+}
+
+.scan-mute {
+  margin-bottom: 0.5rem;
+}
+
+.scan-choice {
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.scan-choice legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.scan-noslots {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+
+.scan-noslots[hidden] {
+  display: none;
+}
+
+.scan-noslots svg {
+  flex: none;
+  color: var(--tertiary);
 }
 
 .scan-mv-actions {

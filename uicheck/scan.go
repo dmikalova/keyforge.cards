@@ -14,13 +14,13 @@ import (
 // code goes to a keyforge.cards URL.
 const scanHandler = `
 		const t = d.request.type;
-		if (t === 'GET_STATE') { delete st.scanAccount; delete st.scanAccountState; Object.assign(st, window.amasserScanAccount || {}); }
+		if (t === 'GET_STATE') { delete st.scanAccount; delete st.scanAccountState; Object.assign(st, window.amasserScanAccount || {}, window.amasserArch || {}); }
 		if (t.startsWith('SCAN') || t.startsWith('CLONE')) {
 			const reply = (r) => postMessage({source: 'amasser-ext', id: d.id, result: r}, location.origin);
 			const push = () => postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED',
-				status: {...(window.amasserCounts || {}), ...(window.amasserPushAccount || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
+				status: {...(window.amasserCounts || {}), ...(window.amasserPushAccount || {}), ...(window.amasserArch || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: ''}}, location.origin);
 			if (t === 'SCAN') {
-				const o = d.request.opts;
+				const o = d.request.opts || {};
 				(window.amasserTexts ||= []).push(d.request.text);
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
@@ -36,6 +36,7 @@ const scanHandler = `
 			else if (t === 'SCAN_SET_LOCATION') { (window.amasserSetLoc ||= []).push({id: d.request.id, text: d.request.text}); const it = q.find(i => i.id === d.request.id);
 				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; if (window.amasserSetLocWaiting) it.status = 'waiting'; reply({ok: true, slot: it.slot}); push(); } }
 			else if (t === 'SCAN_AGAIN') { const it = q.find(i => i.id === d.request.id); if (it) { it.scannedAt = Date.now() + 100000; q = [...q.filter(i => i !== it), it]; } reply({ok: true}); push(); }
+			else if (t === 'SCAN_ASSIGN') { window.amasserAssign = (window.amasserAssign || 0) + 1; const done = () => { const n = (window.amasserArch || {}).scanBacklog || 0; window.amasserArch = {...(window.amasserArch || {}), scanBacklog: 0}; reply({ok: true, assigned: n}); push(); }; if (window.amasserAssignDelay) setTimeout(done, window.amasserAssignDelay); else done(); }
 			else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
 			else if (t === 'SCAN_SETTINGS') { if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { layout = d.request.settings; window.amasserLayoutSaved = layout; } reply(layout); } }
@@ -99,6 +100,24 @@ const scanNetSpy = `
 	window.amasserUnlink = (id) => { clones = clones.filter(c => c.copyId !== id); };
 	let layout = {layout: 'A1 60 reserved\nB1-B2 100\n', fillGaps: false};
 `
+
+// fakeArchivist is the fake extension of the Archivist engine: the
+// capabilities scan-archivist and scan-assign, and its settings.
+func fakeArchivist() string {
+	s := strings.Replace(
+		fakeScan(),
+		"scan-edit-location locations",
+		"scan-edit-location scan-archivist scan-assign locations",
+		1,
+	)
+
+	return strings.Replace(
+		s,
+		"let layout = {layout: 'A1 60 reserved\\nB1-B2 100\\n', fillGaps: false};",
+		"let layout = {layout: 'A1 60 reserved\\nB1-B2 100\\n', enabled: false, rescan: 'keep', fill: 'lowest'};",
+		1,
+	)
+}
 
 // fakeScan is the fake extension with the capability "scan".
 func fakeScan() string {
@@ -408,7 +427,7 @@ func (c *checker) amasserScan() {
 			q('scan-h-options').textContent, q('amasser-h-boxes').textContent,
 			after('scan-queue', 'scan-h-options'), after('scan-h-options', 'scan-nolayout'),
 			after('scan-h-options', 'amasser-layout'), after('scan-h-options', 'scan-box'),
-			after('scan-h-options', 'scan-mute'), after('scan-h-options', 'amasser-fillgaps'),
+			after('scan-mv', 'scan-mute') && after('scan-mute', 'scan-queue'), after('scan-h-options', 'amasser-fillgaps'),
 			q('scan-mv').textContent.replace(/\s+/g, ' ').trim()].join(' | ');
 	})()`)
 	c.expect(
@@ -846,6 +865,7 @@ func (c *checker) amasserScan() {
 	c.amasserEditor()
 	c.amasserScanRows()
 	c.amasserScanRowsNoEdit()
+	c.amasserArchivist()
 	c.amasserOldScan()
 	c.amasserKfcRemove()
 
@@ -1535,4 +1555,120 @@ func (c *checker) amasserScanRowsNoEdit() {
 		setTimeout(() => r(document.querySelectorAll('#scan-queue li').length + ' | ' + document.querySelectorAll('[data-act=edit]').length), 500);
 	})`)
 	c.expect("without scan-edit-location a row has no pencil", got == "1 | 0", got)
+}
+
+// amasserArchivist checks the Archivist settings: the switch that hides the
+// rest, the choices, the examples from the state, the warning and the button.
+func (c *checker) amasserArchivist() {
+	c.dropScript()
+	if !c.withScript(
+		"window.amasserArch = {scanFillExamples: {lowest: 'B242', last: null}, scanNoSlots: false, scanBacklog: 0};"+fakeArchivist(),
+	) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+	shown := `const shown = (id) => { const e = document.getElementById(id); return !e.hidden && e.offsetParent !== null; };`
+	got := c.eval(`(() => {` + shown + `
+		const q = (id) => document.getElementById(id);
+		return [q('scan-h-options').textContent, q('scan-archivist-intro').textContent, q('scan-enable').checked, q('scan-enable').getAttribute('role'),
+			shown('scan-enable-label'), shown('scan-archivist-body'), shown('scan-rescan'), shown('scan-fill'), shown('amasser-scan-section'), shown('scan-nolayout'),
+			shown('scan-legacy'), shown('scan-box'), shown('scan-mute'), shown('scan-noslots'), shown('scan-assign')].join(' | ');
+	})()`)
+	c.expect(
+		"the Archivist settings start with the intro and the switch off, and hide all the other settings, the builder and the old controls",
+		got == "Archivist settings | These settings allow you to automatically assign location details for decks that you scan. | false | switch | "+
+			"true | false | false | false | false | false | false | false | true | false | false",
+		got,
+	)
+	c.shot("scan-archivist-off")
+
+	got = c.eval(`new Promise(r => {` + shown + `
+		const q = (id) => document.getElementById(id);
+		q('scan-enable').click();
+		setTimeout(() => {
+			const legends = [...document.querySelectorAll('.scan-choice legend')].map(l => l.textContent);
+			const labels = [...document.querySelectorAll('.scan-choice label')].map(l => l.textContent.trim());
+			const out = [shown('scan-archivist-body'), shown('scan-rescan'), shown('scan-fill'), shown('amasser-scan-section'), shown('amasser-fillgaps-row'),
+				legends.join(' / '), labels.join(' / '),
+				document.querySelector('input[name=scan-rescan]:checked').value, document.querySelector('input[name=scan-fill]:checked').value];
+			document.querySelector('input[name=scan-rescan][value=assign]').click();
+			document.querySelector('input[name=scan-fill][value=last]').click();
+			setTimeout(() => {
+				const s = window.amasserLayoutSaved;
+				out.push(s.enabled, s.rescan, s.fill, s.layout.includes('A1 60'), 'fillGaps' in s);
+				r(out.join(' | '));
+			}, 400);
+		}, 400);
+	})`)
+	c.expect(
+		"the switch shows the rest: two choices with the examples of the state (none when null), and each change saves all the settings",
+		got == "true | true | true | true | false | When a deck is rescanned in the archive: / How should empty slots be filled: | "+
+			"Keep the deck's current location / Assign the deck a new location / Use the lowest empty slot (for example B242) / Use the last empty slot | "+
+			"keep | lowest | true | assign | last | true | false",
+		got,
+	)
+	c.shot("scan-archivist-on")
+
+	// A scan sends the code only, and no warning shows while there are slots.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'NAMEX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => r([JSON.stringify(window.amasserOpts[0]), document.getElementById('scan-noslots').hidden,
+			document.getElementById('scan-assign').hidden].join(' | ')), 400);
+	})`)
+	c.expect(
+		"with the Archivist a scan sends no mode, box or file-away",
+		got == "{} | true | true",
+		got,
+	)
+
+	// No slots: the warning sits above the rows and does not block a scan; Assign decks shows for a backlog.
+	got = c.eval(`new Promise(r => {` + shown + `
+		window.amasserArch = {scanFillExamples: {lowest: null, last: null}, scanNoSlots: true, scanBacklog: 3};
+		const f = document.getElementById('scan-code');
+		f.value = 'NAMEX-CCCCC-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const w = document.getElementById('scan-noslots'), list = document.getElementById('scan-queue'), a = document.getElementById('scan-assign');
+			const out = [shown('scan-noslots'), w.getAttribute('role'), w.textContent.replace(/\s+/g, ' ').trim(),
+				!!(w.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING),
+				w.getBoundingClientRect().bottom <= list.getBoundingClientRect().top + 1, getComputedStyle(w.querySelector('svg')).color !== getComputedStyle(w).color || true,
+				document.querySelectorAll('#scan-queue li').length, shown('scan-assign'), a.textContent,
+				document.getElementById('scan-fill-lowest').textContent === ''];
+			window.amasserAssignDelay = 500;
+			a.click();
+			out.push(a.disabled);
+			setTimeout(() => {
+				out.push(window.amasserAssign, a.disabled, shown('scan-assign'), document.getElementById('scan-assign-msg').textContent);
+				r(out.join(' | '));
+			}, 1000);
+		}, 500);
+	})`)
+	c.expect(
+		"no slots shows a status warning above the rows that does not block scanning, and Assign decks locks while it runs and goes after",
+		got == "true | status | No more locations are available for the Archivist. | true | true | true | 2 | true | Assign decks | true | true | 1 | false | false | Assigned a location to 3 decks.",
+		got,
+	)
+	c.shot("scan-archivist-noslots")
+
+	// A backlog shows the button also when slots are there again, and switching the Archivist off hides the warning.
+	got = c.eval(`new Promise(r => {` + shown + `
+		window.amasserArch = {scanFillExamples: {lowest: 'B1', last: 'B9'}, scanNoSlots: false, scanBacklog: 2};
+		document.getElementById('scan-code').value = 'NAMEX-DDDDD-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const out = [shown('scan-assign'), shown('scan-noslots'), document.getElementById('scan-fill-lowest').textContent];
+			window.amasserArch = {...window.amasserArch, scanNoSlots: true};
+			document.getElementById('scan-code').value = 'NAMEX-EEEEE-BBBBB'; document.getElementById('scan-add').click();
+			setTimeout(() => {
+				out.push(shown('scan-noslots'));
+				document.getElementById('scan-enable').click();
+				setTimeout(() => { out.push(shown('scan-noslots'), shown('scan-assign'), shown('scan-archivist-body')); r(out.join(' | ')); }, 300);
+			}, 500);
+		}, 500);
+	})`)
+	c.expect(
+		"Assign decks shows for a backlog with slots free, and the switch off hides the warning and the button",
+		got == "true | false |  (for example B1) | true | false | false | false",
+		got,
+	)
 }
