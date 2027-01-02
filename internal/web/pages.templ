@@ -225,7 +225,8 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					<p id="scan-looking">Looking for the Amasser extension…</p>
 				</div>
 				<div class="settings">
-			<section id="scan-app" aria-labelledby="amasser-h-scan" data-zxing-js={ ScannerScript } data-zxing-wasm={ ScannerWasm } hidden>
+			<div id="scan-app" class="scan-stack" data-zxing-js={ ScannerScript } data-zxing-wasm={ ScannerWasm } hidden>
+			<section class="scan-card" aria-labelledby="amasser-h-scan">
 			<h2 id="amasser-h-scan">Scan decks</h2>
 			<div id="scan-mv" class="scan-mv" role="status">
 				<svg class="scan-mv-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="12" cy="12" r="3.5"></circle><path d="M12 8.5V6M12 18v-2.5M8.5 12H6M18 12h-2.5"></path></svg>
@@ -259,7 +260,8 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 			</div>
 			<p id="scan-camera-note" class="hint" role="status" hidden></p>
 			<p id="scan-focus-hint" class="hint" hidden>Tap the picture to focus.</p>
-			<div class="scan-queue-box">
+			</section>
+			<section class="scan-card scan-queue-box" aria-labelledby="scan-h-queue">
 				<h3 id="scan-h-queue">Queue</h3>
 				<p id="scan-status" role="status"></p>
 				<div id="scan-bulk" class="row" hidden>
@@ -267,9 +269,9 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					<button type="button" id="scan-dismiss-all" class="button small danger" hidden>Dismiss all</button>
 				</div>
 				<ul id="scan-queue" class="scan-queue"></ul>
-			</div>
-			<div class="scan-options" role="group" aria-labelledby="scan-h-options">
-				<h3 id="scan-h-options">Location options</h3>
+			</section>
+			<section class="scan-card scan-options" aria-labelledby="scan-h-options">
+				<h2 id="scan-h-options">Location options</h2>
 				<p id="scan-nolayout" class="hint" role="status" hidden>
 					No box layout: scans are not filed. Set one under Sort decks into locations.
 				</p>
@@ -322,7 +324,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 						<ul id="amasser-layout-errors" class="layout-errors" role="status"></ul>
 					</details>
 				</div>
-			</div>
+			</section>
 			<dialog id="scan-dismiss-dialog" class="mk-dialog" aria-labelledby="scan-dismiss-title" aria-describedby="scan-dismiss-text">
 				<div class="mk-dialog-head">
 					<h2 id="scan-dismiss-title">Dismiss all?</h2>
@@ -351,7 +353,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 					</div>
 				</div>
 			</dialog>
-		</section>
+			</div>
 			<section id="amasser-clones-section" aria-labelledby="amasser-h-clones" hidden>
 			<h2 id="amasser-h-clones">Clones without a deck</h2>
 			<p class="hint">

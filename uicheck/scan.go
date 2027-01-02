@@ -371,7 +371,7 @@ func (c *checker) amasserScan() {
 
 	got = c.eval(`(() => {
 		const q = (id) => document.getElementById(id);
-		const heads = [...document.querySelectorAll('.settings > section > h2')].slice(0, 3).map(h => h.textContent).join(',');
+		const heads = [...document.querySelectorAll('.scan-stack > section > h2, .settings > section > h2')].slice(0, 4).map(h => h.textContent).join(',');
 		const after = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
 		return [heads, q('scan-code').placeholder + (q('scan-code').labels[0].classList.contains('mk-sr') ? '' : ' (label shows)') + (document.getElementById('scan-hint') ? ' (hint)' : ''), q('scan-camera').textContent.trim(),
 			q('scan-h-options').textContent, q('amasser-h-boxes').textContent,
@@ -382,7 +382,7 @@ func (c *checker) amasserScan() {
 	})()`)
 	c.expect(
 		"the scan page has the scan section first, the new texts and the options at the bottom",
-		got == "Scan decks,Clones without a deck | Type or use a USB scanner to register a deck code. | Scan with camera | "+
+		got == "Scan decks,Location options,Clones without a deck | Type or use a USB scanner to register a deck code. | Scan with camera | "+
 			"Location options | Sort decks into locations | true | true | true | true | true | true | MV: ada, bob",
 		got,
 	)

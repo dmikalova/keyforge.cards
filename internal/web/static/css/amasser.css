@@ -104,7 +104,8 @@
 }
 
 .settings > section,
-.settings > fieldset {
+.settings > fieldset,
+.scan-stack > section {
   margin: 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--outline-variant);
@@ -636,14 +637,10 @@ html.amasser-syncing .amasser-glow {
   cursor: pointer;
 }
 
-.scan-queue-box {
-  margin-top: 1.25rem;
-}
-
-.scan-options {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--outline-variant);
+.scan-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
 #scan-app h3,
