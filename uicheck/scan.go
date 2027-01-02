@@ -31,7 +31,7 @@ const scanHandler = `
 				window.amasserOpts.push(o);
 				reply(item);
 				const last = q[q.length - 1];
-					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'importing'; if (/STAGEDONE/.test(d.request.text)) last.stage = 'done'; if (/LOOKX/.test(d.request.text)) { last.status = 'working'; last.stage = 'registered'; last.deckId = '0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30'; } if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; if (/MSGY/.test(d.request.text)) last.message = 'Label printed'; push(); }, window.amasserHold || 50);
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /KNOWNX/.test(d.request.text) ? 'known' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'importing'; if (/STAGEDONE/.test(d.request.text)) last.stage = 'done'; if (/LOOKX/.test(d.request.text)) { last.status = 'working'; last.stage = 'registered'; last.deckId = '0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30'; } if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; if (/MSGY/.test(d.request.text)) last.message = 'Label printed'; push(); }, window.amasserHold || 50);
 			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; const rr = {...(window.amasserScanAccount || {})}; if (window.amasserRefreshDelay) setTimeout(() => reply(rr), window.amasserRefreshDelay); else reply(rr); }
 			else if (t === 'SCAN_SET_LOCATION') { (window.amasserSetLoc ||= []).push({id: d.request.id, text: d.request.text}); const it = q.find(i => i.id === d.request.id);
 				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; if (window.amasserSetLocWaiting) it.status = 'waiting'; reply({ok: true, slot: it.slot}); push(); } }
@@ -141,7 +141,7 @@ func fakeScan() string {
 // sepExample is the example layout of the extension with a separator: the
 // kind of the primary index is not written, the extension derives it.
 const sepExample = `{"v":2,"groups":[{"prefix":"","primary":{"from":"A","to":"E"},"secondary":{"from":1,"to":6,"leadingZeros":0},` +
-	`"sep":"-","suffix":"","capacity":100,"perBox":{"A-1":60},"reserved":false}],"blocked":[{"box":"A-2","from":90,"to":99}]}`
+	`"sep":"-","capacity":100,"perBox":{"A-1":60},"reserved":false}],"blocked":[{"box":"A-2","from":90,"to":99}]}`
 
 // adrExample is the layout of ADR 0002 of keyforge-amasser. The extension
 // tests parse the same text: keep the two in step.
@@ -204,12 +204,12 @@ func (c *checker) amasserScan() {
 			const nums = L.parseLayout(JSON.stringify({v: 2, groups: [{primary: {from: 1, to: 2}, secondary: {from: 1, to: 2}, sep: '.', capacity: 10}]})).boxes.map(b => b.id).join(' ');
 			return [ids.length, ids[0], ids[29], slots, blocked, nums,
 				err(g({primary: {from: 'A', to: '2'}})), err(g({sep: 'ab'})), err(g({sep: '→ '})), err(g({sep: 'x'.repeat(17)})), err(g({primary: {from: 'A', to: 'CC'}})), err({v: 2, groups: [{primary: {from: 'A', to: 'B'}, sep: '-', capacity: 10}]}),
-				err(g({sep: '-', perBox: {A1: 5}}))].join(' | ');
+				err(g({sep: '-', perBox: {A1: 5}})), err(g({suffix: 'X'})), err(g({suffix: ''}))].join(' | ');
 		})()`)
 		c.expect(
 			"the layout has a separator and derives the kind of the index from its ends",
 			got == "30 | A-1 | E-6 | A-100 A-159 A-200 A-299 | [[90,99]] | 1.1 1.2 2.1 2.2 | "+
-				"a letter index is 1 to 8 capital letters | ok | ok | the separator is up to 16 characters | ok | a separator needs a secondary index | perBox names box A1, which is not in this group",
+				"a letter index is 1 to 8 capital letters | ok | ok | the separator is up to 16 characters | ok | a separator needs a secondary index | perBox names box A1, which is not in this group | suffix is no longer supported: remove it from the group | suffix is no longer supported: remove it from the group",
 			got,
 		)
 	}
@@ -897,6 +897,7 @@ func (c *checker) amasserScan() {
 	c.amasserOldScan()
 	c.amasserKfcRemove()
 	c.amasserRowWords()
+	c.amasserCodeMask()
 
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
@@ -1229,13 +1230,13 @@ func (c *checker) amasserRowWords() {
 
 	got := c.eval(`new Promise(r => {
 		const f = document.getElementById('scan-code');
-		const codes = ['STAGEDONE-AAAAA-BBBBB', 'CLAIMEDX-NAMED-AAAAA', 'UUIDX-AAAAA-BBBBB', 'LOOKX-AAAAA-BBBBB'];
+		const codes = ['KNOWNX-AAAAA-BBBBB', 'FAILZ-AAAAA-BBBBB', 'STAGEDONE-AAAAA-BBBBB', 'CLAIMEDX-NAMED-AAAAA', 'UUIDX-AAAAA-BBBBB', 'LOOKX-AAAAA-BBBBB'];
 		let i = 0;
 		const next = () => {
 			if (i === codes.length) {
 				setTimeout(() => r([...document.querySelectorAll('#scan-queue > li')].map(li => {
 					const t = (sel) => { const e = li.querySelector(sel); return e ? e.textContent : '-'; };
-					return [t('.state'), t('.stage'), t('.name'), li.querySelector('[data-act=open]') !== null].join('|');
+					return [t('.state'), t('.stage'), t('.name'), li.querySelector('[data-act=open]') !== null, li.querySelector('[data-act=retry]') !== null, li.querySelector('[data-act=edit]') !== null].join('|');
 				}).join(' / ')), 300);
 				return;
 			}
@@ -1246,8 +1247,83 @@ func (c *checker) amasserRowWords() {
 	})`)
 	c.expect(
 		"a finished row says Registered once, a stage shows only while it adds to the state, and a known deck has its name or a line for it, and its link",
-		got == "Working|Registered|Looking up the name…|true / Registered|-|Unnamed deck|true / "+
-			"Claimed by another user|-|Dragon Tamer|true / Registered|-|-|false",
+		got == "Working|Registered|Looking up the name…|true|false|false / Registered|-|Unnamed deck|true|false|true / "+
+			"Claimed by another user|-|Dragon Tamer|true|false|true / Registered|-|-|false|false|true / "+
+			"Error: Master Vault is down|-|-|false|true|true / Already in a collection: deck not identified|-|-|false|true|true",
+		got,
+	)
+
+	// A deck that is already in a collection but not identified is not an error: no red, a Retry, and Retry all counts it.
+	got = c.eval(`(() => {
+		const rows = [...document.querySelectorAll('#scan-queue > li')];
+		const known = rows.find(li => li.classList.contains('known')), bad = rows.find(li => li.classList.contains('error'));
+		const col = (li) => getComputedStyle(li.querySelector('.state')).color + getComputedStyle(li).borderTopColor;
+		return [col(known) !== col(bad), document.getElementById('scan-retry-all').hidden, document.body.innerText.includes('known')].join(' | ');
+	})()`)
+	c.expect(
+		"a known deck has no error colour, and Retry all shows",
+		got == "true | false | false",
+		got,
+	)
+}
+
+// amasserCodeMask checks the deck code field: capitals and digits, a hyphen
+// after each 5, the C- of a clone, a pasted link, the caret, and the code that
+// the extension gets.
+func (c *checker) amasserCodeMask() {
+	c.dropScript()
+
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+
+	got := c.eval(`(() => {
+		const f = document.getElementById('scan-code');
+		const fire = (v, caret) => { f.value = v; f.setSelectionRange(caret, caret); f.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertText'})); };
+		const type = (s) => { f.value = ''; for (const ch of s) { const p = f.selectionStart; fire(f.value.slice(0, p) + ch + f.value.slice(f.selectionEnd), p + 1); } return f.value + '@' + f.selectionStart; };
+		const paste = (text) => { f.value = ''; const dt = new DataTransfer(); dt.setData('text', text); f.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); return f.value; };
+		const key = (k) => f.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+		const out = [];
+		out.push(type('abcdefgh'));
+		out.push(type('abcdefghijklmnopqrst'));
+		out.push(type('c-abcdefg'));
+		out.push(type('ab c!d-e'));
+		out.push(paste('https://www.keyforgegame.com/deck-details/abcde-fghij-klmno?x=1'));
+		out.push(paste('  abcdefghijklmno '));
+		out.push(paste('https://www.keyforgegame.com/deck-details/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/'));
+		out.push(paste('C-abcdefghijklmno'));
+		// The caret stays after the letter that was typed in the middle.
+		f.value = 'ABCDE-FGHIJ'; fire('ABCxDE-FGHIJ', 4); out.push(f.value + '@' + f.selectionStart);
+		// Backspace over a hyphen takes the letter before it.
+		f.value = 'ABCDE-FGH'; f.setSelectionRange(6, 6); key('Backspace'); out.push(f.value + '@' + f.selectionStart);
+		f.value = 'ABCDE-FGH'; f.setSelectionRange(5, 5); key('Delete'); out.push(f.value + '@' + f.selectionStart);
+		return out.join(' | ');
+	})()`)
+	c.expect(
+		"the code field puts capitals and digits in XXXXX-XXXXX-XXXXX, keeps a clone's C-, takes a link's last segment, and keeps the caret",
+		got == "ABCDE-FGH@9 | ABCDE-FGHIJ-KLMNO@17 | C-ABCDE-FG@10 | ABCDE@5 | ABCDE-FGHIJ-KLMNO | ABCDE-FGHIJ-KLMNO | "+
+			"0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D | C-ABCDE-FGHIJ-KLMNO | ABCXD-EFGHI-J@4 | ABCDF-GH@4 | ABCDE-GH@5",
+		got,
+	)
+
+	// Enter and Add send the formatted code, and the clone dialog field has the same mask.
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		window.amasserTexts = [];
+		f.value = ''; f.focus();
+		for (const ch of 'abcdefghijklmno') { const p = f.selectionStart; f.value = f.value.slice(0, p) + ch; f.setSelectionRange(p + 1, p + 1); f.dispatchEvent(new InputEvent('input', {bubbles: true})); }
+		f.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+		setTimeout(() => {
+			const k = document.getElementById('scan-clone-code');
+			k.value = 'c-abcde'; k.dispatchEvent(new InputEvent('input', {bubbles: true}));
+			r([window.amasserTexts.join(','), f.value === '', k.value, JSON.stringify(Object.keys(localStorage)).includes('ABCDE')].join(' | '));
+		}, 400);
+	})`)
+	c.expect(
+		"Enter sends the formatted code, the field empties, the clone field has the mask, and nothing is stored",
+		got == "ABCDE-FGHIJ-KLMNO | true | C-ABCDE | false",
 		got,
 	)
 }
@@ -1877,7 +1953,7 @@ func (c *checker) amasserBuilder() {
 	c.expect(
 		"the builder keeps a prefix as typed, has no suffix field, shows the default ends, and lists the first two and the last box",
 		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | false | false | true | "+
-			"Box  📦ab A400 -  📦ab A499 / Box  📦ab A500 -  📦ab A599 / … / Box  📦ab Z1000 -  📦ab Z1099 | Box 100 - 109 / Box 200 - 209 / … / Box 1000 - 1009 | true",
+			"Box  📦ab A400 -  📦ab A499 / Box  📦ab A500 -  📦ab A599 / … / Box  📦ab Z1000 -  📦ab Z1099 | Box 10 - 19 / Box 20 - 29 / … / Box 100 - 109 | true",
 		got,
 	)
 	c.shot("scan-builder")
@@ -1949,24 +2025,24 @@ func (c *checker) amasserBuilder() {
 		got,
 	)
 
-	// The layout of an old store: the boxes with their own capacity, reserved ranges, a suffix and leading zeros
+	// The layout of an old store: the boxes with their own capacity, reserved ranges and leading zeros
 	// are not edited here, and a save keeps them as they were.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const spec = {v: 2, groups: [{primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2, leadingZeros: 2}, capacity: 100, suffix: 'X', perBox: {A01X: 60}}],
-			blocked: [{box: 'B02X', from: 90, to: 99}]};
+		const spec = {v: 2, groups: [{primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2, leadingZeros: 2}, capacity: 100, perBox: {A01: 60}}],
+			blocked: [{box: 'B02', from: 90, to: 99}]};
 		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
 		setTimeout(() => {
 			commit(f(1, 'capacity'), '120');
 			setTimeout(() => {
 				const o = JSON.parse(saved()), g = o.groups[0];
-				r([err(1) === '', g.capacity, g.suffix, JSON.stringify(g.perBox), g.secondary.leadingZeros, JSON.stringify(o.blocked),
+				r([err(1) === '', g.capacity, 'suffix' in g, JSON.stringify(g.perBox), g.secondary.leadingZeros, JSON.stringify(o.blocked),
 					document.getElementById('amasser-layout-general').textContent === ''].join(' | '));
 			}, 900);
 		}, 900);
 	})`)
 	c.expect(
-		"a layout with a suffix, capacities per box, reserved ranges and leading zeros keeps them when a group is edited",
-		got == `true | 120 | X | {"A01X":60} | 2 | [{"box":"B02X","from":90,"to":99}] | true`,
+		"a layout with capacities per box, reserved ranges and leading zeros keeps them when a group is edited",
+		got == `true | 120 | false | {"A01":60} | 2 | [{"box":"B02","from":90,"to":99}] | true`,
 		got,
 	)
 
@@ -1983,6 +2059,35 @@ func (c *checker) amasserBuilder() {
 	c.expect(
 		"the section headings are one size, the sub-headings and legends are smaller, and a group legend is smaller still",
 		got == "H2,H2,H2,H2 | 1 | H3,LEGEND,LEGEND | true | 1 | true | true",
+		got,
+	)
+
+	// pad is written as the extension reads it: true is the digits of capacity - 1, false has no zeros, missing has at least 2.
+	got = c.eval(`(() => {
+		const L = amasserLayout;
+		const at = (cap, pad, ...pos) => {
+			const g = {primary: {from: 'A', to: 'A'}, capacity: cap};
+			if (pad !== undefined) g.pad = pad;
+			const r = L.parseLayout(JSON.stringify({v: 2, groups: [g]}));
+			return pos.map(p => L.slotOf(r.boxes[0], p)).join(',');
+		};
+		return [at(10, true, 0, 9), at(10, false, 0, 9), at(10, undefined, 0, 9), at(100, true, 0, 99), at(100, false, 5, 10), at(100, undefined, 0, 99), at(1000, true, 0, 999)].join(' | ');
+	})()`)
+	c.expect(
+		"the slot names follow the extension: pad true has the digits of capacity - 1, false has no zeros, missing has at least 2",
+		got == "A0,A9 | A0,A9 | A00,A09 | A00,A99 | A5,A10 | A00,A99 | A000,A999",
+		got,
+	)
+
+	// A new group has pad off, and a group stored without pad shows it on (the old rule pads).
+	got = c.eval(`(() => {` + jsEditor + `
+		const old = f(1, 'pad').checked;
+		document.getElementById('amasser-group-add').click();
+		return [old, f(2, 'pad').checked].join(' | ');
+	})()`)
+	c.expect(
+		"a new group has the padding off and a stored group without pad shows it on",
+		got == "true | false",
 		got,
 	)
 

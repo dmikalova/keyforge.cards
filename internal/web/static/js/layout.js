@@ -14,7 +14,6 @@
   const maxCapacity = 10000;
   const maxGroups = 200;
   const maxEntries = 1000;
-  const maxAffix = 8;
   const maxSep = 16;
   const maxPrefix = 16;
 
@@ -33,7 +32,6 @@
       return Array.from(l).length === 1 ? l : c;
     }).join("");
   const maxNum = 999999;
-  const affixRe = /^[A-Z0-9._-]*$/;
   const idRe = /^([A-Z]{1,8})(\d{1,6})$/;
 
   const isInt = (n, min, max) =>
@@ -61,26 +59,32 @@
 
   const pad = (n, w) => String(n).padStart(w, "0");
 
-  // A group pads its positions with zeros (pad is true or missing) to the
-  // digits of capacity - 1, at least 2; with pad false a position has no zeros.
-  const padded = (b) => b.pad !== false;
-  const width = (b) => (padded(b) ? Math.max(2, String(b.capacity - 1).length) : 1);
+  // The padding of a group, as the extension has it: pad true writes exactly the
+  // digits of capacity - 1 (capacity 100: 00 to 99, capacity 10: 0 to 9), pad
+  // false writes no zeros (A5, A10), and a layout stored before pad (missing)
+  // has at least 2 digits.
+  const padding = (b) => (b.pad === undefined ? "legacy" : b.pad ? "exact" : "none");
+  const width = (b) => {
+    const digits = String(b.capacity - 1).length;
+    const p = padding(b);
+    return p === "exact" ? digits : p === "none" ? 1 : Math.max(2, digits);
+  };
 
   // slotOf is the slot of a position in a box: box B2 and 15 make "B215".
   const slotOf = (b, pos) =>
-    `${b.head}${padded(b) ? String(pos).padStart(width(b), "0") : pos}${b.tail}`;
+    `${b.head}${padding(b) === "none" ? String(pos) : String(pos).padStart(width(b), "0")}`;
 
   const posOf = (b, slot) => {
-    if (!slot.startsWith(b.head) || !slot.endsWith(b.tail)) {
+    if (!slot.startsWith(b.head)) {
       return null;
     }
-    const end = slot.length - b.tail.length;
-    if (end < b.head.length) {
-      return null;
+    const d = slot.slice(b.head.length);
+    if (padding(b) === "none") {
+      return /^(?:0|[1-9]\d*)$/.test(d) && d.length <= 9 && Number(d) < b.capacity
+        ? Number(d)
+        : null;
     }
-    const d = slot.slice(b.head.length, end);
-    const shape = padded(b) ? d.length === width(b) && /^\d+$/.test(d) : /^(0|[1-9]\d*)$/.test(d);
-    return shape && Number(d) < b.capacity ? Number(d) : null;
+    return d.length === width(b) && /^\d+$/.test(d) && Number(d) < b.capacity ? Number(d) : null;
   };
 
   const isEmpty = (v) => v === undefined || v === null || v === "";
@@ -155,18 +159,15 @@
     if (o === null || typeof o !== "object") {
       return "the group is not an object";
     }
-    // The prefix is any text, as typed. The suffix is only for a layout that has one.
+    // The prefix is any text, as typed.
     if (
       o.prefix !== undefined &&
       (typeof o.prefix !== "string" || [...o.prefix].length > maxPrefix)
     ) {
       return `the prefix is up to ${maxPrefix} characters`;
     }
-    if (
-      o.suffix !== undefined &&
-      (typeof o.suffix !== "string" || o.suffix.length > maxAffix || !affixRe.test(o.suffix))
-    ) {
-      return `the suffix is up to ${maxAffix} of A-Z 0-9 . _ -`;
+    if (o.suffix !== undefined) {
+      return "suffix is no longer supported: remove it from the group";
     }
     if (o.sep !== undefined) {
       if (typeof o.sep !== "string" || [...o.sep].length > maxSep) {
@@ -222,7 +223,6 @@
   const expand = (g, index) => {
     const out = [];
     const prefix = g.prefix || "";
-    const suffix = g.suffix || "";
     const p = g.primary;
     const n = primaryCount(p);
     for (let i = 0; i < n; i++) {
@@ -237,11 +237,10 @@
         const secondaryPad = g.secondary ? g.secondary.leadingZeros || 0 : 0;
         const head = `${prefix}${primary}${secondary === null ? "" : `${g.sep || ""}${pad(secondary, secondaryPad)}`}`;
         out.push({
-          id: `${head}${suffix}`,
+          id: head,
           primary,
           secondary,
           head,
-          tail: suffix,
           capacity: g.capacity,
           baseCapacity: g.capacity,
           reserved: g.reserved === true,
@@ -255,11 +254,10 @@
   };
 
   // overlap tells if two groups make the same boxes (same prefix, separator,
-  // suffix and padding, and ranges that meet). It returns where, such as "A1-A5".
+  // and ranges that meet). It returns where, such as "A1-A5".
   const overlap = (a, b) => {
     const same =
       fold(a.prefix || "") === fold(b.prefix || "") &&
-      fold(a.suffix || "") === fold(b.suffix || "") &&
       (a.secondary === undefined) === (b.secondary === undefined) &&
       (a.secondary === undefined || (a.sep || "") === (b.sep || "")) &&
       a.primary.kind === b.primary.kind &&
@@ -288,10 +286,9 @@
       return null;
     }
     const prefix = a.prefix || "";
-    const suffix = a.suffix || "";
     const join = (x, y) => (x === y ? x : `${x}-${y}`);
     if (a.secondary === undefined) {
-      return join(`${prefix}${name(lo)}${suffix}`, `${prefix}${name(hi)}${suffix}`);
+      return join(`${prefix}${name(lo)}`, `${prefix}${name(hi)}`);
     }
     const slo = Math.max(a.secondary.from, b.secondary.from);
     const shi = Math.min(a.secondary.to, b.secondary.to);
@@ -301,8 +298,8 @@
     const w = a.secondary.leadingZeros || 0;
     const sep = a.sep || "";
     return join(
-      `${prefix}${name(lo)}${sep}${pad(slo, w)}${suffix}`,
-      `${prefix}${name(hi)}${sep}${pad(shi, w)}${suffix}`,
+      `${prefix}${name(lo)}${sep}${pad(slo, w)}`,
+      `${prefix}${name(hi)}${sep}${pad(shi, w)}`,
     );
   };
 
@@ -313,22 +310,18 @@
   // capacity 1000 and B10 with capacity 100 both have "B1050". It returns
   // null when the work is spent.
   const collides = (a0, b0, work) => {
-    // Slot names match without case, so the heads and tails are compared folded.
-    const a = { ...a0, head: fold(a0.head), tail: fold(a0.tail) };
-    const b = { ...b0, head: fold(b0.head), tail: fold(b0.tail) };
-    // Two padded boxes give slots of one length; an unpadded box gives several.
+    // Slot names match without case, so the heads are compared folded.
+    const a = { ...a0, head: fold(a0.head) };
+    const b = { ...b0, head: fold(b0.head) };
+    // Fixed widths that differ never meet; an unpadded box has every width.
     if (
-      padded(a) &&
-      padded(b) &&
-      width(a) + a.head.length + a.tail.length !== width(b) + b.head.length + b.tail.length
+      padding(a) !== "none" &&
+      padding(b) !== "none" &&
+      width(a) + a.head.length !== width(b) + b.head.length
     ) {
       return false;
     }
     if (!a.head.startsWith(b.head) && !b.head.startsWith(a.head)) {
-      return false;
-    }
-    const [short, long] = a.tail.length <= b.tail.length ? [a.tail, b.tail] : [b.tail, a.tail];
-    if (!long.endsWith(short)) {
       return false;
     }
     work.left -= a.capacity;

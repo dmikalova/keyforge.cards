@@ -125,6 +125,86 @@
   // The setting holds at most 20000 characters.
   const maxLayoutText = 20000;
 
+  // ---- the mask of a deck code ----
+  // A deck code is XXXXX-XXXXX-XXXXX, and a clone's is C-XXXXX-XXXXX-XXXXX. The
+  // field puts what is typed or pasted in that shape as it goes: capitals and
+  // digits only, a hyphen after each 5, and the caret stays after the same
+  // character. A deck ID (a UUID) is left as it is. A code goes nowhere but the
+  // field and the request: it is never stored or logged.
+  const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const formatCode = (raw) => {
+    const t = String(raw).trim();
+    if (UUID_TEXT.test(t)) {
+      return t.toUpperCase();
+    }
+    const clone = /^c-/i.test(t);
+    const chars = (clone ? t.slice(2) : t)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 15);
+    const groups = chars.match(/.{1,5}/g) || [];
+    return (clone ? "C-" : "") + groups.join("-");
+  };
+  // A pasted link gives its last path segment, as the QR reader of the Master Vault does.
+  const codeOfPaste = (text) => {
+    const t = String(text).trim();
+    if (!t.includes("/")) {
+      return t;
+    }
+    const path = t.split(/[?#]/)[0].split("/").filter(Boolean);
+    return path.length > 0 ? path[path.length - 1] : "";
+  };
+  const maskCode = (input) => {
+    // apply puts raw in shape and the caret after the same count of characters.
+    const apply = (raw, caret) => {
+      const before = formatCode(raw.slice(0, caret));
+      const out = formatCode(raw);
+      // The caret goes after as many letters and digits as were before it.
+      const n = before.replace(/[^A-Z0-9]/g, "").length - (/^C-/.test(before) ? 1 : 0);
+      let at = 0;
+      let seen = 0;
+      const lead = /^C-/.test(out) ? 2 : 0;
+      at = lead;
+      while (at < out.length && seen < n) {
+        if (out[at] !== "-") {
+          seen++;
+        }
+        at++;
+      }
+      input.value = out;
+      input.setSelectionRange(at, at);
+    };
+    input.addEventListener("input", () =>
+      apply(input.value, input.selectionStart ?? input.value.length),
+    );
+    input.addEventListener("paste", (e) => {
+      const text = e.clipboardData && e.clipboardData.getData("text");
+      if (typeof text !== "string") {
+        return;
+      }
+      e.preventDefault();
+      const s = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? s;
+      const seg = codeOfPaste(text);
+      apply(input.value.slice(0, s) + seg + input.value.slice(end), s + seg.length);
+    });
+    // Backspace over a hyphen takes the letter before it; Delete the one after it.
+    input.addEventListener("keydown", (e) => {
+      const s = input.selectionStart;
+      if (s === null || s !== input.selectionEnd || e.isComposing) {
+        return;
+      }
+      const v = input.value;
+      if (e.key === "Backspace" && s >= 2 && v[s - 1] === "-") {
+        e.preventDefault();
+        apply(v.slice(0, s - 2) + v.slice(s), s - 2);
+      } else if (e.key === "Delete" && v[s] === "-" && s + 2 <= v.length) {
+        e.preventDefault();
+        apply(v.slice(0, s + 1) + v.slice(s + 2), s + 1);
+      }
+    });
+  };
+
   const initLayout = () => {
     const area = $("amasser-layout");
     if (!area) {
@@ -188,8 +268,8 @@
       return k !== "" && (b.trim() === "" || k === one(b)) ? k : null;
     };
 
-    // The boxes with their own capacity, the reserved ranges, the suffix and
-    // the leading zeros of an old layout are not edited here: a group keeps
+    // The boxes with their own capacity, the reserved ranges and the leading
+    // zeros of an old layout are not edited here: a group keeps
     // them as they were, and the advanced editor changes them.
     let blockedKeep = [];
 
@@ -251,9 +331,6 @@
         if (sep) {
           g.sep = sep;
         }
-      }
-      if (kept.suffix) {
-        g.suffix = kept.suffix;
       }
       g.capacity = num(q("capacity").value);
       if (kept.perBox) {
@@ -433,12 +510,12 @@
         sto.value = g.secondary.to === undefined ? "" : g.secondary.to;
       }
       li._kept = {
-        suffix: g.suffix,
         perBox: g.perBox,
         primaryZeros: p.leadingZeros,
         secondaryZeros: g.secondary && g.secondary.leadingZeros,
       };
       capacity.value = g.capacity === undefined ? "" : g.capacity;
+      // A layout stored before pad pads (at least 2 digits): its box shows checked.
       pad.checked = g.pad !== false;
       reserved.checked = g.reserved === true;
       sync();
@@ -722,7 +799,7 @@
       const li = groupRow({
         primary: { kind: "letters", from: "A" },
         capacity: 100,
-        ...(archivist() ? { pad: true } : {}),
+        ...(archivist() ? { pad: false } : {}),
       });
       groupsEl.append(li);
       numberRows();
@@ -919,6 +996,8 @@
     const queue = $("scan-queue");
     const slotBig = $("scan-slot");
     const code = $("scan-code");
+    maskCode(code);
+    maskCode($("scan-clone-code"));
     const box = $("scan-box");
     const mute = $("scan-mute");
     let cloneFor = null; // The queue item of the clone that waits for its original.
@@ -986,6 +1065,7 @@
       yours: "Already yours",
       claimed: "Claimed by another user",
       invalid: "Not found",
+      known: "Already in a collection: deck not identified",
       error: "Error",
       clone: "Clone",
       linked: "Already linked",
@@ -1048,7 +1128,7 @@
       const retry =
         typeof counts.retryable === "number"
           ? counts.retryable
-          : items.filter((i) => i.status === "error").length;
+          : items.filter((i) => i.status === "error" || i.status === "known").length;
       const drop =
         typeof counts.dismissable === "number"
           ? counts.dismissable
@@ -1145,7 +1225,7 @@
         state.append(el("span", { className: "message", textContent: String(it.message) }));
       }
       const actions = el("div", { className: "scan-item-actions" });
-      if (it.status === "error") {
+      if (it.status === "error" || it.status === "known") {
         const retry = el("button", {
           type: "button",
           className: "button small secondary",

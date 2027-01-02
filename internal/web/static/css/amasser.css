@@ -877,7 +877,8 @@ html.amasser-syncing .amasser-glow {
   border-color: var(--error);
 }
 
-.scan-item.claimed {
+.scan-item.claimed,
+.scan-item.known {
   border-color: var(--outline);
 }
 
