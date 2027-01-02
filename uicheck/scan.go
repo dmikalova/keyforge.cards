@@ -39,7 +39,7 @@ const scanHandler = `
 			else if (t === 'SCAN_ASSIGN') { window.amasserAssign = (window.amasserAssign || 0) + 1; const done = () => { const n = (window.amasserArch || {}).scanBacklog || 0; window.amasserArch = {...(window.amasserArch || {}), scanBacklog: 0}; reply({ok: true, assigned: n}); push(); }; if (window.amasserAssignDelay) setTimeout(done, window.amasserAssignDelay); else done(); }
 			else if (t === 'SCAN_QUEUE') reply(q);
 			else if (t === 'SCAN_STATUS') reply({...(window.amasserCounts || {}), left: q.filter(i => i.status === 'queued').length, etaMs: 0, banner: q.length > 3 ? 'Master Vault is slow: waiting 10 s' : ''});
-			else if (t === 'SCAN_SETTINGS') { if (window.amasserSettingsFail && !d.request.settings) { reply({error: 'boom'}); } else if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { (window.amasserSettingsSent ||= []).push(JSON.stringify(d.request.settings)); layout = {...layout, ...d.request.settings}; window.amasserLayoutSaved = layout; } reply(layout); } }
+			else if (t === 'SCAN_SETTINGS') { if ((window.amasserSettingsFail || window.amasserSettingsFailOnce) && !d.request.settings) { window.amasserSettingsFailOnce = false; reply({error: 'boom'}); } else if (d.request.settings && String(d.request.settings.layout).length > 20000) { window.amasserRejected = (window.amasserRejected || 0) + 1; reply({error: 'bad request'}); } else { if (d.request.settings) { (window.amasserSettingsSent ||= []).push(JSON.stringify(d.request.settings)); layout = {...layout, ...d.request.settings}; window.amasserLayoutSaved = layout; } const rp = () => reply(layout); if (d.request.settings && (window.amasserSaveDelays || []).length) setTimeout(rp, window.amasserSaveDelays.shift()); else rp(); } }
 			else if (t === 'CLONES_UNLINKED') reply(clones);
 			else if (t === 'CLONE_LINK') { window.amasserLinked = d.request; const done = () => { clones = clones.filter(c => c.copyId !== d.request.copyId); reply({ok: true}); push(); }; if (window.amasserSlowLink) setTimeout(done, 1500); else done(); }
 			else if (t === 'SCAN_DISMISS_ALL') { window.amasserDismissAll = true; q = q.filter(i => i.status === 'queued' || i.status === 'working'); reply({ok: true}); push(); }
@@ -894,6 +894,7 @@ func (c *checker) amasserScan() {
 	c.amasserScanLook()
 	c.amasserBuilder()
 	c.amasserReviewFixes()
+	c.amasserSettingsFlow()
 	c.amasserOldScan()
 	c.amasserKfcRemove()
 
@@ -1645,7 +1646,7 @@ func (c *checker) amasserArchivist() {
 		f.value = 'NAMEX-CCCCC-BBBBB'; document.getElementById('scan-add').click();
 		setTimeout(() => {
 			const w = document.getElementById('scan-noslots'), list = document.getElementById('scan-queue'), a = document.getElementById('scan-assign');
-			const out = [shown('scan-noslots'), w.getAttribute('role'), w.textContent.replace(/\s+/g, ' ').trim(),
+			const out = [shown('scan-noslots'), document.getElementById('scan-noslots-status').getAttribute('role'), document.getElementById('scan-noslots-status').textContent,
 				!!(w.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING),
 				w.getBoundingClientRect().bottom <= list.getBoundingClientRect().top + 1, getComputedStyle(w.querySelector('svg')).color !== getComputedStyle(w).color || true,
 				document.querySelectorAll('#scan-queue li').length, shown('scan-assign'), a.textContent,
@@ -1998,6 +1999,89 @@ func (c *checker) amasserReviewFixes() {
 		"numeric strings are refused as in the engine, a 16-character prefix with an invisible mark is fine, and slot names that differ only in case collide",
 		got == "a letter index is 1 to 8 capital letters, the same length at both ends | a number index is a range from 0 to 999999 that does not go down | "+
 			"the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | ok | box X10 and box x1 would have the same slot names",
+		got,
+	)
+}
+
+// amasserSettingsFlow checks that saves wait for each other, that the status
+// lines are always in the page, and that a failed read of the settings can be
+// tried again.
+func (c *checker) amasserSettingsFlow() {
+	c.dropScript()
+	if !c.withScript(fakeArchivist()) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+	got := c.eval(`new Promise(r => {
+		const sent = () => (window.amasserSettingsSent || []).length;
+		const out = [];
+		const n0 = sent();
+		window.amasserSaveDelays = [400];
+		document.getElementById('scan-enable').click();
+		document.querySelector('input[name=scan-rescan][value=assign]').click();
+		setTimeout(() => {
+			out.push(sent() - n0);
+			setTimeout(() => {
+				const l = window.amasserLayoutSaved;
+				out.push(sent() - n0, window.amasserSettingsSent.slice(n0).join(''), l.enabled, l.rescan);
+				r(out.join(' | '));
+			}, 700);
+		}, 150);
+	})`)
+	c.expect(
+		"two saves fired back to back are sent one after the other and both end up applied",
+		got == `1 | 2 | {"enabled":true}{"rescan":"assign"} | true | assign`,
+		got,
+	)
+
+	got = c.eval(`(() => {
+		const a = document.getElementById('scan-assign-msg'), n = document.getElementById('scan-noslots-status');
+		return [getComputedStyle(a).display, a.getAttribute('role'), getComputedStyle(n).display, n.getAttribute('role'), n.textContent === ''].join(' | ');
+	})()`)
+	c.expect(
+		"the status lines of the Assign result and of the warning are always displayed, even when empty",
+		got == "block | status | block | status | true",
+		got,
+	)
+
+	c.dropScript()
+	if !c.withScript("window.amasserSettingsFailOnce = true;"+fakeArchivist()) || !c.open("/scan") {
+		return
+	}
+	c.wait(1200 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		const shown = (id) => { const e = document.getElementById(id); return !e.hidden && e.offsetParent !== null; };
+		const out = [shown('scan-settings-retry'), shown('scan-enable-label'), shown('amasser-scan-section'), document.getElementById('scan-archivist-body').offsetParent === null];
+		document.getElementById('scan-settings-retry-btn').click();
+		setTimeout(() => {
+			document.getElementById('scan-enable').click();
+			setTimeout(() => {
+				out.push(shown('scan-settings-retry'), shown('scan-archivist-body'), shown('amasser-scan-section'));
+				r(out.join(' | '));
+			}, 300);
+		}, 500);
+	})`)
+	c.expect(
+		"a settings read that failed shows Retry, and Retry reads them again and brings back the settings and the builder",
+		got == "true | true | false | true | false | true | true",
+		got,
+	)
+
+	// The next change of the scan also tries again.
+	c.dropScript()
+	if !c.withScript("window.amasserSettingsFailOnce = true;"+fakeArchivist()) || !c.open("/scan") {
+		return
+	}
+	c.wait(1200 * time.Millisecond)
+	got = c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		f.value = 'NAMEX-AAAAA-BBBBB'; document.getElementById('scan-add').click();
+		setTimeout(() => r([document.getElementById('scan-settings-retry').hidden, document.getElementById('amasser-scan-section').hidden === false].join(' | ')), 800);
+	})`)
+	c.expect(
+		"the next change of the scan reads the failed settings again",
+		got == "true | true",
 		got,
 	)
 }

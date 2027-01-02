@@ -606,7 +606,7 @@ html.amasser-syncing .amasser-glow {
 }
 
 .scan-assign-msg:empty {
-  display: none;
+  margin: 0;
 }
 
 .scan-mv-actions {

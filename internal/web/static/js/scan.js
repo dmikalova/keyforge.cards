@@ -70,7 +70,34 @@
     });
     return settingsRead;
   };
-  const saveSettings = (patch) => ask({ type: "SCAN_SETTINGS", settings: patch });
+  // The saves go one after the other: a later one never starts before the one
+  // before it has its answer, so a slow answer cannot put an old value back.
+  let saves = Promise.resolve();
+  const saveSettings = (patch) => {
+    const run = () => ask({ type: "SCAN_SETTINGS", settings: patch });
+    const p = saves.catch(() => {}).then(run);
+    saves = p;
+    return p;
+  };
+  // whenRead runs apply with the settings once they are read. A read that failed
+  // is tried again on a "retry" event (the Retry button, the next change of the
+  // scan); until then the parts that need the settings stay as they were.
+  const whenRead = (apply, onFail) => {
+    let done = false;
+    const go = () => {
+      if (done) {
+        return;
+      }
+      readLayout().then((s) => {
+        if (!done) {
+          done = true;
+          apply(s);
+        }
+      }, onFail || showError);
+    };
+    addEventListener("amasser-settings-retry", go);
+    go();
+  };
   // The Archivist is the engine that assigns the location itself (capability
   // scan-archivist). arch is what the parts of the page share about it.
   const arch = { enabled: false };
@@ -794,9 +821,11 @@
       }
       // A bad layout is not saved: the switch saves with the last good one.
       const layout = candidate === null ? savedLayout : candidate;
-      saveSettings(archivist() ? { layout } : { layout, fillGaps: gaps.checked }).then(() => {
-        savedLayout = layout;
-        dispatchEvent(new CustomEvent("amasser-layout-saved", { detail: layout }));
+      saveSettings(archivist() ? { layout } : { layout, fillGaps: gaps.checked }).then((ans) => {
+        // What the extension answers is what it keeps.
+        const kept = ans && typeof ans.layout === "string" ? ans.layout : layout;
+        savedLayout = kept;
+        dispatchEvent(new CustomEvent("amasser-layout-saved", { detail: kept }));
         showError(null);
       }, showError);
     };
@@ -900,7 +929,7 @@
     });
     gaps.addEventListener("change", save);
 
-    readLayout().then((s) => {
+    whenRead((s) => {
       const v = s.layout || "";
       savedLayout = v;
       gaps.checked = !!s.fillGaps;
@@ -922,7 +951,7 @@
       }
       showMode();
       $("amasser-scan-section").hidden = false;
-    }, showError);
+    });
   };
 
   // ---- the clone list on the sync page ----
@@ -1567,7 +1596,7 @@
       }
       box.value = [...box.options].some((o) => o.value === keep) ? keep : "";
     };
-    readLayout().then((s) => useLayout(s.layout), showError);
+    whenRead((s) => useLayout(s.layout));
     addEventListener("amasser-layout-saved", (e) => useLayout(e.detail));
 
     const showClone = (item) => {
@@ -1940,7 +1969,12 @@
     // The state: the examples of the fill choices, no slots left, the decks that wait for one.
     let st = {};
     const showWarnings = () => {
-      noSlots.hidden = !(arch.enabled && st.scanNoSlots === true);
+      const low = arch.enabled && st.scanNoSlots === true;
+      noSlots.hidden = !low;
+      // The status line is always there, so that a screen reader hears its text change.
+      $("scan-noslots-status").textContent = low
+        ? "No more locations are available for the Archivist."
+        : "";
       const backlog = Number(st.scanBacklog) || 0;
       assign.hidden = !(arch.enabled && backlog > 0);
       // The heading row shows its buttons when one of them does.
@@ -1970,14 +2004,27 @@
       );
     };
 
-    readLayout().then((s) => {
-      // A store without "enabled" is on when a layout exists (new users: off).
-      arch.enabled = typeof s.enabled === "boolean" ? s.enabled : (s.layout || "").trim() !== "";
-      enable.checked = arch.enabled;
-      radio("rescan", s.rescan === "assign" ? "assign" : "keep");
-      radio("fill", s.fill === "last" ? "last" : "lowest");
-      showEnabled();
-    }, showError);
+    const note = $("scan-settings-retry");
+    $("scan-settings-retry-btn").addEventListener("click", () => {
+      dispatchEvent(new CustomEvent("amasser-settings-retry"));
+    });
+    let readOk = false;
+    whenRead(
+      (s) => {
+        readOk = true;
+        note.hidden = true;
+        // A store without "enabled" is on when a layout exists (new users: off).
+        arch.enabled = typeof s.enabled === "boolean" ? s.enabled : (s.layout || "").trim() !== "";
+        enable.checked = arch.enabled;
+        radio("rescan", s.rescan === "assign" ? "assign" : "keep");
+        radio("fill", s.fill === "last" ? "last" : "lowest");
+        showEnabled();
+      },
+      (err) => {
+        note.hidden = false;
+        showError(err);
+      },
+    );
     load();
 
     addEventListener("amasser-layout-saved", load);
@@ -2024,6 +2071,10 @@
         });
     });
     onChange((status) => {
+      // A read of the settings that failed is tried again with the next change.
+      if (!readOk) {
+        dispatchEvent(new CustomEvent("amasser-settings-retry"));
+      }
       if ("scanNoSlots" in status || "scanBacklog" in status || "scanFillExamples" in status) {
         takeState(status);
       } else {
