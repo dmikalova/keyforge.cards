@@ -25,7 +25,7 @@ const scanHandler = `
 				const clone = /(^|[^a-z0-9-])c-[a-z0-9]{5}-/i.test(d.request.text);
 				const n = ++seq;
 				const item = {id: String(n), hash: 'h' + n, copyId: /DUP/.test(d.request.text) ? 'dupcopy' : 'h' + n + 'copy', clone, status: 'queued', slot: o.fileAway ? 'B1' + String(n - 1).padStart(2, '0') : null,
-					deckId: /LINKED/.test(d.request.text) ? 'dk1' : /UUIDX/.test(d.request.text) ? '0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30' : null, stage: '', scannedAt: Date.now() + n, message: '', name: (d.request.text.match(/NAME-([A-Z0-9]+)/) ? 'Deck ' + d.request.text.match(/NAME-([A-Z0-9]+)/)[1] : /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null)};
+					deckId: /LINKED/.test(d.request.text) ? 'dk1' : /UUIDX/.test(d.request.text) ? '0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30' : null, stage: '', scannedAt: window.amasserFlatTimes ? 0 : Date.now() + n, message: '', name: (d.request.text.match(/NAME-([A-Z0-9]+)/) ? 'Deck ' + d.request.text.match(/NAME-([A-Z0-9]+)/)[1] : /NAMED/.test(d.request.text) ? 'Dragon Tamer' : null)};
 				q.push({...item});
 				if (clone && item.deckId === null) if (!clones.some(c => c.copyId === item.copyId)) clones.push({copyId: item.copyId, slot: item.slot, status: 'clone'});
 				window.amasserOpts.push(o);
@@ -1399,6 +1399,74 @@ func (c *checker) amasserScanRows() {
 	})`)
 	c.expect("the dismiss X removes its row and the next newest row becomes the big one",
 		got == "1 | true | 1", got)
+
+	// A row that is being edited keeps its text and its focus when the list changes around it.
+	got = c.eval(`new Promise(r => {
+		const rows = () => [...document.querySelectorAll('#scan-queue li')];
+		const row = rows()[rows().length - 1], id = row.dataset.id;
+		row.querySelector('[data-act=edit]').click();
+		const inp = row.querySelector('input.scan-loc');
+		inp.value = 'B77';
+		const keeps = () => row.isConnected && row.querySelector('input.scan-loc') === inp && inp.value === 'B77' && document.activeElement === inp;
+		const out = [];
+		// A row above is dismissed elsewhere.
+		rows()[0].querySelector('[data-act=dismiss]').click();
+		setTimeout(() => {
+			out.push(keeps());
+			// Another row repeats and goes to the top.
+			amasserBridge.ask({type: 'SCAN_AGAIN', id: rows()[1].dataset.id}).then(() => setTimeout(() => {
+				out.push(keeps());
+				// The edited row repeats itself.
+				amasserBridge.ask({type: 'SCAN_AGAIN', id}).then(() => setTimeout(() => {
+					out.push(keeps(), row.querySelector('.scan-loc-note').hidden);
+					inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+					setTimeout(() => {
+						out.push(window.amasserSetLoc[window.amasserSetLoc.length - 1].text, rows().filter(li => li.classList.contains('big')).length);
+						r(out.join(' | '));
+					}, 400);
+				}, 400));
+			}, 400));
+		}, 400);
+	})`)
+	c.expect(
+		"a field that is being edited keeps its text and its focus when a row above goes, another row repeats and its own row repeats",
+		got == "true | true | true | true | B77 | 1",
+		got,
+	)
+
+	// An extension that sends no time (0 for all) is read oldest first: the last one is the big row.
+	got = c.eval(`new Promise(r => {
+		window.amasserFlatTimes = true;
+		amasserBridge.ask({type: 'SCAN_DISMISS_ALL'}).then(() => setTimeout(() => {
+			const f = document.getElementById('scan-code');
+			for (const t of ['NAME-FLATA-AAAAA', 'NAME-FLATB-AAAAA', 'NAME-FLATC-AAAAA']) { f.value = t; document.getElementById('scan-add').click(); }
+			setTimeout(() => {
+				const rows = [...document.querySelectorAll('#scan-queue li')];
+				window.amasserFlatTimes = false;
+				r([rows.map(li => li.querySelector('.name').textContent).join(','), rows.map(li => li.classList.contains('big')).join(',')].join(' | '));
+			}, 500);
+		}, 300));
+	})`)
+	c.expect("items with the same time are shown newest first, and only the newest is big",
+		got == "Deck FLATC,Deck FLATB,Deck FLATA | true,false,false", got)
+
+	// When the list changes while a field is open, the row that stops being the newest is not big after the cancel.
+	got = c.eval(`new Promise(r => {
+		const rows = () => [...document.querySelectorAll('#scan-queue li')];
+		const f = document.getElementById('scan-code');
+		window.amasserFlatTimes = false;
+		const first = rows()[0];
+		first.querySelector('[data-act=edit]').click();
+		f.value = 'NAME-NEWER-AAAAA'; document.getElementById('scan-add').click();
+		setTimeout(() => {
+			const before = rows().filter(li => li.classList.contains('big')).length;
+			first.querySelector('input.scan-loc').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+			setTimeout(() => r([before, rows().filter(li => li.classList.contains('big')).length, rows()[0].classList.contains('big'),
+				rows()[0].querySelector('.name').textContent, first.classList.contains('big')].join(' | ')), 300);
+		}, 500);
+	})`)
+	c.expect("a cancelled edit leaves one big row, the newest, when a scan came in during the edit",
+		got == "2 | 1 | true | Deck NEWER | false", got)
 
 	// A repeat scan moves the row to the top and keeps the same element.
 	got = c.eval(`new Promise(r => {

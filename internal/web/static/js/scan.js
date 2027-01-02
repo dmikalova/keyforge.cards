@@ -1068,13 +1068,11 @@
 
     // The list, the newest first: by scannedAt when the extension gives it,
     // else the queue is oldest first and is turned round.
-    const newestFirst = (list) => {
-      const a = [...list];
-      if (a.every((i) => typeof i.scannedAt === "number")) {
-        return a.sort((x, y) => y.scannedAt - x.scannedAt);
-      }
-      return a.reverse();
-    };
+    // The array is oldest first, so turn it round first: the sort is stable, and
+    // items with the same scannedAt (an older extension has 0 for all) keep the
+    // newest-last order of the array.
+    const at = (i) => (Number.isFinite(i.scannedAt) ? i.scannedAt : 0);
+    const newestFirst = (list) => [...list].reverse().sort((x, y) => at(y) - at(x));
 
     const fill = (li, it, big) => {
       const name = nameOf(it);
@@ -1149,6 +1147,7 @@
     // A click on the pencil: the location turns into a field. Enter saves, Escape
     // and leaving the field cancel. The answer of the extension says when the
     // text is not good, and the field stays for the person to mend it.
+    let moving = false;
     const startEdit = (li, it, big) => {
       const name = nameOf(it);
       editing.add(it.id);
@@ -1174,7 +1173,11 @@
         finished = true;
         editing.delete(it.id);
         const now = items.find((i) => i.id === it.id) || it;
-        fill(li, now, big);
+        // The list may have changed while the field was open: the big row is the
+        // first row now, not the one of the start, and the next render rebuilds this row.
+        fill(li, now, li === queue.firstElementChild);
+        delete li.dataset.fp;
+        render(items);
         if (focusPencil) {
           li.querySelector("[data-act=edit]")?.focus();
         }
@@ -1235,6 +1238,9 @@
       input.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
+          if (composing(e)) {
+            return;
+          }
           save();
         } else if (e.key === "Escape") {
           e.preventDefault();
@@ -1244,7 +1250,8 @@
       });
       input.addEventListener("blur", () => {
         // Leaving the field drops the change. A save on its way is not dropped.
-        if (!finished && !saving) {
+        // A render that moves rows fires a blur that is not the person's.
+        if (!finished && !saving && !moving) {
           close(false);
         }
       });
@@ -1257,13 +1264,22 @@
       updateBulk();
       const sorted = newestFirst(list);
       const active = document.activeElement;
-      const seen = new Set();
+      const seen = new Set(sorted.map((it) => it.id));
+      // Rows that are gone go first, so that the order below walks only live rows.
+      for (const [id, li] of rows) {
+        if (!seen.has(id)) {
+          li.remove();
+          rows.delete(id);
+          editing.delete(id);
+        }
+      }
       const kept =
         active && active.dataset && active.dataset.act && active.closest("li")
           ? { id: active.closest("li").dataset.id, act: active.dataset.act }
           : null;
+      moving = true;
+      let cursor = queue.firstElementChild;
       sorted.forEach((it, i) => {
-        seen.add(it.id);
         let li = rows.get(it.id);
         if (!li) {
           li = el("li");
@@ -1290,18 +1306,15 @@
             li.querySelector(`[data-act="${act}"]`)?.focus();
           }
         }
-        const at = queue.children[i];
-        if (at !== li) {
-          queue.insertBefore(li, at || null);
+        // A row that is being edited never moves: the others move around it, and a
+        // move would take the focus from its field.
+        if (li === cursor) {
+          cursor = cursor.nextElementSibling;
+        } else if (!editing.has(it.id)) {
+          queue.insertBefore(li, cursor);
         }
       });
-      for (const [id, li] of rows) {
-        if (!seen.has(id)) {
-          li.remove();
-          rows.delete(id);
-          editing.delete(id);
-        }
-      }
+      moving = false;
       // A row that moved, or was rebuilt, may have lost the focus with the move.
       if (kept && (document.activeElement === document.body || !document.activeElement)) {
         rows.get(kept.id)?.querySelector(`[data-act="${kept.act}"]`)?.focus();
