@@ -107,34 +107,17 @@
 
   // The example is the layout of the person who asked for the editor: A1 and
   // A2 hold 100 decks, A1 only 60 (sleeved), then B3 to E6.
+  // The example is one group: the letters A to F, a dash, and the numbers 1 to 10
+  // after it (A-1 to F-10), 100 slots in each box.
   const example = () => ({
     v: 2,
     groups: [
       {
-        primary: { kind: "letters", from: "A", to: "A" },
-        secondary: { from: 1, to: 2 },
+        primary: { kind: "letters", from: "A", to: "F" },
+        sep: "-",
+        secondary: { from: 1, to: 10 },
         capacity: 100,
-        perBox: { A1: 60 },
-      },
-      {
-        primary: { kind: "letters", from: "B", to: "B" },
-        secondary: { from: 3, to: 4 },
-        capacity: 100,
-      },
-      {
-        primary: { kind: "letters", from: "C", to: "C" },
-        secondary: { from: 1, to: 5 },
-        capacity: 100,
-      },
-      {
-        primary: { kind: "letters", from: "D", to: "D" },
-        secondary: { from: 1, to: 6 },
-        capacity: 100,
-      },
-      {
-        primary: { kind: "letters", from: "E", to: "E" },
-        secondary: { from: 1, to: 6 },
-        capacity: 100,
+        ...(archivist() ? { pad: true } : {}),
       },
     ],
   });
@@ -152,7 +135,6 @@
     const preview = $("amasser-layout-preview");
     const gaps = $("amasser-fillgaps");
     const groupsEl = $("amasser-groups");
-    const blockedEl = $("amasser-blocked");
     const formEl = $("amasser-layout-form");
     const textNote = $("amasser-layout-text-note");
     const convert = $("amasser-layout-convert");
@@ -173,16 +155,6 @@
     let uid = 0;
 
     const num = (v) => (String(v).trim() === "" ? NaN : Number(v));
-    const field = (label, input, extra) => {
-      const id = "lay" + ++uid;
-      input.id = id;
-      return el(
-        "div",
-        { className: "fld" + (extra ? " " + extra : "") },
-        el("label", { htmlFor: id, textContent: label }),
-        input,
-      );
-    };
     const text = (props) =>
       el("input", {
         type: "text",
@@ -204,8 +176,8 @@
 
     // ---- reading and writing the form ----
 
-    // readGroup makes the spec of one row. A field that is empty or not a
-    // number becomes NaN: the check says so next to the row.
+    // The kind of the primary index comes from its ends: letters at both, or
+    // numbers at both. The letters can have different lengths (A to CC).
     const kindOfEnds = (a, b) => {
       const one = (v) => {
         const t = v.trim().toUpperCase();
@@ -216,25 +188,17 @@
       return k !== "" && (b.trim() === "" || k === one(b)) ? k : null;
     };
 
-    // The box ids of a group, without its own capacities: the ids that a typed
-    // box id can name. A typed id is kept as typed when it is one of them, or when
-    // it is the same but for case (the matching folds case); else it stays as typed.
-    const boxIdsOf = (g) => {
-      const { perBox, ...rest } = g;
-      const r = amasserLayout.compile({ v: 2, groups: [rest] });
-      return r.boxes ? r.boxes.map((b) => b.id) : [];
-    };
-    const canon = (ids, typed) => {
-      if (ids.includes(typed)) {
-        return typed;
-      }
-      const f = amasserLayout.fold(typed);
-      return ids.find((i) => amasserLayout.fold(i) === f) ?? typed;
-    };
+    // The boxes with their own capacity, the reserved ranges, the suffix and
+    // the leading zeros of an old layout are not edited here: a group keeps
+    // them as they were, and the advanced editor changes them.
+    let blockedKeep = [];
 
+    // readGroup makes the spec of one row. A field that is empty or not a
+    // number becomes NaN: the check says so next to the row.
     const readGroup = (li) => {
       const q = (name) => li.querySelector(`[data-f="${name}"]`);
       const upper = (name) => q(name).value.trim().toUpperCase();
+      const kept = li._kept || {};
       const g = {};
       // The prefix is any text, exactly as typed.
       // An extension without the Archivist takes only A-Z 0-9 . _ - in a prefix.
@@ -244,9 +208,6 @@
       if (prefix) {
         g.prefix = prefix;
       }
-      const zeros = (name) => (q(name).value.trim() === "" ? undefined : num(q(name).value));
-      // The kind comes from the two ends: letters at both, or numbers at both.
-      // Anything else has no kind, and the check says so next to the row.
       const kind = kindOfEnds(q("from").value, q("to").value);
       const given = (name) => q(name).value.trim() !== "";
       if (kind === "letters") {
@@ -263,9 +224,8 @@
         } else if (!archivist() && Number.isInteger(g.primary.from)) {
           g.primary.to = Number(amasserLayout.defaultTo(g.primary.from, "numbers"));
         }
-        const z = zeros("zeros");
-        if (z !== undefined && z !== 0) {
-          g.primary.leadingZeros = z;
+        if (kept.primaryZeros) {
+          g.primary.leadingZeros = kept.primaryZeros;
         }
       } else {
         // No kind: both ends must be letters or both numbers. The check says so.
@@ -281,40 +241,26 @@
         } else if (!archivist() && Number.isInteger(g.secondary.from)) {
           g.secondary.to = Number(amasserLayout.defaultTo(g.secondary.from, "numbers"));
         }
-        const z = zeros("szeros");
-        if (z !== undefined && z !== 0) {
-          g.secondary.leadingZeros = z;
+        if (kept.secondaryZeros) {
+          g.secondary.leadingZeros = kept.secondaryZeros;
+        }
+        // The separator is any text, exactly as typed.
+        const sep = archivist()
+          ? amasserLayout.cleanPrefix(q("sep").value)
+          : q("sep").value.trim().toUpperCase();
+        if (sep) {
+          g.sep = sep;
         }
       }
-      const sep = upper("sep");
-      if (sep) {
-        g.sep = sep;
-      }
-      // The editor has no suffix field. A layout that has one keeps it.
-      if (li.dataset.suffix) {
-        g.suffix = li.dataset.suffix;
+      if (kept.suffix) {
+        g.suffix = kept.suffix;
       }
       g.capacity = num(q("capacity").value);
-      const perBox = {};
-      let twice = "";
-      const typedRows = [...li.querySelectorAll(".entries li")].filter(
-        (row) => row.querySelector('[data-f="pid"]').value !== "",
-      );
-      const ids = typedRows.length > 0 ? boxIdsOf(g) : [];
-      for (const row of typedRows) {
-        const id = canon(ids, row.querySelector('[data-f="pid"]').value);
-        {
-          if (id in perBox) {
-            twice ||= id;
-          }
-          perBox[id] = num(row.querySelector('[data-f="pcap"]').value);
-        }
+      if (kept.perBox) {
+        g.perBox = kept.perBox;
       }
-      if (twice) {
-        Object.defineProperty(g, "twice", { value: twice });
-      }
-      if (Object.keys(perBox).length > 0) {
-        g.perBox = perBox;
+      if (archivist()) {
+        g.pad = q("pad").checked;
       }
       if (q("reserved").checked) {
         g.reserved = true;
@@ -324,227 +270,179 @@
 
     const readForm = () => {
       const spec = { v: 2, groups: [...groupsEl.children].map(readGroup) };
-      let every = null;
-      const allIds = () => (every ||= spec.groups.flatMap((g) => boxIdsOf(g)));
-      // The rows as they are, for the message of each row; an empty row is no range.
-      const raw = [...blockedEl.children].map((row) => ({
-        box: canon(allIds(), row.querySelector('[data-f="box"]').value),
-        from: num(row.querySelector('[data-f="bfrom"]').value),
-        to: num(row.querySelector('[data-f="bto"]').value),
-      }));
-      const blocked = raw.filter((r) => r.box || !Number.isNaN(r.from) || !Number.isNaN(r.to));
-      if (blocked.length > 0) {
-        spec.blocked = blocked;
+      if (blockedKeep.length > 0) {
+        spec.blocked = blockedKeep;
       }
-      Object.defineProperty(spec, "raw", { value: raw });
       return spec;
     };
 
-    const set = (el1, name, value) => {
-      el1.querySelector(`[data-f="${name}"]`).value = value === undefined ? "" : String(value);
+    // The fields of a group sit in lines, each with a label that shows. An
+    // input is as wide as its content needs (the class says how wide).
+    const fld = (label, input, size) => {
+      const id = "lay" + ++uid;
+      input.id = id;
+      input.classList.add("in-" + size);
+      return el(
+        "div",
+        { className: "fld" },
+        el("label", { htmlFor: id, textContent: label }),
+        input,
+      );
     };
-
-    const entryRow = (id, cap, list) => {
-      const li = el(
-        "li",
-        { className: "entry" },
-        field("Box", text(), "narrow"),
-        field("Capacity", text({ inputMode: "numeric", maxLength: 5 }), "narrow"),
+    const line = (name, ...kids) => {
+      const id = "lay" + ++uid;
+      const box = el(
+        "div",
+        { className: "group-line", role: "group" },
+        el("span", { className: "group-line-label", textContent: name }),
+        ...kids,
       );
-      const inputs = li.querySelectorAll("input");
-      inputs[0].dataset.f = "pid";
-      inputs[1].dataset.f = "pcap";
-      inputs[0].value = id;
-      inputs[1].value = cap;
-      li.append(
-        small("Remove", () => {
-          const next = li.nextElementSibling || li.previousElementSibling;
-          li.remove();
-          changed();
-          (next ? next.querySelector("input") : list.parentElement.nextElementSibling).focus();
-        }),
+      box.firstChild.id = id;
+      box.setAttribute("aria-labelledby", id);
+      return box;
+    };
+    const check = (label, input) => {
+      const id = "lay" + ++uid;
+      input.id = id;
+      return el(
+        "label",
+        { className: "check", htmlFor: id },
+        input,
+        " ",
+        el("span", { textContent: label }),
       );
-      return li;
     };
 
     const groupRow = (g) => {
       const li = el("li", { className: "group-row" });
-      const fs1 = el("div", { className: "group", role: "group" });
-      const legend = el("h4", { className: "group-title", textContent: "Group" });
-      legend.id = "lay" + ++uid;
-      fs1.setAttribute("aria-labelledby", legend.id);
+      const box = el("fieldset", { className: "group" });
+      const legend = el("legend", { className: "group-title", textContent: "Group" });
       const prefix = text(
         archivist()
-          ? { maxLength: 32, placeholder: "none", autocapitalize: "off" }
+          ? { maxLength: 32, autocapitalize: "off", placeholder: "none" }
           : { maxLength: 8, placeholder: "none" },
       );
       const from = text({ maxLength: 8 });
       const to = text({ maxLength: 8 });
-      const zeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
-      const sep = text({ maxLength: 3, placeholder: "none" });
       const second = el("input", { type: "checkbox" });
+      const sep = text(
+        archivist()
+          ? { maxLength: 32, autocapitalize: "off", placeholder: "none" }
+          : { maxLength: 3, placeholder: "none" },
+      );
       const sfrom = text({ inputMode: "numeric", maxLength: 6 });
       const sto = text({ inputMode: "numeric", maxLength: 6 });
-      const szeros = text({ inputMode: "numeric", maxLength: 1, placeholder: "0" });
       const capacity = text({ inputMode: "numeric", maxLength: 5 });
+      const pad = el("input", { type: "checkbox" });
       const reserved = el("input", { type: "checkbox" });
       for (const [name, input] of Object.entries({
-        sep,
         prefix,
         from,
         to,
-        zeros,
         second,
+        sep,
         sfrom,
         sto,
-        szeros,
         capacity,
+        pad,
         reserved,
       })) {
         input.dataset.f = name;
       }
-      const secondId = "lay" + ++uid;
-      second.id = secondId;
-      const reservedId = "lay" + ++uid;
-      reserved.id = reservedId;
       const secondFields = el(
         "div",
-        { className: "fields" },
-        field("Second number from", sfrom, "narrow"),
-        field("To", sto, "narrow"),
-        field("Leading zeros", szeros, "narrow"),
+        { className: "group-line sub" },
+        fld("Separator", sep, "sep"),
+        fld("From", sfrom, "num"),
+        fld("To", sto, "num"),
       );
-      const entries = el("ul", { className: "entries" });
       const errs = el("ul", { className: "layout-errors", role: "status" });
       errs.id = "lay" + ++uid;
-      fs1.setAttribute("aria-describedby", errs.id);
+      box.setAttribute("aria-describedby", errs.id);
       const sum = el("div", { className: "group-summary" });
       sum.dataset.part = "summary";
-      fs1.append(
+      const prefixHint = archivist()
+        ? []
+        : [
+            el("p", {
+              className: "hint",
+              textContent: "This Amasser takes up to 8 of A-Z 0-9 . _ - in a prefix.",
+            }),
+          ];
+      box.append(
         legend,
-        el(
-          "div",
-          { className: "fields" },
-          field("Prefix", prefix, "narrow"),
-          ...(archivist()
-            ? []
-            : [
-                el("p", {
-                  className: "hint",
-                  textContent: "This Amasser takes up to 8 of A-Z 0-9 . _ - in a prefix.",
-                }),
-              ]),
-          field("From", from, "narrow"),
-          field("To", to, "narrow"),
-          field("Leading zeros", zeros, "narrow zeros"),
-          field("Separator", sep, "narrow"),
-          field("Capacity", capacity, "narrow"),
-        ),
-        el(
-          "label",
-          { className: "check", htmlFor: secondId },
-          second,
-          " ",
-          el("span", { textContent: "Each box also has a second number" }),
-        ),
+        el("div", { className: "group-line" }, fld("Prefix", prefix, "prefix"), ...prefixHint),
+        line("Primary index", fld("From", from, "idx"), fld("To", to, "idx")),
+        check("Secondary index", second),
         secondFields,
         el(
-          "label",
-          { className: "check", htmlFor: reservedId },
-          reserved,
-          " ",
-          el("span", { textContent: "Reserved: keep these boxes out of the automatic fill" }),
-        ),
-        el(
           "div",
-          { className: "per-box" },
-          el("p", { className: "hint", textContent: "Boxes with their own capacity" }),
-          entries,
+          { className: "group-line" },
+          fld("Capacity", capacity, "num"),
+          ...(archivist() ? [check("Pad with leading zeros", pad)] : []),
         ),
-        small("Add a box capacity", () => {
-          const row = entryRow("", "", entries);
-          entries.append(row);
-          row.querySelector("input").focus();
-          changed();
-        }),
         sum,
         errs,
+        check("Reserved: keep these boxes out of the automatic fill", reserved),
         el(
           "div",
           { className: "row group-actions" },
           small("Move up", () => move(li, -1)),
           small("Move down", () => move(li, 1)),
-          small("Remove group", () => {
-            const next = li.nextElementSibling || li.previousElementSibling;
-            li.remove();
-            numberRows();
-            changed();
-            (next ? next.querySelector("input") : $("amasser-group-add")).focus();
-          }),
+          (() => {
+            const b = small("Remove group", () => {
+              const next = li.nextElementSibling || li.previousElementSibling;
+              li.remove();
+              numberRows();
+              changed();
+              (next ? next.querySelector("input") : $("amasser-group-add")).focus();
+            });
+            b.className = "button small danger remove-group";
+            return b;
+          })(),
         ),
       );
       const sync = () => {
         const k = kindOfEnds(from.value, to.value);
-        fs1.querySelector(".zeros").hidden = k !== "numbers";
         // An empty end shows the end that it stands for.
         to.placeholder = (k && amasserLayout.defaultTo(from.value.trim().toUpperCase(), k)) || "";
         sto.placeholder = amasserLayout.defaultTo(sfrom.value, "numbers");
         secondFields.hidden = !second.checked;
       };
       from.addEventListener("input", sync);
-      to.addEventListener("input", sync);
       sfrom.addEventListener("input", sync);
       second.addEventListener("change", sync);
+      // A value is put in order when the field is left or changed, never while
+      // it is typed: a key must not change the text under the cursor.
+      box.addEventListener("change", (e) => {
+        const t = e.target;
+        if (t.type === "text" && t.dataset.f !== "prefix" && t.dataset.f !== "sep") {
+          t.value = t.value.trim().toUpperCase();
+          sync();
+        }
+      });
       // Fill the row from a group of the spec.
       const p = g.primary || { kind: "letters" };
-      sep.value = g.sep || "";
       prefix.value = g.prefix || "";
       from.value = p.from === undefined ? "" : p.from;
       to.value = p.to === undefined ? "" : p.to;
-      zeros.value = p.leadingZeros || "";
       if (g.secondary) {
         second.checked = true;
+        sep.value = g.sep || "";
         sfrom.value = g.secondary.from;
         sto.value = g.secondary.to === undefined ? "" : g.secondary.to;
-        szeros.value = g.secondary.leadingZeros || "";
       }
-      li.dataset.suffix = g.suffix || "";
+      li._kept = {
+        suffix: g.suffix,
+        perBox: g.perBox,
+        primaryZeros: p.leadingZeros,
+        secondaryZeros: g.secondary && g.secondary.leadingZeros,
+      };
       capacity.value = g.capacity === undefined ? "" : g.capacity;
+      pad.checked = g.pad !== false;
       reserved.checked = g.reserved === true;
-      for (const [id, cap] of Object.entries(g.perBox || {})) {
-        entries.append(entryRow(id, cap, entries));
-      }
       sync();
-      li.append(fs1);
-      return li;
-    };
-
-    const blockedRow = (r) => {
-      const li = el(
-        "li",
-        { className: "entry" },
-        field("Box", text(), "narrow"),
-        field("From position", text({ inputMode: "numeric", maxLength: 5 }), "narrow"),
-        field("To position", text({ inputMode: "numeric", maxLength: 5 }), "narrow"),
-      );
-      const inputs = li.querySelectorAll("input");
-      ["box", "bfrom", "bto"].forEach((n, i) => {
-        inputs[i].dataset.f = n;
-      });
-      inputs[0].value = r.box || "";
-      inputs[1].value = r.from === undefined || Number.isNaN(r.from) ? "" : r.from;
-      inputs[2].value = r.to === undefined || Number.isNaN(r.to) ? "" : r.to;
-      const msg = el("span", { className: "row-error", role: "status" });
-      msg.dataset.part = "error";
-      li.append(
-        small("Remove", () => {
-          const next = li.nextElementSibling || li.previousElementSibling;
-          li.remove();
-          changed();
-          (next ? next.querySelector("input") : $("amasser-blocked-add")).focus();
-        }),
-        msg,
-      );
+      li.append(box);
       return li;
     };
 
@@ -559,7 +457,6 @@
         up.setAttribute("aria-label", "Move group " + n + " up");
         down.setAttribute("aria-label", "Move group " + n + " down");
         remove.setAttribute("aria-label", "Remove group " + n);
-        li.querySelector('[data-f="prefix"]').setAttribute("aria-label", "Prefix of group " + n);
       });
     };
 
@@ -586,7 +483,7 @@
     // load puts a spec in the rows.
     const load = (spec) => {
       groupsEl.replaceChildren(...spec.groups.map(groupRow));
-      blockedEl.replaceChildren(...(spec.blocked || []).map(blockedRow));
+      blockedKeep = Array.isArray(spec.blocked) ? spec.blocked : [];
       numberRows();
     };
 
@@ -594,39 +491,26 @@
 
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-    // The first two and the last two of a list; a gap mark between them.
-    const ends = (list) =>
-      list.length > 4 ? [...list.slice(0, 2), null, ...list.slice(-2)] : list;
-
-    // grid shows the boxes of a group as a table: a row for each primary value,
-    // a cell for each box of the row ("A1 (A100-A199)"). Only the first and the
-    // last two rows and columns show; the table scrolls across on a narrow screen.
+    // grid shows the boxes of a group as a short list: the first two boxes and
+    // the last one, each as "Box A000 - A099" (its first and last slot).
     const grid = (holder, boxes, n) => {
-      const g = amasserLayout.gridOf(boxes).groups[0];
-      const gap = () => el("td", { className: "gap", textContent: "…" });
-      const body = el("tbody");
-      for (const row of ends(g.rows)) {
-        const tr = el("tr");
-        if (row === null) {
-          tr.append(el("th", { scope: "row", className: "gap", textContent: "…" }));
-          tr.append(...ends(g.rows[0].cells).map(() => gap()));
-        } else {
-          tr.append(el("th", { scope: "row", textContent: row.label }));
-          tr.append(
-            ...ends(row.cells).map((b) =>
-              b === null ? gap() : el("td", { textContent: amasserLayout.cellText(b) }),
-            ),
-          );
-        }
-        body.append(tr);
-      }
-      const wrap = el(
-        "div",
-        { className: "grid-scroll", role: "region", tabIndex: 0 },
-        el("table", { className: "box-grid" }, body),
+      const items = boxes.length > 3 ? [boxes[0], boxes[1], null, boxes[boxes.length - 1]] : boxes;
+      const list = el(
+        "ul",
+        { className: "box-ends" },
+        ...items.map((b) =>
+          b === null
+            ? el("li", { className: "gap", textContent: "…" })
+            : el(
+                "li",
+                {},
+                el("span", { className: "box-word", textContent: "Box " }),
+                amasserLayout.rangeText(b),
+              ),
+        ),
       );
-      wrap.setAttribute("aria-label", `Boxes of group ${n}`);
-      holder.replaceChildren(wrap);
+      list.setAttribute("aria-label", `Boxes of group ${n}`);
+      holder.replaceChildren(list);
     };
 
     const messages = (errs, label) =>
@@ -650,10 +534,7 @@
           rest.push(e);
         }
       }
-      const ids = new Set();
-      const made = new Map();
-      let twiceBad = false;
-      let prefixBad = false;
+      let oldBad = false;
       rows.forEach((li, i) => {
         // The preview of a group does not need the other groups.
         // A group that the whole check refused for its box count is not made again.
@@ -666,63 +547,33 @@
         const pre = spec.groups[i].prefix || "";
         if (!archivist() && (pre.length > 8 || !/^[A-Z0-9._-]*$/.test(pre))) {
           message = "the prefix is up to 8 of A-Z 0-9 . _ - for this Amasser";
-          prefixBad = true;
+          oldBad = true;
         }
-        if (spec.groups[i].twice) {
-          message = "box " + spec.groups[i].twice + " is listed twice";
-          twiceBad = true;
+        const sp = spec.groups[i].sep || "";
+        if (!archivist() && (sp.length > 3 || !/^[A-Z0-9._-]*$/.test(sp))) {
+          message = "the separator is up to 3 of A-Z 0-9 . _ - for this Amasser";
+          oldBad = true;
+        }
+        const pr = spec.groups[i].primary;
+        if (
+          !archivist() &&
+          pr.kind === "letters" &&
+          typeof pr.to === "string" &&
+          pr.from.length !== pr.to.length
+        ) {
+          message = "this Amasser needs letters of the same length at both ends";
+          oldBad = true;
         }
         errs.replaceChildren(...(message ? [el("li", { textContent: message })] : []));
         li.querySelector(".group").toggleAttribute("data-invalid", Boolean(message));
         const sum = li.querySelector('[data-part="summary"]');
         if (one.boxes) {
-          for (const b of one.boxes) {
-            ids.add(b.id);
-            made.set(b.id, b);
-            for (const r of spec.blocked || []) {
-              if (r.box === b.id && Number.isInteger(r.from) && Number.isInteger(r.to)) {
-                b.blocked.push([r.from, r.to]);
-              }
-            }
-          }
           grid(sum, one.boxes, i + 1);
         } else {
           sum.replaceChildren();
         }
       });
-      // A blocked range: the message is next to its row.
-      let blockedBad = false;
-      [...blockedEl.children].forEach((li, i) => {
-        const r = spec.raw[i];
-        let message = "";
-        if (r && (r.box || !Number.isNaN(r.from) || !Number.isNaN(r.to))) {
-          const box = made.get(r.box);
-          if (r.box === "" || (ids.size > 0 && !ids.has(r.box))) {
-            message = r.box === "" ? "name a box" : "box " + r.box + " is not in the layout";
-          } else if (
-            box &&
-            !(
-              Number.isInteger(r.from) &&
-              Number.isInteger(r.to) &&
-              r.from >= 0 &&
-              r.to >= r.from &&
-              r.to < box.capacity
-            )
-          ) {
-            message = "positions are from 0 to " + (box.capacity - 1) + ", and do not go down";
-          } else if (!box && !(Number.isInteger(r.from) && Number.isInteger(r.to))) {
-            message = "the positions are numbers";
-          }
-        }
-        blockedBad ||= message !== "";
-        li.querySelector('[data-part="error"]').textContent = message;
-      });
-      general.replaceChildren(
-        ...messages(
-          rest.filter((e) => !/blocked range/.test(e.message)),
-          "Group",
-        ),
-      );
+      general.replaceChildren(...messages(rest, "Group"));
       preview.hidden = true;
       preview.replaceChildren();
       const total = $("amasser-layout-total");
@@ -735,7 +586,7 @@
       if (spec.groups.length === 0 && !spec.blocked) {
         return "";
       }
-      if (!whole || whole.errors || blockedBad || twiceBad || prefixBad) {
+      if (!whole || whole.errors || oldBad) {
         return null;
       }
       const out = JSON.stringify(spec);
@@ -858,9 +709,8 @@
     }
 
     groupsEl.addEventListener("input", changed);
-    blockedEl.addEventListener("input", changed);
     groupsEl.addEventListener("change", changed);
-    for (const el1 of [groupsEl, blockedEl, formEl]) {
+    for (const el1 of [groupsEl, formEl]) {
       el1.addEventListener("focusout", (e) => {
         if (!formEl.contains(e.relatedTarget)) {
           clearTimeout(timer);
@@ -870,17 +720,12 @@
     }
     $("amasser-group-add").addEventListener("click", () => {
       const li = groupRow({
-        primary: { kind: "letters", from: "A", to: "A" },
+        primary: { kind: "letters", from: "A" },
         capacity: 100,
+        ...(archivist() ? { pad: true } : {}),
       });
       groupsEl.append(li);
       numberRows();
-      changed();
-      li.querySelector("input").focus();
-    });
-    $("amasser-blocked-add").addEventListener("click", () => {
-      const li = blockedRow({});
-      blockedEl.append(li);
       changed();
       li.querySelector("input").focus();
     });
@@ -1157,21 +1002,22 @@
       return label[it.status] || it.status;
     };
     const busy = (it) => it.status === "queued" || it.status === "working";
-    // The stage of a deck is small text under the status. It shows only when it
-    // says more than the status: "Registered" twice would be noise.
+    // The stage of a deck is small text under the status. It shows only while
+    // the deck is in progress and the stage says more than the status: a finished
+    // row says "Registered" once, and never "Done" after it.
     const stages = {
       registered: "Registered",
-      done: "Done",
     };
     const stageWord = (it, state) => {
       const w = typeof it.stage === "string" ? stages[it.stage] : undefined;
-      return w && w !== state ? w : "";
+      return w && busy(it) && w !== state ? w : "";
     };
     // A deck that waits for Decks to load it: the stage importing, or the status waiting
     // (after an edit). Its line has a turning hourglass.
     const importing = (it) => it.stage === "importing" || it.status === "waiting";
     // The name to show: only what the extension knows. A deck in progress has a quiet
     // placeholder, and any other deck without a name shows the location alone.
+    const hasDeck = (it) => typeof it.deckId === "string" && UUID.test(it.deckId);
     const shownName = (it) =>
       caps.includes("scan-name") && typeof it.name === "string" ? it.name.trim() : "";
     // A message that only says what the row shows is left out.
@@ -1270,10 +1116,15 @@
           el("span", { className: "dash", textContent: "—", ariaHidden: "true" }),
           el("span", { className: "name", textContent: shown }),
         );
-      } else if (busy(it)) {
+      } else if (busy(it) || hasDeck(it)) {
+        // A deck that is known by its id has a name to come while it is in
+        // progress; after that the row says so instead of staying blank.
         title.append(
           el("span", { className: "dash", textContent: "—", ariaHidden: "true" }),
-          el("span", { className: "name pending", textContent: "Looking up the name…" }),
+          el("span", {
+            className: "name pending",
+            textContent: busy(it) ? "Looking up the name…" : "Unnamed deck",
+          }),
         );
       }
       const state = el("div", { className: "scan-item-state" });
@@ -1307,7 +1158,7 @@
         actions.append(retry);
       }
       // The deck on Decks, only for a deck that the extension names by a real id.
-      if (typeof it.deckId === "string" && UUID.test(it.deckId)) {
+      if (hasDeck(it)) {
         const link = el("a", {
           className: "scan-kfc",
           href: `https://decks.keyforge.cards/d/${it.deckId}`,
@@ -1874,7 +1725,8 @@
         return;
       }
       starting = true;
-      // The tile shows a spinner from the click until the video plays.
+      // The tile shows a spinner and "Loading the camera" in place of the icon and
+      // the label, from the click until the video plays: nothing moves.
       const tile = $("scan-camera");
       tile.classList.add("busy");
       tile.setAttribute("aria-busy", "true");
@@ -1882,10 +1734,6 @@
         const s = await globalThis.scanCamera.open({
           video,
           urls: urlsOf(),
-          onStatus: (t) => {
-            note.textContent = t;
-            note.hidden = false;
-          },
           // A track that ends (the camera is taken, unplugged) ends the scan.
           onEnded: stopCamera,
         });
@@ -1982,7 +1830,7 @@
         assign.hidden && $("scan-retry-all").hidden && $("scan-dismiss-all").hidden;
     };
     const exText = (id, v) => {
-      $(id).textContent = typeof v === "string" && v ? ` (for example ${v})` : "";
+      $(id).textContent = typeof v === "string" && v ? ` (${v})` : "";
     };
     const takeState = (next) => {
       st = { ...st, ...next };
@@ -2100,10 +1948,15 @@
     // keeps its focus and a screen reader hears nothing new.
     let boxKey = "";
     const text = $("scan-mv-text");
+    const lookFor = 8000;
+    let lookAt = Date.now();
     // The line says which Master Vault account gets the decks. A scan registers to
     // the account behind the cookie of keyforgegame.com now, not to one of the
     // accounts in the list: only the extension knows it (scanAccount,
     // scanAccountState). An old extension does not say, so the list stands in.
+    // It returns {name, action, loading}. With a name the line reads "MV account:
+    // name". While the extension looks, a spinner follows the label. Without an
+    // account there is no label: only the button that fixes it.
     const view = (st) => {
       const mv = (st.accounts || []).filter((a) => a.site === "mv");
       const denied = Boolean(st.access) && st.access.mv !== true;
@@ -2111,48 +1964,68 @@
       // The account state of the extension says what the scan will do now, so it
       // goes first; the access of the state list is for an extension without it.
       if (acct.scanAccountState === "no-access") {
-        return { text: "MV: allow access", action: "allow" };
+        return { name: "", action: "allow" };
       }
       if (acct.scanAccountState === "signed-out") {
-        return { text: "MV: sign in", action: "signin" };
+        return { name: "", action: "signin" };
       }
       if (acct.scanAccountState === "ok" && name) {
-        return { text: `MV: ${String(name)}`, action: "" };
+        return { name: String(name), action: "" };
       }
       if (denied) {
-        return { text: "MV: allow access", action: "allow" };
+        return { name: "", action: "allow" };
+      }
+      // The extension is looking (or the state is not here yet): a spinner for a
+      // few seconds, and then the line gives up and shows what it knows.
+      if ((!state || acct.scanAccountState === "unknown") && Date.now() - lookAt < lookFor) {
+        return { name: "", action: "", loading: true };
       }
       if (!state) {
-        return { text: "", action: "" };
+        return { name: "", action: "" };
       }
       const out = mv.filter((a) => a.signedOut);
       if (mv.length === 0 || out.length > 0) {
-        return { text: "MV: sign in", action: "signin" };
+        return { name: "", action: "signin" };
       }
-      return { text: `MV: ${mv.map((a) => a.username || a.id).join(", ")}`, action: "" };
+      return { name: mv.map((a) => a.username || a.id).join(", "), action: "" };
     };
     const render = (st) => {
       const v = view(st);
-      const key = JSON.stringify([v.text, v.action]);
+      const key = JSON.stringify([v.name, v.action, Boolean(v.loading)]);
       if (key === boxKey) {
         return;
       }
       boxKey = key;
-      text.textContent = v.text;
+      if (v.name) {
+        text.replaceChildren(
+          el("strong", { textContent: "MV account:" }),
+          " ",
+          el("span", { className: "scan-mv-name", textContent: v.name }),
+        );
+      } else if (v.loading) {
+        const spin = el("span", { className: "scan-spin", ariaHidden: "true" });
+        text.replaceChildren(
+          el("strong", { textContent: "MV account:" }),
+          " ",
+          spin,
+          el("span", { className: "mk-sr", textContent: "Looking up the account" }),
+        );
+      } else {
+        text.replaceChildren();
+      }
       const kids = [];
       if (v.action === "signin") {
         kids.push(
-          button("Sign in", true, () =>
+          button("Sign in to Master Vault", false, () =>
             window.open("https://www.keyforgegame.com/my-decks", "_blank", "noopener"),
           ),
         );
       }
       // The extension opens its own page for the grant: only a click there can grant it.
       if (v.action === "allow") {
-        const allow = button("Allow", false, () =>
+        const allow = button("Allow Master Vault access", false, () =>
           ask({ type: "ALLOW_SITE", site: "mv" }).catch(showError),
         );
-        allow.setAttribute("aria-label", "Allow Amasser to use Master Vault");
         kids.push(allow);
       }
       box.replaceChildren(...kids);
@@ -2168,6 +2041,7 @@
     let acctSeq = 0;
     let acctAt = 0;
     const paint = () => render(state || {});
+    setTimeout(paint, lookFor + 100);
     const acctOf = (r) =>
       r && "scanAccountState" in r
         ? { scanAccount: r.scanAccount || null, scanAccountState: r.scanAccountState }
@@ -2183,6 +2057,10 @@
       const at = Number(r.scanAccountAt) || 0;
       const fresh = at && acctAt ? at >= acctAt : n >= acctSeq;
       if (fresh) {
+        if (a.scanAccountState === "unknown" && acct.scanAccountState !== "unknown") {
+          lookAt = Date.now();
+          setTimeout(paint, lookFor + 100);
+        }
         acct = a;
         acctSeq = Math.max(acctSeq, n);
         acctAt = at || acctAt;

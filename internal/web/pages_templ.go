@@ -889,7 +889,7 @@ func AmasserScan(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" width=\"22\" height=\"22\" alt=\"\"> <span id=\"scan-mv-text\" class=\"scan-mv-text\"></span> <span id=\"scan-mv-actions\" class=\"scan-mv-actions\"></span></div><label class=\"check scan-mute\"><input type=\"checkbox\" id=\"scan-mute\"> <span>Mute the sound and the vibration</span></label><p id=\"scan-banner\" class=\"notice\" role=\"status\" hidden></p><p id=\"scan-slot\" class=\"mk-sr\" aria-live=\"polite\"></p><div class=\"scan-form\"><label for=\"scan-code\" class=\"mk-sr\">Deck code</label><div class=\"row\"><input id=\"scan-code\" type=\"text\" inputmode=\"text\" autocapitalize=\"characters\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"200\" placeholder=\"Type or use a USB scanner to register a deck code.\"> <button type=\"button\" id=\"scan-add\" class=\"button\">Add</button></div><p id=\"scan-refile-note\" class=\"hint scan-refile\" role=\"status\" hidden><span>Refile mode: each scan gives the deck a new slot.</span> <button type=\"button\" id=\"scan-back-add\" class=\"button small secondary\">Back to Add</button></p></div><div class=\"scan-camera\"><button type=\"button\" id=\"scan-camera\" class=\"scan-tile\"><svg viewBox=\"0 0 24 24\" width=\"40\" height=\"40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z\"></path><circle cx=\"12\" cy=\"13\" r=\"3.5\"></circle></svg> <span class=\"scan-spin big\" aria-hidden=\"true\"></span> <span class=\"scan-tile-label\">Scan with camera</span></button><p id=\"scan-camera-note\" class=\"hint scan-camera-note\" role=\"status\" hidden></p><div id=\"scan-stage\" class=\"scan-stage\" hidden><video id=\"scan-video\" class=\"scan-video\" playsinline muted></video><button type=\"button\" id=\"scan-camera-stop\" class=\"mk-icon-btn mk-close mk-corner\" aria-label=\"Stop the camera\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" width=\"22\" height=\"22\" alt=\"\"> <span id=\"scan-mv-text\" class=\"scan-mv-text\"></span> <span id=\"scan-mv-actions\" class=\"scan-mv-actions\"></span></div><label class=\"check scan-mute\"><input type=\"checkbox\" id=\"scan-mute\"> <span>Mute sound and vibration</span></label><p id=\"scan-banner\" class=\"notice\" role=\"status\" hidden></p><p id=\"scan-slot\" class=\"mk-sr\" aria-live=\"polite\"></p><div class=\"scan-form\"><label for=\"scan-code\" class=\"mk-sr\">Deck code</label><div class=\"row\"><input id=\"scan-code\" type=\"text\" inputmode=\"text\" autocapitalize=\"characters\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"200\" placeholder=\"Type or use a USB scanner to register a deck code.\"> <button type=\"button\" id=\"scan-add\" class=\"button\">Add</button></div><p id=\"scan-refile-note\" class=\"hint scan-refile\" role=\"status\" hidden><span>Refile mode: each scan gives the deck a new slot.</span> <button type=\"button\" id=\"scan-back-add\" class=\"button small secondary\">Back to Add</button></p></div><div class=\"scan-camera\"><button type=\"button\" id=\"scan-camera\" class=\"scan-tile\"><span class=\"scan-tile-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" width=\"40\" height=\"40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z\"></path><circle cx=\"12\" cy=\"13\" r=\"3.5\"></circle></svg> <span class=\"scan-spin big\"></span></span> <span class=\"scan-tile-text\"><span class=\"scan-tile-label\">Scan with camera</span> <span class=\"scan-tile-busy\">Loading the camera</span></span></button><p id=\"scan-camera-note\" class=\"hint scan-camera-note\" role=\"status\" hidden></p><div id=\"scan-stage\" class=\"scan-stage\" hidden><video id=\"scan-video\" class=\"scan-video\" playsinline muted></video><button type=\"button\" id=\"scan-camera-stop\" class=\"mk-icon-btn mk-close mk-corner\" aria-label=\"Stop the camera\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -905,7 +905,7 @@ func AmasserScan(s *layout.Site, p layout.Page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "</template><p id=\"scan-focus-hint\" class=\"hint\" hidden>Tap the picture to focus.</p></section><section class=\"scan-card scan-queue-box\" aria-labelledby=\"scan-h-queue\"><div class=\"scan-card-head\"><h2 id=\"scan-h-queue\">Scanned decks</h2><div id=\"scan-bulk\" class=\"scan-bulk\" hidden><button type=\"button\" id=\"scan-assign\" class=\"button small\" hidden>Assign decks</button> <button type=\"button\" id=\"scan-retry-all\" class=\"button small secondary\" hidden>Retry all</button> <button type=\"button\" id=\"scan-dismiss-all\" class=\"button small danger\" hidden>Dismiss all</button></div></div><p id=\"scan-noslots-status\" class=\"mk-sr\" role=\"status\"></p><div id=\"scan-noslots\" class=\"mk-notice mk-warn scan-noslots\" aria-hidden=\"true\" hidden><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z\"></path><path d=\"M12 9v4M12 17h.01\"></path></svg> <span>No more locations are available for the Archivist.</span></div><p id=\"scan-assign-msg\" class=\"hint scan-assign-msg\" role=\"status\"></p><p id=\"scan-status\" class=\"hint\" role=\"status\"></p><ul id=\"scan-queue\" class=\"scan-queue\"></ul></section><section class=\"scan-card scan-options\" aria-labelledby=\"scan-h-options\"><h2 id=\"scan-h-options\">Location options</h2><p id=\"scan-archivist-intro\" class=\"hint\" hidden>These settings allow you to automatically assign location details for decks that you scan.</p><label id=\"scan-enable-label\" class=\"mk-switch\" hidden><input type=\"checkbox\" role=\"switch\" id=\"scan-enable\"> <span>Enable Archivist</span></label><p id=\"scan-settings-retry\" class=\"hint\" role=\"status\" hidden>Could not read the Archivist settings. <button type=\"button\" id=\"scan-settings-retry-btn\" class=\"button small secondary\">Retry</button></p><div id=\"scan-archivist-body\" hidden><p id=\"scan-nolayout\" class=\"hint\" role=\"status\" hidden>No box layout: scans are not filed. Set one under Location builder.</p><fieldset id=\"scan-rescan\" class=\"scan-choice\" hidden><legend>When a deck is rescanned in the archive:</legend> <label class=\"check\"><input type=\"radio\" name=\"scan-rescan\" value=\"keep\" checked> <span>Keep the deck's current location</span></label> <label class=\"check\"><input type=\"radio\" name=\"scan-rescan\" value=\"assign\"> <span>Assign the deck a new location</span></label></fieldset><fieldset id=\"scan-fill\" class=\"scan-choice\" hidden><legend>How should empty slots be filled:</legend> <label class=\"check\"><input type=\"radio\" name=\"scan-fill\" value=\"lowest\" checked> <span>Use the lowest empty slot<span id=\"scan-fill-lowest\"></span></span></label> <label class=\"check\"><input type=\"radio\" name=\"scan-fill\" value=\"last\"> <span>Use the last empty slot<span id=\"scan-fill-last\"></span></span></label></fieldset><div id=\"scan-legacy\"><label class=\"check\"><input type=\"radio\" name=\"scan-mode\" value=\"add\" checked> <span>Add: keep the slot of a deck that is filed</span></label> <label class=\"check\"><input type=\"radio\" name=\"scan-mode\" value=\"refile\"> <span>Refile: give the deck a new slot</span></label> <label class=\"check\"><input type=\"checkbox\" id=\"scan-file\" checked> <span>File away: give each deck a slot</span></label> <label for=\"scan-box\">Box</label> <select id=\"scan-box\" class=\"mk-select\"><option value=\"\">Next free slot</option></select></div><div id=\"amasser-scan-section\" class=\"scan-layout\" role=\"group\" aria-labelledby=\"amasser-h-boxes\" hidden><h4 id=\"amasser-h-boxes\">Location builder</h4><p class=\"hint\">The Archivist can automatically generate the names of storage locations with a static prefix and suffix, and a primary and secondary index.</p><div id=\"amasser-layout-text-note\" class=\"notice\" role=\"status\" hidden><p id=\"amasser-layout-note-text\">This layout is in the old text format. It still works. Convert it to groups to edit it here.</p><button type=\"button\" id=\"amasser-layout-convert\" class=\"button small\" hidden>Convert to groups</button></div><div id=\"amasser-layout-form\"><p id=\"amasser-layout-total\" class=\"layout-total\" role=\"status\"></p><ol id=\"amasser-groups\" class=\"groups\"></ol><div class=\"row\"><button type=\"button\" id=\"amasser-group-add\" class=\"button small secondary\">Add a group</button> <button type=\"button\" id=\"amasser-layout-example\" class=\"button small secondary\">Start from an example</button></div><div class=\"blocked\" role=\"group\" aria-labelledby=\"amasser-h-blocked\"><h4 id=\"amasser-h-blocked\">Reserved locations</h4><p class=\"hint\">The Archivist will never assign decks to these locations.</p><ul id=\"amasser-blocked\" class=\"entries\"></ul><button type=\"button\" id=\"amasser-blocked-add\" class=\"button small secondary\">Add a reserved range</button></div></div><ul id=\"amasser-layout-general\" class=\"layout-errors\" role=\"status\"></ul><ul id=\"amasser-layout-preview\" class=\"layout-preview\" aria-label=\"Boxes and slots\" hidden></ul><label id=\"amasser-fillgaps-row\" class=\"check\"><input type=\"checkbox\" id=\"amasser-fillgaps\"> <span>Fill the empty slots first instead of adding after the last deck</span></label> <details id=\"amasser-layout-advanced\" class=\"advanced mk-fold\"><summary>Advanced editor</summary><p class=\"hint\">The layout is saved as JSON. You can also paste JSON, or write the old text: one line for a box or a range of boxes, its capacity, and the flag reserved.</p><label for=\"amasser-layout\">Layout</label> <textarea id=\"amasser-layout\" class=\"layout\" rows=\"10\" spellcheck=\"false\" autocomplete=\"off\" maxlength=\"20000\" aria-describedby=\"amasser-layout-errors\"></textarea><ul id=\"amasser-layout-errors\" class=\"layout-errors\" role=\"status\"></ul></details></div></div></section><dialog id=\"scan-dismiss-dialog\" class=\"mk-dialog\" aria-labelledby=\"scan-dismiss-title\" aria-describedby=\"scan-dismiss-text\"><div class=\"mk-dialog-head\"><h2 id=\"scan-dismiss-title\">Dismiss all?</h2></div><div class=\"mk-dialog-body\"><p id=\"scan-dismiss-text\"></p><div class=\"row\"><button type=\"button\" id=\"scan-dismiss-cancel\" class=\"button secondary\">Cancel</button> <button type=\"button\" id=\"scan-dismiss-retry\" class=\"button\">Retry all</button> <button type=\"button\" id=\"scan-dismiss-yes\" class=\"button danger-fill\">Dismiss all</button></div></div></dialog> <dialog id=\"scan-clone-dialog\" class=\"mk-dialog\" aria-labelledby=\"scan-clone-title\" aria-describedby=\"scan-clone-text\"><div class=\"mk-dialog-head\"><h2 id=\"scan-clone-title\">Clone</h2></div><div class=\"mk-dialog-body\"><p id=\"scan-clone-text\">This is a clone. Scan the original deck, or skip.</p><label for=\"scan-clone-code\">Code of the original</label> <input id=\"scan-clone-code\" type=\"text\" autocapitalize=\"characters\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"200\"><p id=\"scan-clone-error\" class=\"hint\" role=\"status\" hidden></p><div class=\"row\"><button type=\"button\" id=\"scan-clone-skip\" class=\"button secondary\">Skip</button> <button type=\"button\" id=\"scan-clone-link\" class=\"button\">Link</button></div></div></dialog></div><section id=\"amasser-clones-section\" aria-labelledby=\"amasser-h-clones\" hidden><h2 id=\"amasser-h-clones\">Clones without a deck</h2><p class=\"hint\">A clone has its own code. Link it to its original deck by scanning or typing the code of the original, or refile it in a new slot.</p><ul id=\"amasser-clones\" class=\"clones\"></ul></section></div></div></main>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "</template><p id=\"scan-focus-hint\" class=\"hint\" hidden>Tap the picture to focus.</p></section><section class=\"scan-card scan-queue-box\" aria-labelledby=\"scan-h-queue\"><div class=\"scan-card-head\"><h2 id=\"scan-h-queue\">Scanned decks</h2><div id=\"scan-bulk\" class=\"scan-bulk\" hidden><button type=\"button\" id=\"scan-assign\" class=\"button small\" hidden>Assign decks</button> <button type=\"button\" id=\"scan-retry-all\" class=\"button small secondary\" hidden>Retry all</button> <button type=\"button\" id=\"scan-dismiss-all\" class=\"button small danger\" hidden>Dismiss all</button></div></div><p id=\"scan-noslots-status\" class=\"mk-sr\" role=\"status\"></p><div id=\"scan-noslots\" class=\"mk-notice mk-warn scan-noslots\" aria-hidden=\"true\" hidden><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z\"></path><path d=\"M12 9v4M12 17h.01\"></path></svg> <span>No more locations are available for the Archivist.</span></div><p id=\"scan-assign-msg\" class=\"hint scan-assign-msg\" role=\"status\"></p><p id=\"scan-status\" class=\"hint\" role=\"status\"></p><ul id=\"scan-queue\" class=\"scan-queue\"></ul></section><section class=\"scan-card scan-options\" aria-labelledby=\"scan-h-options\"><h2 id=\"scan-h-options\">Location options</h2><p id=\"scan-archivist-intro\" class=\"hint\" hidden>These settings allow you to automatically assign location details for decks that you scan.</p><label id=\"scan-enable-label\" class=\"mk-switch\" hidden><input type=\"checkbox\" role=\"switch\" id=\"scan-enable\"> <span>Enable Archivist</span></label><p id=\"scan-settings-retry\" class=\"hint\" role=\"status\" hidden>Could not read the Archivist settings. <button type=\"button\" id=\"scan-settings-retry-btn\" class=\"button small secondary\">Retry</button></p><div id=\"scan-archivist-body\" hidden><p id=\"scan-nolayout\" class=\"hint\" role=\"status\" hidden>No box layout: scans are not filed. Set one under Location builder.</p><fieldset id=\"scan-rescan\" class=\"scan-choice\" hidden><legend>When a deck is rescanned in the archive:</legend> <label class=\"check\"><input type=\"radio\" name=\"scan-rescan\" value=\"keep\" checked> <span>Keep the deck's current location</span></label> <label class=\"check\"><input type=\"radio\" name=\"scan-rescan\" value=\"assign\"> <span>Assign the deck a new location</span></label></fieldset><fieldset id=\"scan-fill\" class=\"scan-choice\" hidden><legend>How should empty slots be filled:</legend> <label class=\"check\"><input type=\"radio\" name=\"scan-fill\" value=\"lowest\" checked> <span>Use the lowest empty slot<span id=\"scan-fill-lowest\"></span></span></label> <label class=\"check\"><input type=\"radio\" name=\"scan-fill\" value=\"last\"> <span>Use the last empty slot<span id=\"scan-fill-last\"></span></span></label></fieldset><div id=\"scan-legacy\"><label class=\"check\"><input type=\"radio\" name=\"scan-mode\" value=\"add\" checked> <span>Add: keep the slot of a deck that is filed</span></label> <label class=\"check\"><input type=\"radio\" name=\"scan-mode\" value=\"refile\"> <span>Refile: give the deck a new slot</span></label> <label class=\"check\"><input type=\"checkbox\" id=\"scan-file\" checked> <span>File away: give each deck a slot</span></label> <label for=\"scan-box\">Box</label> <select id=\"scan-box\" class=\"mk-select\"><option value=\"\">Next free slot</option></select></div><div id=\"amasser-scan-section\" class=\"scan-layout\" role=\"group\" aria-labelledby=\"amasser-h-boxes\" hidden><h3 id=\"amasser-h-boxes\">Location builder</h3><p class=\"hint\">The Archivist will automatically generate the names of storage locations with a static prefix, and a primary and secondary index.</p><div id=\"amasser-layout-text-note\" class=\"notice\" role=\"status\" hidden><p id=\"amasser-layout-note-text\">This layout is in the old text format. It still works. Convert it to groups to edit it here.</p><button type=\"button\" id=\"amasser-layout-convert\" class=\"button small\" hidden>Convert to groups</button></div><div id=\"amasser-layout-form\"><p id=\"amasser-layout-total\" class=\"layout-total\" role=\"status\"></p><ol id=\"amasser-groups\" class=\"groups\"></ol><div class=\"row\"><button type=\"button\" id=\"amasser-group-add\" class=\"button small secondary\">Add a group</button> <button type=\"button\" id=\"amasser-layout-example\" class=\"button small secondary\">Start from an example</button></div></div><ul id=\"amasser-layout-general\" class=\"layout-errors\" role=\"status\"></ul><ul id=\"amasser-layout-preview\" class=\"layout-preview\" aria-label=\"Boxes and slots\" hidden></ul><label id=\"amasser-fillgaps-row\" class=\"check\"><input type=\"checkbox\" id=\"amasser-fillgaps\"> <span>Fill the empty slots first instead of adding after the last deck</span></label> <details id=\"amasser-layout-advanced\" class=\"advanced mk-fold\"><summary>Advanced editor</summary><p class=\"hint\">The layout is saved as JSON. You can also paste JSON, or write the old text: one line for a box or a range of boxes, its capacity, and the flag reserved.</p><label for=\"amasser-layout\">Layout</label> <textarea id=\"amasser-layout\" class=\"layout\" rows=\"10\" spellcheck=\"false\" autocomplete=\"off\" maxlength=\"20000\" aria-describedby=\"amasser-layout-errors\"></textarea><ul id=\"amasser-layout-errors\" class=\"layout-errors\" role=\"status\"></ul></details></div></div></section><dialog id=\"scan-dismiss-dialog\" class=\"mk-dialog\" aria-labelledby=\"scan-dismiss-title\" aria-describedby=\"scan-dismiss-text\"><div class=\"mk-dialog-head\"><h2 id=\"scan-dismiss-title\">Dismiss all?</h2></div><div class=\"mk-dialog-body\"><p id=\"scan-dismiss-text\"></p><div class=\"row\"><button type=\"button\" id=\"scan-dismiss-cancel\" class=\"button secondary\">Cancel</button> <button type=\"button\" id=\"scan-dismiss-retry\" class=\"button\">Retry all</button> <button type=\"button\" id=\"scan-dismiss-yes\" class=\"button danger-fill\">Dismiss all</button></div></div></dialog> <dialog id=\"scan-clone-dialog\" class=\"mk-dialog\" aria-labelledby=\"scan-clone-title\" aria-describedby=\"scan-clone-text\"><div class=\"mk-dialog-head\"><h2 id=\"scan-clone-title\">Clone</h2></div><div class=\"mk-dialog-body\"><p id=\"scan-clone-text\">This is a clone. Scan the original deck, or skip.</p><label for=\"scan-clone-code\">Code of the original</label> <input id=\"scan-clone-code\" type=\"text\" autocapitalize=\"characters\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"200\"><p id=\"scan-clone-error\" class=\"hint\" role=\"status\" hidden></p><div class=\"row\"><button type=\"button\" id=\"scan-clone-skip\" class=\"button secondary\">Skip</button> <button type=\"button\" id=\"scan-clone-link\" class=\"button\">Link</button></div></div></dialog></div><section id=\"amasser-clones-section\" aria-labelledby=\"amasser-h-clones\" hidden><h2 id=\"amasser-h-clones\">Clones without a deck</h2><p class=\"hint\">A clone has its own code. Link it to its original deck by scanning or typing the code of the original, or refile it in a new slot.</p><ul id=\"amasser-clones\" class=\"clones\"></ul></section></div></div></main>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1046,7 +1046,7 @@ func AmasserSettings(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var47 string
 			templ_7745c5c3_Var47, templ_7745c5c3_Err = templruntime.NewAttributeExpression(siteIcon("keyforging")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 552, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 551, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var47)
 			if templ_7745c5c3_Err != nil {
@@ -1059,7 +1059,7 @@ func AmasserSettings(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var48 string
 			templ_7745c5c3_Var48, templ_7745c5c3_Err = templruntime.NewAttributeExpression(amasserSites["kfc"].Icon).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 553, Col: 46}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 552, Col: 46}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var48)
 			if templ_7745c5c3_Err != nil {
@@ -1072,7 +1072,7 @@ func AmasserSettings(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var49 string
 			templ_7745c5c3_Var49, templ_7745c5c3_Err = templruntime.NewAttributeExpression(siteIcon("decksofkeyforge")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 554, Col: 49}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 553, Col: 49}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var49)
 			if templ_7745c5c3_Err != nil {
@@ -1085,7 +1085,7 @@ func AmasserSettings(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var50 string
 			templ_7745c5c3_Var50, templ_7745c5c3_Err = templruntime.NewAttributeExpression(siteIcon("thecrucible")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 555, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 554, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var50)
 			if templ_7745c5c3_Err != nil {
@@ -1328,7 +1328,7 @@ func site(key string) templ.Component {
 		var templ_7745c5c3_Var52 string
 		templ_7745c5c3_Var52, templ_7745c5c3_Err = templruntime.NewAttributeExpression(amasserSites[key].Icon).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 674, Col: 76}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 673, Col: 76}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var52)
 		if templ_7745c5c3_Err != nil {
@@ -1341,7 +1341,7 @@ func site(key string) templ.Component {
 		var templ_7745c5c3_Var53 string
 		templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(amasserSites[key].Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 674, Col: 151}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 673, Col: 151}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
 		if templ_7745c5c3_Err != nil {
@@ -1444,7 +1444,7 @@ func community() templ.Component {
 			var templ_7745c5c3_Var56 string
 			templ_7745c5c3_Var56, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(l.URL)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 726, Col: 58}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 725, Col: 58}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var56)
 			if templ_7745c5c3_Err != nil {
@@ -1457,7 +1457,7 @@ func community() templ.Component {
 			var templ_7745c5c3_Var57 string
 			templ_7745c5c3_Var57, templ_7745c5c3_Err = templruntime.NewAttributeExpression(siteIcon(l.Icon)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 727, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 726, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var57)
 			if templ_7745c5c3_Err != nil {
@@ -1470,7 +1470,7 @@ func community() templ.Component {
 			var templ_7745c5c3_Var58 string
 			templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinStringErrs(l.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 729, Col: 38}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 728, Col: 38}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
 			if templ_7745c5c3_Err != nil {
@@ -1483,7 +1483,7 @@ func community() templ.Component {
 			var templ_7745c5c3_Var59 string
 			templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinStringErrs(l.Description)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 730, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 729, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var59))
 			if templ_7745c5c3_Err != nil {
@@ -1530,7 +1530,7 @@ func localTile(first bool) templ.Component {
 		var templ_7745c5c3_Var61 string
 		templ_7745c5c3_Var61, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(localGroupsURL)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 745, Col: 53}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 744, Col: 53}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var61)
 		if templ_7745c5c3_Err != nil {
@@ -1548,7 +1548,7 @@ func localTile(first bool) templ.Component {
 			var templ_7745c5c3_Var62 string
 			templ_7745c5c3_Var62, templ_7745c5c3_Err = templruntime.NewAttributeExpression(mapImage).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 748, Col: 56}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 747, Col: 56}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var62)
 			if templ_7745c5c3_Err != nil {
@@ -1566,7 +1566,7 @@ func localTile(first bool) templ.Component {
 			var templ_7745c5c3_Var63 string
 			templ_7745c5c3_Var63, templ_7745c5c3_Err = templruntime.NewAttributeExpression(mapImage).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 750, Col: 56}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 749, Col: 56}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var63)
 			if templ_7745c5c3_Err != nil {
@@ -1663,7 +1663,7 @@ func moreTools(s *layout.Site) templ.Component {
 				var templ_7745c5c3_Var65 string
 				templ_7745c5c3_Var65, templ_7745c5c3_Err = templruntime.NewAttributeExpression(l.Roles).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 811, Col: 49}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 810, Col: 49}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var65)
 				if templ_7745c5c3_Err != nil {
@@ -1681,7 +1681,7 @@ func moreTools(s *layout.Site) templ.Component {
 			var templ_7745c5c3_Var66 string
 			templ_7745c5c3_Var66, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(l.URL)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 812, Col: 58}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 811, Col: 58}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var66)
 			if templ_7745c5c3_Err != nil {
@@ -1694,7 +1694,7 @@ func moreTools(s *layout.Site) templ.Component {
 			var templ_7745c5c3_Var67 string
 			templ_7745c5c3_Var67, templ_7745c5c3_Err = templruntime.NewAttributeExpression(moreIcon(s, l.Icon)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 813, Col: 54}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 812, Col: 54}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var67)
 			if templ_7745c5c3_Err != nil {
@@ -1707,7 +1707,7 @@ func moreTools(s *layout.Site) templ.Component {
 			var templ_7745c5c3_Var68 string
 			templ_7745c5c3_Var68, templ_7745c5c3_Err = templ.JoinStringErrs(l.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 815, Col: 38}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 814, Col: 38}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var68))
 			if templ_7745c5c3_Err != nil {
@@ -1720,7 +1720,7 @@ func moreTools(s *layout.Site) templ.Component {
 			var templ_7745c5c3_Var69 string
 			templ_7745c5c3_Var69, templ_7745c5c3_Err = templ.JoinStringErrs(l.Description)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 816, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 815, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var69))
 			if templ_7745c5c3_Err != nil {
@@ -1779,7 +1779,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var72 string
 			templ_7745c5c3_Var72, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accountOrigin(kfui.Login)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 831, Col: 62}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 830, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var72)
 			if templ_7745c5c3_Err != nil {
@@ -1792,7 +1792,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var73 string
 			templ_7745c5c3_Var73, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accountOrigin(kfui.Decks)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 831, Col: 103}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 830, Col: 103}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var73)
 			if templ_7745c5c3_Err != nil {
@@ -1805,7 +1805,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var74 string
 			templ_7745c5c3_Var74, templ_7745c5c3_Err = templruntime.NewAttributeExpression("https://" + LandingHost + AccountPath).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 831, Col: 156}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 830, Col: 156}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var74)
 			if templ_7745c5c3_Err != nil {
@@ -1818,7 +1818,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var75 string
 			templ_7745c5c3_Var75, templ_7745c5c3_Err = templruntime.NewAttributeExpression(kfui.SignedInCookie).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 831, Col: 190}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 830, Col: 190}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var75)
 			if templ_7745c5c3_Err != nil {
@@ -1831,7 +1831,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var76 string
 			templ_7745c5c3_Var76, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 836, Col: 114}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 835, Col: 114}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var76)
 			if templ_7745c5c3_Err != nil {
@@ -1844,7 +1844,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var77 string
 			templ_7745c5c3_Var77, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Decks) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 902, Col: 101}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 901, Col: 101}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var77)
 			if templ_7745c5c3_Err != nil {
@@ -1857,7 +1857,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var78 string
 			templ_7745c5c3_Var78, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(amasserSync())).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 928, Col: 62}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 927, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var78)
 			if templ_7745c5c3_Err != nil {
@@ -1870,7 +1870,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var79 string
 			templ_7745c5c3_Var79, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/account/export")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 935, Col: 114}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 934, Col: 114}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var79)
 			if templ_7745c5c3_Err != nil {
@@ -1883,7 +1883,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var80 string
 			templ_7745c5c3_Var80, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(accountOrigin(kfui.Login) + "/")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 957, Col: 116}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 956, Col: 116}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var80)
 			if templ_7745c5c3_Err != nil {
@@ -1896,7 +1896,7 @@ func Account(s *layout.Site, p layout.Page) templ.Component {
 			var templ_7745c5c3_Var81 string
 			templ_7745c5c3_Var81, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accountScript(s)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 962, Col: 32}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages.templ`, Line: 961, Col: 32}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var81)
 			if templ_7745c5c3_Err != nil {

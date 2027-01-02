@@ -233,7 +233,7 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<span id="scan-mv-text" class="scan-mv-text"></span>
 				<span id="scan-mv-actions" class="scan-mv-actions"></span>
 			</div>
-			<label class="check scan-mute"><input type="checkbox" id="scan-mute"/> <span>Mute the sound and the vibration</span></label>
+			<label class="check scan-mute"><input type="checkbox" id="scan-mute"/> <span>Mute sound and vibration</span></label>
 			<p id="scan-banner" class="notice" role="status" hidden></p>
 			<p id="scan-slot" class="mk-sr" aria-live="polite"></p>
 			<div class="scan-form">
@@ -249,9 +249,14 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 			</div>
 			<div class="scan-camera">
 				<button type="button" id="scan-camera" class="scan-tile">
-					<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
-					<span class="scan-spin big" aria-hidden="true"></span>
-					<span class="scan-tile-label">Scan with camera</span>
+					<span class="scan-tile-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+						<span class="scan-spin big"></span>
+					</span>
+					<span class="scan-tile-text">
+						<span class="scan-tile-label">Scan with camera</span>
+						<span class="scan-tile-busy">Loading the camera</span>
+					</span>
 				</button>
 				<p id="scan-camera-note" class="hint scan-camera-note" role="status" hidden></p>
 				<div id="scan-stage" class="scan-stage" hidden>
@@ -309,9 +314,9 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<select id="scan-box" class="mk-select"><option value="">Next free slot</option></select>
 				</div>
 				<div id="amasser-scan-section" class="scan-layout" role="group" aria-labelledby="amasser-h-boxes" hidden>
-					<h4 id="amasser-h-boxes">Location builder</h4>
+					<h3 id="amasser-h-boxes">Location builder</h3>
 					<p class="hint">
-						The Archivist can automatically generate the names of storage locations with a static prefix and suffix, and a primary and secondary index.
+						The Archivist will automatically generate the names of storage locations with a static prefix, and a primary and secondary index.
 					</p>
 					<div id="amasser-layout-text-note" class="notice" role="status" hidden>
 						<p id="amasser-layout-note-text">
@@ -326,12 +331,6 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 						<div class="row">
 							<button type="button" id="amasser-group-add" class="button small secondary">Add a group</button>
 							<button type="button" id="amasser-layout-example" class="button small secondary">Start from an example</button>
-						</div>
-						<div class="blocked" role="group" aria-labelledby="amasser-h-blocked">
-							<h4 id="amasser-h-blocked">Reserved locations</h4>
-							<p class="hint">The Archivist will never assign decks to these locations.</p>
-							<ul id="amasser-blocked" class="entries"></ul>
-							<button type="button" id="amasser-blocked-add" class="button small secondary">Add a reserved range</button>
 						</div>
 					</div>
 					<ul id="amasser-layout-general" class="layout-errors" role="status"></ul>

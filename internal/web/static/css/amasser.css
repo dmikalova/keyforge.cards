@@ -554,7 +554,17 @@ html.amasser-syncing .amasser-glow {
 }
 
 .scan-mv-text {
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.scan-mv-text:empty {
+  display: none;
+}
+
+.scan-mv-name {
+  font-weight: 400;
 }
 
 .scan-mv-icon {
@@ -659,19 +669,38 @@ html.amasser-syncing .amasser-glow {
   text-align: center;
 }
 
+/* The icon and the label share one cell each, so the busy state takes the
+   same place and size: the spinner over the icon, the text over the label. */
+.scan-tile-icon,
+.scan-tile-text {
+  display: grid;
+  place-items: center;
+}
+
+.scan-tile-icon > *,
+.scan-tile-text > * {
+  grid-area: 1 / 1;
+}
+
 .scan-tile .scan-spin.big {
-  display: none;
   width: 2rem;
   height: 2rem;
   border-width: 3px;
+  visibility: hidden;
 }
 
-.scan-tile.busy .scan-spin.big {
-  display: inline-block;
+.scan-tile-busy {
+  visibility: hidden;
 }
 
-.scan-tile.busy svg {
-  display: none;
+.scan-tile.busy .scan-spin.big,
+.scan-tile.busy .scan-tile-busy {
+  visibility: visible;
+}
+
+.scan-tile.busy svg,
+.scan-tile.busy .scan-tile-label {
+  visibility: hidden;
 }
 
 .scan-tile {
@@ -712,10 +741,24 @@ html.amasser-syncing .amasser-glow {
   gap: 1.25rem;
 }
 
+/* One heading hierarchy: the h2 of each card are one size, the h3 and the
+   legends under them are smaller, the legend of a group of fields smaller still. */
+#scan-app h2,
+#amasser-clones-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
 #scan-app h3,
-#scan-app h4 {
+#scan-app .scan-choice legend {
   margin: 0 0 0.5rem;
   font-size: 1rem;
+  font-weight: 600;
+}
+
+#scan-app fieldset.group legend {
+  font-size: 0.9rem;
   font-weight: 600;
 }
 
@@ -754,7 +797,7 @@ html.amasser-syncing .amasser-glow {
   gap: 0.5rem 1rem;
 }
 
-.scan-card-head h2 {
+#scan-app .scan-card-head h2 {
   margin: 0;
 }
 
@@ -956,9 +999,9 @@ html.amasser-syncing .amasser-glow {
   }
 }
 
-/* The box layout editor: a list of groups, each a form of its own. */
-.groups,
-.entries {
+/* The box layout editor: a list of groups, each a fieldset of lines. An input
+   is as wide as its content needs; a line wraps on a narrow screen. */
+.groups {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -967,34 +1010,44 @@ html.amasser-syncing .amasser-glow {
   list-style: none;
 }
 
-.entries {
-  gap: 0.5rem;
-  margin: 0.25rem 0;
-}
-
-#scan-app .group,
-#scan-app .blocked {
+#scan-app fieldset.group {
   min-width: 0;
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 1rem 0.75rem;
   border: 1px solid var(--outline-variant);
   border-radius: 10px;
   background: var(--surface-container-high);
 }
 
-#scan-app .blocked {
-  margin-top: 0.75rem;
+#scan-app fieldset.group legend {
+  float: none;
+  width: auto;
+  padding: 0 0.35rem;
 }
 
-#scan-app .group[data-invalid] {
+#scan-app fieldset.group[data-invalid] {
   border-color: var(--error);
 }
 
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+.group-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 0.5rem 0.75rem;
   margin-bottom: 0.5rem;
+}
+
+.group-line[hidden] {
+  display: none;
+}
+
+.group-line-label {
+  align-self: center;
+  font-weight: 600;
+}
+
+.group-line.sub {
+  margin-inline-start: 1.5rem;
 }
 
 .fld {
@@ -1010,37 +1063,63 @@ html.amasser-syncing .amasser-glow {
 }
 
 .fld input {
-  width: 100%;
   box-sizing: border-box;
+  max-width: 100%;
 }
 
-.entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.5rem;
+.in-prefix {
+  width: 14ch;
 }
 
-.entry .fld {
-  width: 6.5rem;
+.in-idx {
+  width: 10ch;
 }
 
-.row-error {
-  flex-basis: 100%;
-  color: var(--error);
-  font-size: 0.9rem;
+.in-sep {
+  width: 10ch;
 }
 
-.row-error:empty {
-  display: none;
+.in-num {
+  width: 9ch;
 }
 
 .group-summary {
-  margin: 0.5rem 0 0;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.group-summary:empty {
+  display: none;
+}
+
+/* The first two boxes and the last box of a group: "Box A000 - A099". */
+.box-ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.box-ends li {
+  white-space: nowrap;
+}
+
+.box-ends .box-word,
+.box-ends .gap {
+  color: var(--on-surface-variant);
 }
 
 .group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.group-actions .remove-group {
+  margin-inline-start: auto;
 }
 
 .group .layout-errors {
@@ -1066,48 +1145,6 @@ html.amasser-syncing .amasser-glow {
 
 .layout-total:empty {
   display: none;
-}
-
-/* The boxes of a group as a grid: a row for each primary value, a cell for
-   each box. It scrolls across when it is wider than the card. */
-.group-summary:empty {
-  display: none;
-}
-
-.grid-scroll {
-  margin-top: 0.5rem;
-  overflow-x: auto;
-  max-width: 100%;
-}
-
-.box-grid {
-  border-collapse: separate;
-  border-spacing: 0.25rem;
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.box-grid th,
-.box-grid td {
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: 6px;
-  background: var(--surface-container);
-  color: var(--on-surface);
-  text-align: start;
-  font-weight: 400;
-}
-
-.box-grid th {
-  color: var(--on-surface-variant);
-  font-weight: 600;
-}
-
-.box-grid .gap {
-  border-style: dashed;
-  background: transparent;
-  color: var(--on-surface-variant);
-  text-align: center;
 }
 
 /* The navigation of the Amasser pages: a tab bar on a narrow screen, a list

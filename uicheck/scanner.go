@@ -40,8 +40,8 @@ func qrRows(text string) string {
 	return string(j)
 }
 
-// amasserScanner checks the choice of the QR reader (the reader of the browser, and
-// the vendored one without it), the camera set-up and the read itself.
+// amasserScanner checks the choice of the QR reader (the vendored one, and the reader
+// of the browser when that does not load), the camera set-up and the read itself.
 func (c *checker) amasserScanner() {
 	c.dropScript()
 
@@ -84,15 +84,39 @@ func (c *checker) amasserScanner() {
 		got,
 	)
 
-	// The reader of the browser reads when it reads QR codes. The enhanced one stays unloaded.
+	// The tile keeps its place while the camera loads: the icon and the label are replaced in
+	// the same boxes, and the tile keeps its height.
+	got = c.eval(`(() => {
+		const tile = document.getElementById('scan-camera');
+		const box = () => [tile.querySelector('.scan-tile-icon'), tile.querySelector('.scan-tile-text'), tile]
+			.map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(';');
+		const shown = () => [...tile.querySelectorAll('.scan-tile-label, .scan-tile-busy')]
+			.filter(e => getComputedStyle(e).visibility === 'visible').map(e => e.textContent).join('|');
+		const before = box(), label = shown();
+		tile.click();
+		const during = box(), busy = shown(), spin = getComputedStyle(tile.querySelector('.scan-spin')).visibility;
+		return [before === during, label, busy, spin].join(' | ');
+	})()`)
+	c.expect(
+		"while the camera loads the tile keeps its size and the spinner and 'Loading the camera' take the place of the icon and the label",
+		got == "true | Scan with camera | Loading the camera | visible",
+		got,
+	)
+	c.wait(3 * time.Second)
+	stop()
+
+	// The enhanced reader is the default, even where the browser has a BarcodeDetector.
 	got = start(``)
 	vendor := c.eval(
 		`performance.getEntriesByType('resource').filter(e => e.name.includes('/vendor/')).length + ' ' + window.amasserGumArg`,
 	)
 	c.expect(
-		"the reader of the browser reads, nothing of the enhanced reader loads, and the camera is the back one at 1280x720",
-		got == "built-in | true | true" &&
-			vendor == `0 {"video":{"facingMode":"environment","width":{"ideal":1280},"height":{"ideal":720}}}`,
+		"the enhanced reader reads by default, and the camera is the back one at 1280x720",
+		got == "enhanced | true | true" &&
+			strings.HasPrefix(
+				vendor,
+				`2 {"video":{"facingMode":"environment","width":{"ideal":1280},"height":{"ideal":720}}}`,
+			),
 		got+" / "+vendor,
 	)
 	stop()
@@ -104,7 +128,7 @@ func (c *checker) amasserScanner() {
 	applied := c.eval(`window.amasserApplied.join(' ')`)
 	c.expect(
 		"a camera with focus control starts in continuous focus at up to 1920x1080 and shows the tap hint",
-		got == "built-in | false | true" &&
+		got == "enhanced | false | true" &&
 			strings.Contains(
 				applied,
 				`"ideal":1920`,
@@ -129,7 +153,7 @@ func (c *checker) amasserScanner() {
 	)
 	c.expect(
 		"a camera that refuses the settings still starts",
-		strings.HasPrefix(got, "built-in"),
+		strings.HasPrefix(got, "enhanced"),
 		got,
 	)
 	stop()
@@ -145,7 +169,7 @@ func (c *checker) amasserScanner() {
 	applied = c.eval(`window.amasserApplied.join(' ')`)
 	c.expect(
 		"a camera with only continuous focus shows no tap hint, and a tap changes nothing",
-		got == "built-in | true | true" && !strings.Contains(applied, "single-shot") &&
+		got == "enhanced | true | true" && !strings.Contains(applied, "single-shot") &&
 			!strings.Contains(applied, "pointsOfInterest"),
 		got+" / "+applied,
 	)
@@ -154,7 +178,7 @@ func (c *checker) amasserScanner() {
 	got = start(`window.amasserApplied = []; window.amasserCaps = {focusMode: ['single-shot']};`)
 	c.expect(
 		"a camera that can focus once shows the tap hint",
-		got == "built-in | false | true",
+		got == "enhanced | false | true",
 		got,
 	)
 	stop()
@@ -162,7 +186,7 @@ func (c *checker) amasserScanner() {
 	got = start(`window.amasserApplied = []; window.amasserCaps = {pointsOfInterest: {}};`)
 	c.expect(
 		"a camera with a point of interest shows the tap hint",
-		got == "built-in | false | true",
+		got == "enhanced | false | true",
 		got,
 	)
 	stop()
@@ -172,21 +196,38 @@ func (c *checker) amasserScanner() {
 	)
 	applied = c.eval(`window.amasserApplied.length + ''`)
 	c.expect("a camera without focus control gets no setting and no tap hint",
-		got == "built-in | true | true" && applied == "0", got+" / "+applied)
+		got == "enhanced | true | true" && applied == "0", got+" / "+applied)
 	stop()
 
-	// A BarcodeDetector that cannot read QR codes does not count: the enhanced reader reads.
+	// The enhanced reader does not load: the BarcodeDetector of the browser reads instead.
+	c.open("/scan")
+	c.wait(800 * time.Millisecond)
 	got = start(
-		`delete window.amasserCaps; BarcodeDetector.getSupportedFormats = async () => ['ean_13'];`,
+		`delete window.amasserCaps; document.getElementById('scan-app').dataset.zxingJs = '/static/js/vendor/missing.js';`,
 	)
 	c.expect(
-		"a BarcodeDetector without qr_code is not used: the enhanced reader reads",
-		got == "enhanced | true | true",
+		"when the enhanced reader does not load, the reader of the browser reads",
+		got == "built-in | true | true",
 		got,
 	)
 	stop()
 
-	// A browser without BarcodeDetector: the enhanced reader, from this site and compressed.
+	// It does not help when the BarcodeDetector cannot read QR codes.
+	c.open("/scan")
+	c.wait(800 * time.Millisecond)
+	got = start(
+		`document.getElementById('scan-app').dataset.zxingJs = '/static/js/vendor/missing.js'; BarcodeDetector.getSupportedFormats = async () => ['ean_13'];`,
+	)
+	c.expect(
+		"a BarcodeDetector without qr_code is no fallback: the camera says the reader did not load",
+		got == "- | true | false",
+		got,
+	)
+	stop()
+
+	// The enhanced reader comes from this site, compressed.
+	c.open("/scan")
+	c.wait(800 * time.Millisecond)
 	got = start(`delete window.BarcodeDetector;`)
 	res := c.eval(
 		`JSON.stringify(performance.getEntriesByType('resource').filter(e => e.name.includes('/vendor/')).map(e =>
@@ -278,31 +319,35 @@ func (c *checker) amasserMVTarget() {
 		return
 	}
 
-	const neutral = "MV: ada, bob"
+	const neutral = "MV account: ada, bob | "
 
 	cases := []struct{ name, state, want string }{
+		{"fields missing (old extension)", `{}`, neutral},
 		{
 			"ok",
 			`{scanAccount: {id: 'm1', name: 'ada'}, scanAccountState: 'ok'}`,
-			"MV: ada",
+			"MV account: ada | ",
 		},
 		{
 			"name is text",
 			`{scanAccount: {id: 'm1', name: '<b>x</b>'}, scanAccountState: 'ok'}`,
-			"MV: <b>x</b>",
+			"MV account: <b>x</b> | ",
 		},
 		{
 			"no-access",
 			`{scanAccount: null, scanAccountState: 'no-access'}`,
-			"MV: allow access",
+			" | Allow Master Vault access",
 		},
 		{
 			"signed-out",
 			`{scanAccount: null, scanAccountState: 'signed-out'}`,
-			"MV: sign in",
+			" | Sign in to Master Vault",
 		},
-		{"unknown", `{scanAccount: null, scanAccountState: 'unknown'}`, neutral},
-		{"fields missing (old extension)", `{}`, neutral},
+		{
+			"unknown",
+			`{scanAccount: null, scanAccountState: 'unknown'}`,
+			"MV account: Looking up the account | ",
+		},
 	}
 
 	for _, tc := range cases {
@@ -313,10 +358,12 @@ func (c *checker) amasserMVTarget() {
 		c.wait(500 * time.Millisecond)
 
 		got := c.eval(`(() => {
-			const t = document.getElementById('scan-mv-text'), f = document.getElementById('scan-code').getBoundingClientRect(), r = t.getBoundingClientRect();
-			return [t.textContent, t.querySelector('b') === null, r.bottom <= f.top + 1 && f.top - r.bottom < 200, r.right <= window.innerWidth && r.left >= 0,
+			const t = document.getElementById('scan-mv-text'), f = document.getElementById('scan-code').getBoundingClientRect(),
+				r = document.getElementById('scan-mv').getBoundingClientRect();
+			const buttons = [...document.querySelectorAll('#scan-mv-actions button')].map(b => b.textContent).join(',');
+			return [t.textContent + ' | ' + buttons, t.querySelector('b') === null, r.bottom <= f.top + 1 && f.top - r.bottom < 200, r.right <= window.innerWidth && r.left >= 0,
 				document.documentElement.scrollWidth <= window.innerWidth, window.amasserSent.includes('SCAN_REFRESH_ACCOUNT'),
-				document.getElementById('scan-mv').textContent.includes('MV: ')].join(' | ');
+				(document.getElementById('scan-mv').textContent.match(/MV/g) || []).length <= 1].join(' | ');
 		})()`)
 		c.expect(
 			"the scan page says which Master Vault account gets the decks ("+tc.name+"): above the code field, as text, after asking for a refresh",
@@ -326,13 +373,38 @@ func (c *checker) amasserMVTarget() {
 
 		if tc.name == "ok" {
 			c.shot("scan-mv-target")
+
+			// The label is bold and the name is not.
+			got = c.eval(`(() => {
+				const t = document.getElementById('scan-mv-text'), s = t.querySelector('strong'), n = t.querySelector('.scan-mv-name');
+				return [s.textContent, Number(getComputedStyle(s).fontWeight) >= 600, n.textContent, Number(getComputedStyle(n).fontWeight) < 600,
+					t.querySelector('.scan-spin') === null].join(' | ');
+			})()`)
+			c.expect(
+				"the line shows the bold label MV account: and the name in normal weight, with no spinner",
+				got == "MV account: | true | ada | true | true",
+				got,
+			)
+		}
+
+		if tc.name == "unknown" {
+			got = c.eval(`(() => {
+				const t = document.getElementById('scan-mv-text'), s = t.querySelector('.scan-spin');
+				return [t.firstElementChild.textContent, s !== null, s !== null && t.firstElementChild.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before',
+					document.getElementById('scan-mv-actions').children.length].join(' | ');
+			})()`)
+			c.expect(
+				"while the account is being read a spinner follows the label",
+				got == "MV account: | true | after | 0",
+				got,
+			)
 		}
 	}
 
 	// On a return the extension looks again and the state is read once; a status of a change updates the line too.
 	c.wait(1100 * time.Millisecond)
 	got := c.eval(`new Promise(r => {
-		const line = () => document.getElementById('scan-mv-text').textContent;
+		const line = () => document.getElementById('scan-mv-text').textContent + ' | ' + [...document.querySelectorAll('#scan-mv-actions button')].map(b => b.textContent).join(',');
 		window.amasserScanAccount = {scanAccount: {id: 'm2', name: 'bob'}, scanAccountState: 'ok'};
 		window.amasserSent.length = 0; window.amasserRefreshed = 0;
 		dispatchEvent(new Event('focus'));
@@ -344,7 +416,7 @@ func (c *checker) amasserMVTarget() {
 	})`)
 	c.expect(
 		"the answer of the refresh and the status of a change update the account line",
-		got == "MV: bob | 1 | 1 | MV: sign in",
+		got == "MV account: bob |  | 1 | 1 |  | Sign in to Master Vault",
 		got,
 	)
 
@@ -466,13 +538,13 @@ func (c *checker) amasserMVOrder() {
 	})`)
 	c.expect(
 		"while not allowed the top line says so",
-		strings.Contains(got, "MV: allow access"),
+		strings.Contains(got, "Allow Master Vault access") && !strings.Contains(got, "MV"),
 		got,
 	)
 
 	// Several changes do not touch the box or the line, so the focus stays on Allow.
 	got = c.eval(`new Promise(r => {
-		const allow = [...document.querySelectorAll('#scan-mv button')].find(b => b.textContent === 'Allow');
+		const allow = [...document.querySelectorAll('#scan-mv button')].find(b => b.textContent === 'Allow Master Vault access');
 		allow.focus();
 		let mutations = 0;
 		const obs = new MutationObserver((m) => { mutations += m.length; });
@@ -507,19 +579,19 @@ func (c *checker) amasserMVOrder() {
 		}, 100);
 		setTimeout(() => {
 			window.amasserRefreshDelay = 0;
-			r([target.textContent, seen.some(t => t.includes('ada')), window.amasserRefreshed > 0].join(' | '));
+			r([target.textContent + '+' + [...document.querySelectorAll('#scan-mv-actions button')].map(b => b.textContent).join(','), seen.some(t => t.includes('ada')), window.amasserRefreshed > 0].join(' | '));
 		}, 1800);
 	})`)
 	c.expect(
 		"an older answer of the refresh does not replace a newer change, not even for a moment",
-		got == "MV: sign in | false | true",
+		got == "+Sign in to Master Vault | false | true",
 		got,
 	)
 
 	// scanAccountAt: the later look wins whatever the order of the answers, and a missing or 0 time falls back to the order of asking.
 	c.wait(1100 * time.Millisecond)
 	got = c.eval(`new Promise(r => {
-		const line = () => document.getElementById('scan-mv-text').textContent;
+		const line = () => { const b = [...document.querySelectorAll('#scan-mv-actions button')].map(b => b.textContent).join(','); return document.getElementById('scan-mv-text').textContent + (b ? '+' + b : ''); };
 		const push = (state, at, name) => window.postMessage({source: 'amasser-ext', type: 'SCAN_CHANGED', status: {left: 0, etaMs: 0, banner: '',
 			scanAccount: name ? {id: 'x', name} : null, scanAccountState: state, ...(at === undefined ? {} : {scanAccountAt: at})}}, location.origin);
 		const steps = [];
@@ -533,7 +605,7 @@ func (c *checker) amasserMVOrder() {
 	})`)
 	c.expect(
 		"the account line follows scanAccountAt: an older look is dropped, a newer one applies, a missing or 0 time uses the order",
-		got == "MV: ada / MV: ada / MV: bob / MV: allow access / MV: cy",
+		got == "MV account: ada / MV account: ada / MV account: bob / +Allow Master Vault access / MV account: cy",
 		got,
 	)
 
@@ -555,7 +627,7 @@ func (c *checker) amasserMVOrder() {
 	})`)
 	c.expect(
 		"a change before the first state sets the account on the line, and the state keeps it",
-		got == "MV: bob +  || MV: bob + ",
+		got == "MV account: bob +  || MV account: bob + ",
 		got,
 	)
 

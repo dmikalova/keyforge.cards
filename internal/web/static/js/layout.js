@@ -15,7 +15,7 @@
   const maxGroups = 200;
   const maxEntries = 1000;
   const maxAffix = 8;
-  const maxSep = 3;
+  const maxSep = 16;
   const maxPrefix = 16;
 
   // Control, bidi and zero-width characters, except U+200D (joiner) and U+FE0F
@@ -39,41 +39,48 @@
   const isInt = (n, min, max) =>
     typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
 
+  // Letters count like the columns of a spreadsheet: A to Z, then AA to ZZ,
+  // then AAA. A range can start and end with different lengths (A to CC).
   const letterNum = (s) => {
     let n = 0;
     for (const c of s) {
-      n = n * 26 + (c.charCodeAt(0) - 65);
+      n = n * 26 + (c.charCodeAt(0) - 64);
     }
     return n;
   };
 
-  const letterStr = (n, len) => {
+  const letterStr = (n) => {
     let s = "";
-    for (let i = 0; i < len; i++) {
-      s = String.fromCharCode(65 + (n % 26)) + s;
-      n = Math.floor(n / 26);
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = (n - 1 - r) / 26;
     }
     return s;
   };
 
   const pad = (n, w) => String(n).padStart(w, "0");
 
-  // width is the number of digits of a position: the digits of capacity - 1, at least 2.
-  const width = (b) => Math.max(2, String(b.capacity - 1).length);
+  // A group pads its positions with zeros (pad is true or missing) to the
+  // digits of capacity - 1, at least 2; with pad false a position has no zeros.
+  const padded = (b) => b.pad !== false;
+  const width = (b) => (padded(b) ? Math.max(2, String(b.capacity - 1).length) : 1);
 
   // slotOf is the slot of a position in a box: box B2 and 15 make "B215".
-  const slotOf = (b, pos) => `${b.head}${String(pos).padStart(width(b), "0")}${b.tail}`;
+  const slotOf = (b, pos) =>
+    `${b.head}${padded(b) ? String(pos).padStart(width(b), "0") : pos}${b.tail}`;
 
   const posOf = (b, slot) => {
-    const w = width(b);
-    if (slot.length !== b.head.length + w + b.tail.length || !slot.startsWith(b.head)) {
+    if (!slot.startsWith(b.head) || !slot.endsWith(b.tail)) {
       return null;
     }
-    if (!slot.endsWith(b.tail)) {
+    const end = slot.length - b.tail.length;
+    if (end < b.head.length) {
       return null;
     }
-    const d = slot.slice(b.head.length, b.head.length + w);
-    return /^\d+$/.test(d) && Number(d) < b.capacity ? Number(d) : null;
+    const d = slot.slice(b.head.length, end);
+    const shape = padded(b) ? d.length === width(b) && /^\d+$/.test(d) : /^(0|[1-9]\d*)$/.test(d);
+    return shape && Number(d) < b.capacity ? Number(d) : null;
   };
 
   const isEmpty = (v) => v === undefined || v === null || v === "";
@@ -88,7 +95,7 @@
   const defaultTo = (from, kind) => {
     const t = String(from === undefined || from === null ? "" : from).trim();
     if (kind === "letters") {
-      return /^[A-Z]+$/.test(t) ? "Z".repeat(t.length) : "";
+      return /^[A-Z]{1,8}$/.test(t) ? "Z".repeat(t.length) : "";
     }
     return /^\d+$/.test(t) ? String(nextTen(Number(t))) : "";
   };
@@ -121,6 +128,10 @@
     if (typeof g.prefix === "string") {
       const prefix = cleanPrefix(g.prefix);
       out = prefix === g.prefix ? out : { ...out, prefix };
+    }
+    if (typeof g.sep === "string") {
+      const sep = cleanPrefix(g.sep);
+      out = sep === g.sep ? out : { ...out, sep };
     }
     const p = g.primary;
     if (p !== null && typeof p === "object" && isEmpty(p.to)) {
@@ -158,12 +169,15 @@
       return `the suffix is up to ${maxAffix} of A-Z 0-9 . _ -`;
     }
     if (o.sep !== undefined) {
-      if (typeof o.sep !== "string" || o.sep.length > maxSep || !affixRe.test(o.sep)) {
-        return `the separator is up to ${maxSep} of A-Z 0-9 . _ -`;
+      if (typeof o.sep !== "string" || [...o.sep].length > maxSep) {
+        return `the separator is up to ${maxSep} characters`;
       }
       if (o.sep !== "" && o.secondary === undefined) {
         return "a separator needs a secondary index";
       }
+    }
+    if (o.pad !== undefined && typeof o.pad !== "boolean") {
+      return "pad is true or false";
     }
     const p = o.primary;
     if (p === undefined || p === null || typeof p !== "object") {
@@ -171,8 +185,8 @@
     }
     if (p.kind === "letters") {
       const ok = (s) => typeof s === "string" && /^[A-Z]{1,8}$/.test(s);
-      if (!ok(p.from) || !ok(p.to) || p.from.length !== p.to.length) {
-        return "a letter index is 1 to 8 capital letters, the same length at both ends";
+      if (!ok(p.from) || !ok(p.to)) {
+        return "a letter index is 1 to 8 capital letters";
       }
       if (letterNum(p.to) < letterNum(p.from)) {
         return `the letter range ${p.from}-${p.to} goes down`;
@@ -215,9 +229,7 @@
       const primaryNum = p.kind === "numbers" ? p.from + i : null;
       const primaryPad = p.kind === "numbers" ? p.leadingZeros || 0 : 0;
       const primary =
-        p.kind === "letters"
-          ? letterStr(letterNum(p.from) + i, p.from.length)
-          : pad(primaryNum, primaryPad);
+        p.kind === "letters" ? letterStr(letterNum(p.from) + i) : pad(primaryNum, primaryPad);
       const from = g.secondary ? g.secondary.from : 0;
       const to = g.secondary ? g.secondary.to : 0;
       for (let sec = from; sec <= to; sec++) {
@@ -233,6 +245,7 @@
           capacity: g.capacity,
           baseCapacity: g.capacity,
           reserved: g.reserved === true,
+          pad: g.pad,
           group: index,
           blocked: [],
         });
@@ -259,13 +272,9 @@
     let hi;
     let name;
     if (a.primary.kind === "letters") {
-      if (a.primary.from.length !== b.primary.from.length) {
-        return null;
-      }
-      const len = a.primary.from.length;
       lo = Math.max(letterNum(a.primary.from), letterNum(b.primary.from));
       hi = Math.min(letterNum(a.primary.to), letterNum(b.primary.to));
-      name = (n) => letterStr(n, len);
+      name = (n) => letterStr(n);
     } else {
       if ((a.primary.leadingZeros || 0) !== (b.primary.leadingZeros || 0)) {
         return null;
@@ -307,7 +316,12 @@
     // Slot names match without case, so the heads and tails are compared folded.
     const a = { ...a0, head: fold(a0.head), tail: fold(a0.tail) };
     const b = { ...b0, head: fold(b0.head), tail: fold(b0.tail) };
-    if (width(a) + a.head.length + a.tail.length !== width(b) + b.head.length + b.tail.length) {
+    // Two padded boxes give slots of one length; an unpadded box gives several.
+    if (
+      padded(a) &&
+      padded(b) &&
+      width(a) + a.head.length + a.tail.length !== width(b) + b.head.length + b.tail.length
+    ) {
       return false;
     }
     if (!a.head.startsWith(b.head) && !b.head.startsWith(a.head)) {
@@ -618,30 +632,6 @@
     return n;
   };
 
-  // boxSummary is the numbers of a layout and its boxes as a grid per group:
-  // the rows are the primary values, the cells the boxes of a row in order of
-  // the secondary index. The page shows the first two and the last two rows and
-  // columns of it.
-  const gridOf = (boxes) => {
-    const groups = [];
-    let slots = 0;
-    for (const b of boxes) {
-      slots += b.capacity - blockedCount(b);
-      let g = groups[groups.length - 1];
-      if (g === undefined || g.index !== b.group) {
-        g = { index: b.group, rows: [] };
-        groups.push(g);
-      }
-      let r = g.rows[g.rows.length - 1];
-      if (r === undefined || r.label !== b.primary) {
-        r = { label: b.primary, cells: [] };
-        g.rows.push(r);
-      }
-      r.cells.push(b);
-    }
-    return { boxes: boxes.length, slots, groups };
-  };
-
   // boxSummary is what the settings page shows of a layout (as in the extension):
   // the number of boxes and slots, and for each group its first two boxes, its
   // last two boxes (not in the first) and its capacity. It is null for a layout
@@ -663,18 +653,17 @@
     return { boxes: layout.boxes.length, slots, groups };
   };
 
-  // cellText is the box and its first and last free slot: "A1 (A100-A199)".
-  const cellText = (b) => {
+  // rangeText is the first and the last free slot of a box: "A000 - A099".
+  const rangeText = (b) => {
     const s = firstLast(b);
-    return s === null ? `${b.id} (full)` : `${b.id} (${s[0]}-${s[1]})`;
+    return s === null ? `${b.id} (full)` : `${s[0]} - ${s[1]}`;
   };
 
   globalThis.amasserLayout = {
     boxSummary,
-    gridOf,
     cleanPrefix,
     fold,
-    cellText,
+    rangeText,
     defaultTo,
     parseLayout,
     compile,

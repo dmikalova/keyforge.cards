@@ -4,10 +4,10 @@
 // stored, logged or sent.
 //
 // Two readers find the code, and the page has no choice between them. The
-// built-in one is the BarcodeDetector of the browser, used when it reads QR
-// codes. Any other browser (Firefox, Safari) gets barcode-detector with
-// zxing-wasm, loaded from this site when the camera starts (see
-// static/js/vendor/VENDOR.md).
+// enhanced one is barcode-detector with zxing-wasm, loaded from this site when
+// the camera starts (see static/js/vendor/VENDOR.md). It is the default in
+// every browser. Only when it does not load, the BarcodeDetector of the
+// browser reads instead, if it reads QR codes.
 (() => {
   // A short reason for the person, from the error of the script or the wasm.
   const reasonOf = (err) => {
@@ -187,22 +187,20 @@
   // open starts the camera and the reader. It returns a session with stop(),
   // run(onCode), name (the reader in use), ended, canFocus. onEnded runs when the
   // camera ends by itself. It throws a message for the person when it cannot.
-  const open = async ({ video, urls, onStatus, onEnded }) => {
+  const open = async ({ video, urls, onEnded }) => {
     let detector;
-    if (await hasBuiltin()) {
-      detector = builtinDetector();
-    } else {
-      onStatus?.("Loading the QR reader…");
-      try {
-        if (typeof WebAssembly === "undefined") {
-          throw new Error("WebAssembly is off");
-        }
-        detector = enhancedDetector(await loadEnhanced(urls));
-      } catch (err) {
+    try {
+      if (typeof WebAssembly === "undefined") {
+        throw new Error("WebAssembly is off");
+      }
+      detector = enhancedDetector(await loadEnhanced(urls));
+    } catch (err) {
+      if (!(await hasBuiltin())) {
         throw new Error(
           `The QR reader did not load (${reasonOf(err)}). Type the code, or use a USB scanner.`,
         );
       }
+      detector = builtinDetector();
     }
 
     const stream = await navigator.mediaDevices.getUserMedia({

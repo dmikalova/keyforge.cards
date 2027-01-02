@@ -31,8 +31,8 @@ const scanHandler = `
 				window.amasserOpts.push(o);
 				reply(item);
 				const last = q[q.length - 1];
-					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'importing'; if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; if (/MSGY/.test(d.request.text)) last.message = 'Label printed'; push(); }, window.amasserHold || 50);
-			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; const rr = {scanAccount: null, scanAccountState: 'unknown', ...(window.amasserScanAccount || {})}; if (window.amasserRefreshDelay) setTimeout(() => reply(rr), window.amasserRefreshDelay); else reply(rr); }
+					setTimeout(() => { last.status = /FAIL/.test(d.request.text) ? 'error' : /CLAIMEDX/.test(d.request.text) ? 'claimed' : /INVALIDX/.test(d.request.text) ? 'invalid' : clone ? 'clone' : 'owned'; if (last.status === 'claimed') { last.slot = last.slot || 'B150'; last.deckId = '7c1d2e3f-0a4b-4c5d-8e6f-9a0b1c2d3e4f'; } if (/STAGEX/.test(d.request.text)) last.stage = 'importing'; if (/STAGEDONE/.test(d.request.text)) last.stage = 'done'; if (/LOOKX/.test(d.request.text)) { last.status = 'working'; last.stage = 'registered'; last.deckId = '0b9f3c1e-5a7d-4e21-9c44-2d8e6f1a7b30'; } if (last.status === 'error') last.message = 'Master Vault is down'; if (/MSGX/.test(d.request.text)) last.message = 'Already filed at B215'; if (/MSGY/.test(d.request.text)) last.message = 'Label printed'; push(); }, window.amasserHold || 50);
+			} else if (t === 'SCAN_REFRESH_ACCOUNT') { window.amasserRefreshed = (window.amasserRefreshed || 0) + 1; const rr = {...(window.amasserScanAccount || {})}; if (window.amasserRefreshDelay) setTimeout(() => reply(rr), window.amasserRefreshDelay); else reply(rr); }
 			else if (t === 'SCAN_SET_LOCATION') { (window.amasserSetLoc ||= []).push({id: d.request.id, text: d.request.text}); const it = q.find(i => i.id === d.request.id);
 				if (window.amasserSetLocFail) reply({ok: false, error: window.amasserSetLocFail}); else if (!it) reply({ok: false, error: 'No such deck'}); else { it.slot = d.request.text ? d.request.text.toUpperCase() : null; if (window.amasserSetLocWaiting) it.status = 'waiting'; reply({ok: true, slot: it.slot}); push(); } }
 			else if (t === 'SCAN_AGAIN') { const it = q.find(i => i.id === d.request.id); if (it) { it.scannedAt = Date.now() + 100000; q = [...q.filter(i => i !== it), it]; } reply({ok: true}); push(); }
@@ -203,14 +203,13 @@ func (c *checker) amasserScan() {
 			const g = (o) => ({groups: [{primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2}, capacity: 10, ...o}], v: 2});
 			const nums = L.parseLayout(JSON.stringify({v: 2, groups: [{primary: {from: 1, to: 2}, secondary: {from: 1, to: 2}, sep: '.', capacity: 10}]})).boxes.map(b => b.id).join(' ');
 			return [ids.length, ids[0], ids[29], slots, blocked, nums,
-				err(g({primary: {from: 'A', to: '2'}})), err(g({sep: 'ab'})), err(g({sep: '*'})), err({v: 2, groups: [{primary: {from: 'A', to: 'B'}, sep: '-', capacity: 10}]}),
+				err(g({primary: {from: 'A', to: '2'}})), err(g({sep: 'ab'})), err(g({sep: '→ '})), err(g({sep: 'x'.repeat(17)})), err(g({primary: {from: 'A', to: 'CC'}})), err({v: 2, groups: [{primary: {from: 'A', to: 'B'}, sep: '-', capacity: 10}]}),
 				err(g({sep: '-', perBox: {A1: 5}}))].join(' | ');
 		})()`)
 		c.expect(
 			"the layout has a separator and derives the kind of the index from its ends",
 			got == "30 | A-1 | E-6 | A-100 A-159 A-200 A-299 | [[90,99]] | 1.1 1.2 2.1 2.2 | "+
-				"a letter index is 1 to 8 capital letters, the same length at both ends | the separator is up to 3 of A-Z 0-9 . _ - | "+
-				"the separator is up to 3 of A-Z 0-9 . _ - | a separator needs a secondary index | perBox names box A1, which is not in this group",
+				"a letter index is 1 to 8 capital letters | ok | ok | the separator is up to 16 characters | ok | a separator needs a secondary index | perBox names box A1, which is not in this group",
 			got,
 		)
 	}
@@ -444,7 +443,7 @@ func (c *checker) amasserScan() {
 		const q = (id) => document.getElementById(id);
 		const heads = [...document.querySelectorAll('.scan-stack > section > h2, .settings > section > h2')].slice(0, 4).map(h => h.textContent).join(',');
 		const after = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
-		return [heads, q('scan-code').placeholder + (q('scan-code').labels[0].classList.contains('mk-sr') ? '' : ' (label shows)') + (document.getElementById('scan-hint') ? ' (hint)' : ''), q('scan-camera').textContent.trim(),
+		return [heads, q('scan-code').placeholder + (q('scan-code').labels[0].classList.contains('mk-sr') ? '' : ' (label shows)') + (document.getElementById('scan-hint') ? ' (hint)' : ''), q('scan-camera').querySelector('.scan-tile-label').textContent.trim(),
 			q('scan-h-options').textContent, q('amasser-h-boxes').textContent,
 			after('scan-queue', 'scan-h-options'), after('scan-h-options', 'scan-nolayout'),
 			after('scan-h-options', 'amasser-layout'), after('scan-h-options', 'scan-box'),
@@ -454,7 +453,7 @@ func (c *checker) amasserScan() {
 	c.expect(
 		"the scan page has the scan section first, the new texts and the options at the bottom",
 		got == "Scan decks,Location options,Clones without a deck | Type or use a USB scanner to register a deck code. | Scan with camera | "+
-			"Location options | Location builder | true | true | true | true | true | true | MV: ada, bob",
+			"Location options | Location builder | true | true | true | true | true | true | MV account: ada, bob",
 		got,
 	)
 
@@ -897,6 +896,7 @@ func (c *checker) amasserScan() {
 	c.amasserSettingsFlow()
 	c.amasserOldScan()
 	c.amasserKfcRemove()
+	c.amasserRowWords()
 
 	// A blank layout with File away on shows a hint on the scan page.
 	c.dropScript()
@@ -926,13 +926,13 @@ func (c *checker) amasserScan() {
 		got = c.eval(`new Promise(r => {
 			const box = document.getElementById('scan-mv');
 			const text = box.textContent.replace(/\\s+/g, ' ').trim();
-			const allow = [...box.querySelectorAll('button')].find(b => b.textContent === 'Allow');
+			const allow = [...box.querySelectorAll('button')].find(b => b.textContent === 'Allow Master Vault access');
 			allow.click();
 			setTimeout(() => r([text, window.amasserSent.includes('ALLOW_SITE')].join(' | ')), 300);
 		})`)
 		c.expect(
 			"the scan section shows Master Vault as not allowed, and Allow asks for the access",
-			got == "MV: allow access Allow | true",
+			got == "Allow Master Vault access | true",
 			got,
 		)
 	}
@@ -964,13 +964,13 @@ func (c *checker) amasserEditor() {
 	got = c.eval(`new Promise(r => {
 		document.getElementById('amasser-layout-convert').click();
 		setTimeout(() => r([document.querySelectorAll('#amasser-groups > li').length,
-			[...document.querySelectorAll('.group-summary')].map(p => [...p.querySelectorAll('tr')].map(tr => [...tr.children].map(c => c.textContent).join(' ')).join(' / ')).join(';'),
+			[...document.querySelectorAll('.group-summary')].map(p => [...p.querySelectorAll('li')].map(li => li.textContent).join(' / ')).join(';'),
 			window.amasserLayoutSaved.layout,
 			document.getElementById('amasser-layout').value.startsWith('{'),
 			getComputedStyle(document.getElementById('amasser-layout-form')).display !== 'none'].join(' | ')), 900);
 	})`)
 	c.expect("Convert to groups makes the groups of the text and saves the JSON",
-		got == "2 | A A1 (A100-A159);B B1 (B100-B199) B2 (B200-B299) | "+
+		got == "2 | Box A100 - A159;Box B100 - B199 / Box B200 - B299 | "+
 			`{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"A"},"secondary":{"from":1,"to":1},"capacity":60,"reserved":true},`+
 			`{"primary":{"kind":"letters","from":"B","to":"B"},"secondary":{"from":1,"to":2},"capacity":100}]} | true | true`, got)
 
@@ -999,23 +999,21 @@ func (c *checker) amasserEditor() {
 
 const jsEditor = `
 	const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
+	const commit = (el, v) => { set(el, v); el.dispatchEvent(new Event('change', {bubbles: true})); };
 	const row = (n) => document.querySelectorAll('#amasser-groups > li')[n - 1];
 	const f = (n, name) => row(n).querySelector('[data-f=' + name + ']');
 	const err = (n) => row(n).querySelector('.layout-errors').textContent;
-	const sum = () => [...document.querySelectorAll('.group-summary')].map(p => [...p.querySelectorAll('tr')].map(tr => [...tr.children].map(c => c.textContent).join(' ')).join(' / '));
+	const sum = () => [...document.querySelectorAll('.group-summary')].map(p => [...p.querySelectorAll('li')].map(li => li.textContent).join(' / '));
 	const saved = () => window.amasserLayoutSaved.layout;
 	const want = '` + exampleJSON + `';
 `
 
-const exampleJSON = `{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"A"},"secondary":{"from":1,"to":2},"capacity":100,"perBox":{"A1":60}},` +
-	`{"primary":{"kind":"letters","from":"B","to":"B"},"secondary":{"from":3,"to":4},"capacity":100},` +
-	`{"primary":{"kind":"letters","from":"C","to":"C"},"secondary":{"from":1,"to":5},"capacity":100},` +
-	`{"primary":{"kind":"letters","from":"D","to":"D"},"secondary":{"from":1,"to":6},"capacity":100},` +
-	`{"primary":{"kind":"letters","from":"E","to":"E"},"secondary":{"from":1,"to":6},"capacity":100}]}`
+// exampleJSON is what the example button saves for an Amasser without the
+// Archivist: one group with a secondary index and a separator.
+const exampleJSON = `{"v":2,"groups":[{"primary":{"kind":"letters","from":"A","to":"F"},"secondary":{"from":1,"to":10},"sep":"-","capacity":100}]}`
 
 // amasserGroups checks the group rows on a page with a blank layout: the
-// example, the previews, the messages next to a row, the blocked ranges, the
-// order and the controls.
+// example, the previews, the messages next to a row, the order and the controls.
 func (c *checker) amasserGroups() {
 	got := c.eval(`new Promise(r => {` + jsEditor + `
 		document.getElementById('amasser-layout-example').click();
@@ -1023,68 +1021,86 @@ func (c *checker) amasserGroups() {
 		setTimeout(() => r([sum().join(';'), saved() === undefined ? 'unsaved' : saved(),
 			getComputedStyle(document.getElementById('amasser-layout-example')).display,
 			getComputedStyle(document.getElementById('scan-nolayout')).display,
-			document.getElementById('amasser-layout').value.startsWith('{')].join(' | ')), 900);
+			document.getElementById('amasser-layout-total').textContent,
+			document.querySelectorAll('#amasser-groups > li').length].join(' | ')), 900);
 	})`)
 	c.expect(
-		"the example fills the groups of the real layout, previews them, saves the JSON, and the scan hint goes",
-		got == "A A1 (A100-A159) A2 (A200-A299);B B3 (B300-B399) B4 (B400-B499);"+
-			"C C1 (C100-C199) C2 (C200-C299) … C4 (C400-C499) C5 (C500-C599);D D1 (D100-D199) D2 (D200-D299) … D5 (D500-D599) D6 (D600-D699);"+
-			"E E1 (E100-E199) E2 (E200-E299) … E5 (E500-E599) E6 (E600-E699) | "+exampleJSON+" | none | none | true",
+		"the example fills one group with a separator and a secondary index, previews its first two and last box, saves the JSON, and the scan hint goes",
+		got == "Box A-100 - A-199 / Box A-200 - A-299 / … / Box F-1000 - F-1099 | "+exampleJSON+" | none | none | 60 boxes - 6000 slots | 1",
 		got,
 	)
 	c.shot("scan-editor")
 
 	// A message is next to its row, and a bad layout is not saved.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
-		set(f(2, 'capacity'), '0');
-		const a = [err(2), row(2).querySelector('.group').hasAttribute('data-invalid')].join(' / ');
-		set(f(2, 'capacity'), '100');
-		set(f(5, 'from'), 'd'); set(f(5, 'to'), 'D');
-		const b = err(5);
+		commit(f(1, 'capacity'), '0');
+		const a = [err(1), row(1).querySelector('.group').hasAttribute('data-invalid')].join(' / ');
+		commit(f(1, 'capacity'), '100');
+		document.getElementById('amasser-group-add').click();
+		commit(f(2, 'from'), 'e'); commit(f(2, 'to'), 'g');
+		f(2, 'second').click();
+		commit(f(2, 'sep'), '-'); commit(f(2, 'sfrom'), '9'); commit(f(2, 'sto'), '12');
+		commit(f(2, 'capacity'), '100');
+		const b = err(2);
 		setTimeout(() => {
 			const keptBad = saved() === want;
-			set(f(5, 'from'), 'E'); set(f(5, 'to'), 'E');
-			setTimeout(() => r([a, b, keptBad, err(5) === '', saved() === want].join(' | ')), 900);
+			commit(f(2, 'from'), 'G'); commit(f(2, 'to'), 'H');
+			setTimeout(() => r([a, b, keptBad, err(2) === '', saved().includes('"from":"G","to":"H"')].join(' | ')), 900);
 		}, 900);
 	})`)
 	c.expect(
 		"a message shows next to its group, a bad layout is not saved, and the fix is",
-		got == "the capacity is a number from 1 to 10000 / true | Group 4 and group 5 overlap at D1-D6 | true | true | true",
+		got == "the capacity is a number from 1 to 10000 / true | Group 1 and group 2 overlap at E-9-F-10 | true | true | true",
 		got,
 	)
 
-	// A blocked range: the message is next to its row, and the preview leaves the positions out.
+	// An Amasser without the Archivist needs letters of one length; a range of letters is checked.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
-		document.getElementById('amasser-blocked-add').click();
-		const b = () => document.querySelector('#amasser-blocked > li');
-		const bf = (n) => b().querySelector('[data-f=' + n + ']');
-		set(bf('box'), 'a1'); set(bf('bfrom'), '50'); set(bf('bto'), '70');
-		const bad = b().querySelector('.row-error').textContent;
-		set(bf('bto'), '59');
-		setTimeout(() => r([bad, b().querySelector('.row-error').textContent === '', sum()[0], saved().includes(
-			'"blocked":[{"box":"A1","from":50,"to":59}]')].join(' | ')), 900);
+		commit(f(2, 'prefix'), 'x');
+		f(2, 'second').click();
+		commit(f(2, 'from'), 'a'); commit(f(2, 'to'), 'cc');
+		const long = err(2);
+		commit(f(2, 'to'), 'z');
+		setTimeout(() => r([long, err(2) === '', f(2, 'from').value, f(2, 'to').value, sum()[1],
+			document.getElementById('amasser-layout-total').textContent, saved().includes('"from":"A","to":"Z"')].join(' | ')), 900);
 	})`)
 	c.expect(
-		"a blocked range shows its message next to the row, and is saved and left out of the preview",
-		got == "positions are from 0 to 59, and do not go down | true | A A1 (A100-A149) A2 (A200-A299) | true",
+		"without the Archivist letters of different lengths are refused, and a range of letters is checked and saved",
+		got == "this Amasser needs letters of the same length at both ends | true | A | Z | Box XA00 - XA99 / Box XB00 - XB99 / … / Box XZ00 - XZ99 | 86 boxes - 8600 slots | true",
+		got,
+	)
+
+	// A key never changes the text under the cursor: the fields are put in order when they change.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		set(f(2, 'from'), 'b'); set(f(2, 'capacity'), '1');
+		const typed = [f(2, 'from').value, f(2, 'capacity').value];
+		set(f(2, 'capacity'), '12'); set(f(2, 'capacity'), '120');
+		typed.push(f(2, 'capacity').value);
+		set(f(2, 'from'), ' a');
+		typed.push(JSON.stringify(f(2, 'from').value));
+		f(2, 'from').dispatchEvent(new Event('change', {bubbles: true}));
+		setTimeout(() => r([typed.join(','), f(2, 'from').value, f(2, 'capacity').maxLength, f(2, 'capacity').value].join(' | ')), 300);
+	})`)
+	c.expect(
+		"typing in a field does not change its text; leaving it puts letters in capitals",
+		got == "b,1,120,\" a\" | A | 5 | 120",
 		got,
 	)
 
 	// The order of the groups: the buttons move a group and keep the focus.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
-		document.querySelector('#amasser-blocked > li button').click();
 		row(1).querySelectorAll('.group-actions button')[1].click();
-		const order = [f(1, 'from').value, f(2, 'from').value].join('');
+		const order = [f(1, 'prefix').value || '-', f(2, 'prefix').value || '-'].join('');
 		const focus = document.activeElement.getAttribute('aria-label');
 		const titles = [...document.querySelectorAll('.group-title')].map(h => h.textContent).join(',');
 		const first = row(1).querySelectorAll('.group-actions button')[0].disabled;
 		row(2).querySelectorAll('.group-actions button')[2].click();
 		setTimeout(() => r([order, focus, titles, first, document.querySelectorAll('#amasser-groups > li').length,
-			saved().startsWith('{"v":2,"groups":[{"primary":{"kind":"letters","from":"B"')].join(' | ')), 900);
+			saved().startsWith('{"v":2,"groups":[{"prefix":"X"')].join(' | ')), 900);
 	})`)
 	c.expect(
 		"a group moves down and up with the buttons, keeps the focus, and can be removed",
-		got == "BA | Move group 2 down | Group 1,Group 2,Group 3,Group 4,Group 5 | true | 4 | true",
+		got == "x- | Move group 2 up | Group 1,Group 2 | true | 1 | true",
 		got,
 	)
 
@@ -1103,96 +1119,49 @@ func (c *checker) amasserGroups() {
 	c.expect("the layout editor has no horizontal scroll", got == "false", got)
 	c.shot("scan-editor-blocked")
 
-	// Removing the only box capacity of a group keeps the focus on the Add button; box fields take a long ID.
-	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const add = row(1).querySelector('.per-box + button');
-		add.click();
-		const entry = row(1).querySelector('.entries li');
-		const long = entry.querySelector('[data-f=pid]').maxLength;
-		entry.querySelector('button').click();
-		const focused = document.activeElement === add;
-		document.getElementById('amasser-blocked-add').click();
-		const blong = document.querySelector('#amasser-blocked [data-f=box]').maxLength;
-		document.querySelector('#amasser-blocked li button').click();
-		setTimeout(() => r([focused, long, blong, row(1).querySelectorAll('.entries li').length].join(' | ')), 200);
-	})`)
-	c.expect(
-		"the last box capacity row removes cleanly, and box fields hold an ID of 30 characters",
-		got == "true | 30 | 30 | 0",
-		got,
-	)
-
-	// The separator and the kind: the kind comes from the two ends, the separator sits between the indexes.
-	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const zerosShown = () => getComputedStyle(row(1).querySelector('.zeros')).display !== 'none';
-		const out = [f(1, 'kind') === null, f(1, 'sep').maxLength, row(1).querySelector('select') === null];
-		set(f(1, 'sep'), '-');
-		const sumSep = sum()[0];
-		set(f(1, 'sep'), '*');
-		out.push(err(1));
-		set(f(1, 'sep'), '-');
-		set(f(1, 'to'), '2');
-		out.push(err(1), zerosShown());
-		set(f(1, 'from'), '1');
-		out.push(err(1) === '', zerosShown());
-		set(f(1, 'from'), 'B'); set(f(1, 'to'), 'B');
+	// The separator: it belongs to the secondary index, and a plain one is checked for this Amasser.
+	got = c.eval(`(async () => {` + jsEditor + `
+		const wait = (ms) => new Promise(ok => setTimeout(ok, ms));
+		const shown = () => f(1, 'sep').offsetParent !== null;
+		const out = [f(1, 'kind') === null, f(1, 'sep').maxLength, shown()];
 		f(1, 'second').click();
+		commit(f(1, 'sfrom'), '1'); commit(f(1, 'sto'), '2');
+		out.push(shown());
+		commit(f(1, 'sep'), '*');
+		await wait(400);
 		out.push(err(1));
+		commit(f(1, 'sep'), '.');
+		await wait(400);
+		out.push(err(1) === '', sum()[0]);
 		f(1, 'second').click();
-		setTimeout(() => {
-			out.push(sumSep, saved().includes('"secondary":{"from":3,"to":4},"sep":"-","capacity":100'), zerosShown());
-			set(f(1, 'sep'), '');
-			setTimeout(() => { out.push(sum()[0], saved().includes('"sep"')); r(out.join(' | ')); }, 900);
-		}, 900);
-	})`)
+		await wait(900);
+		out.push(shown(), sum()[0], saved().includes('"sep"'), saved().includes('"secondary"'));
+		return out.join(' | ');
+	})()`)
 	c.expect(
-		"a group has a Separator field and no kind menu, the kind comes from the ends, the separator is checked and saved",
-		got == "true | 3 | true | the separator is up to 3 of A-Z 0-9 . _ - | the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | false | true | true | "+
-			"a separator needs a secondary index | B B-3 (B-300-B-399) B-4 (B-400-B-499) | true | false | B B3 (B300-B399) B4 (B400-B499) | false",
-		got,
-	)
-
-	// Leading zeros that are not a number, and a box listed twice, are errors and are not saved.
-	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const before = saved();
-		set(f(1, 'szeros'), 'x');
-		const a = err(1);
-		set(f(1, 'szeros'), '');
-		document.querySelector('#amasser-groups > li:first-child .per-box + button').click();
-		document.querySelector('#amasser-groups > li:first-child .per-box + button').click();
-		for (const e of row(1).querySelectorAll('.entries li')) {
-			set(e.querySelector('[data-f=pid]'), 'b3'); set(e.querySelector('[data-f=pcap]'), '50');
-		}
-		const b = err(1);
-		setTimeout(() => {
-			const kept = saved() === before;
-			for (const e of [...row(1).querySelectorAll('.entries li')].slice(1)) e.querySelector('button').click();
-			setTimeout(() => r([a, b, kept, err(1) === '', saved().includes('"perBox":{"B3":50}')].join(' | ')), 900);
-		}, 900);
-	})`)
-	c.expect(
-		"a leading-zeros field that is not a number and a box listed twice are errors that are not saved",
-		got == "leadingZeros is a width from 0 to 6 | box B3 is listed twice | true | true | true",
+		"a group has a Separator field in its secondary index and no kind menu; without a secondary index it goes and is not saved",
+		got == "true | 3 | false | true | the separator is up to 3 of A-Z 0-9 . _ - for this Amasser | true | Box XA.1000 - XA.1119 / Box XA.2000 - XA.2119 / … / Box XZ.2000 - XZ.2119 | false | "+
+			"Box XA000 - XA119 / Box XB000 - XB119 / … / Box XZ000 - XZ119 | false | false",
 		got,
 	)
 
 	// An Amasser without the Archivist takes a short prefix of A-Z 0-9 . _ - and explicit ends.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const out = [f(3, 'prefix').maxLength, !!row(3).querySelector('.hint')];
-		set(f(3, 'prefix'), 'Shelf A');
-		out.push(err(3));
-		set(f(3, 'prefix'), 'sh.1');
-		out.push(err(3) === '');
-		set(f(3, 'to'), ''); set(f(3, 'sto'), '');
+		const out = [f(1, 'prefix').maxLength, !!row(1).querySelector('.hint'), f(1, 'pad') === null];
+		commit(f(1, 'prefix'), 'Shelf A');
+		out.push(err(1));
+		commit(f(1, 'prefix'), 'sh.1');
+		out.push(err(1) === '');
+		commit(f(1, 'to'), '');
 		setTimeout(() => {
-			const g = JSON.parse(saved()).groups[2];
-			out.push(g.prefix, g.primary.to, g.secondary.to);
+			const g = JSON.parse(saved()).groups[0];
+			out.push(g.prefix, g.primary.to);
 			r(out.join(' | '));
 		}, 900);
 	})`)
 	c.expect(
 		"without the Archivist a prefix is short and plain, an empty end is written out, and a bad prefix is not saved",
-		got == "8 | true | the prefix is up to 8 of A-Z 0-9 . _ - for this Amasser | true | SH.1 | Z | 10",
+		got == "8 | true | true | the prefix is up to 8 of A-Z 0-9 . _ - for this Amasser | true | SH.1 | Z",
 		got,
 	)
 
@@ -1244,6 +1213,43 @@ func (c *checker) amasserOldScan() {
 	})`)
 	c.expect("an Amasser with only scan shows the row without a name or hash, and no Dismiss all",
 		got == "true | none | false", got)
+}
+
+// amasserRowWords checks the words of a row: a finished row says "Registered"
+// once, a stage shows only while it adds to the state, and a deck that the
+// extension knows by its id has its name (or a line for the name) and its link.
+func (c *checker) amasserRowWords() {
+	c.dropScript()
+
+	if !c.withScript(fakeScan()) || !c.open("/scan") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+
+	got := c.eval(`new Promise(r => {
+		const f = document.getElementById('scan-code');
+		const codes = ['STAGEDONE-AAAAA-BBBBB', 'CLAIMEDX-NAMED-AAAAA', 'UUIDX-AAAAA-BBBBB', 'LOOKX-AAAAA-BBBBB'];
+		let i = 0;
+		const next = () => {
+			if (i === codes.length) {
+				setTimeout(() => r([...document.querySelectorAll('#scan-queue > li')].map(li => {
+					const t = (sel) => { const e = li.querySelector(sel); return e ? e.textContent : '-'; };
+					return [t('.state'), t('.stage'), t('.name'), li.querySelector('[data-act=open]') !== null].join('|');
+				}).join(' / ')), 300);
+				return;
+			}
+			f.value = codes[i++]; document.getElementById('scan-add').click();
+			setTimeout(next, 300);
+		};
+		next();
+	})`)
+	c.expect(
+		"a finished row says Registered once, a stage shows only while it adds to the state, and a known deck has its name or a line for it, and its link",
+		got == "Working|Registered|Looking up the name…|true / Registered|-|Unnamed deck|true / "+
+			"Claimed by another user|-|Dragon Tamer|true / Registered|-|-|false",
+		got,
+	)
 }
 
 // amasserKfcRemove checks that Remove on a KF Cards card removes that account.
@@ -1620,7 +1626,7 @@ func (c *checker) amasserArchivist() {
 	c.expect(
 		"the switch shows the rest: two choices with the examples of the state (none when null), and each change saves all the settings",
 		got == "true | true | true | true | false | When a deck is rescanned in the archive: / How should empty slots be filled: | "+
-			"Keep the deck's current location / Assign the deck a new location / Use the lowest empty slot (for example B242) / Use the last empty slot | "+
+			"Keep the deck's current location / Assign the deck a new location / Use the lowest empty slot (B242) / Use the last empty slot | "+
 			"keep | lowest | true | assign | last | true | false",
 		got,
 	)
@@ -1684,7 +1690,7 @@ func (c *checker) amasserArchivist() {
 	})`)
 	c.expect(
 		"Assign decks shows for a backlog with slots free, and the switch off hides the warning and the button",
-		got == "true | false |  (for example B1) | true | false | false | false",
+		got == "true | false |  (B1) | true | false | false | false",
 		got,
 	)
 }
@@ -1842,12 +1848,12 @@ func (c *checker) amasserBuilder() {
 	}
 
 	c.wait(900 * time.Millisecond)
-	// The location builder: any prefix as typed, no suffix field, empty ends with their defaults, a compact grid.
+	// The location builder: any prefix as typed, empty ends with their defaults, a short list of boxes.
 	got := c.eval(`new Promise(r => {` + jsEditor + `
-		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A'}, secondary: {from: 4}, capacity: 100, suffix: 'X'}, {primary: {from: 1, to: 10}, capacity: 10}]};
+		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A'}, secondary: {from: 4}, capacity: 100}, {primary: {from: 1, to: 10}, capacity: 10}]};
 		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
 		setTimeout(() => {
-			const a = row(1), out = [];
+			const out = [];
 			out.push(f(1, 'suffix') === null, f(1, 'prefix').value === ' 📦é ', f(1, 'to').placeholder, f(1, 'sto').placeholder, f(2, 'to').value);
 			set(f(1, 'prefix'), ' 📦ab ');
 			set(f(1, 'from'), '32'); out.push(f(1, 'to').placeholder);
@@ -1860,44 +1866,138 @@ func (c *checker) amasserBuilder() {
 			set(f(1, 'prefix'), ' 📦ab ');
 			setTimeout(() => {
 				const total = document.getElementById('amasser-layout-total').textContent;
-				const s1 = saved(), g1 = JSON.parse(s1).groups[0];
-				const grid = row(2).querySelector('.group-summary');
-				const rows = [...grid.querySelectorAll('tr')].map(tr => tr.firstElementChild.textContent);
-				const scroll = grid.querySelector('.grid-scroll');
-				out.push(total, g1.prefix === ' 📦ab ', g1.suffix, 'to' in g1.primary, 'to' in g1.secondary, rows.join(','),
-					scroll.getAttribute('role'), scroll.tabIndex, document.documentElement.scrollWidth <= window.innerWidth);
+				const g1 = JSON.parse(saved()).groups[0];
+				out.push(total, g1.prefix === ' 📦ab ', 'to' in g1.primary, 'to' in g1.secondary, g1.pad, sum()[0], sum()[1],
+					document.documentElement.scrollWidth <= window.innerWidth);
 				r(out.join(' | '));
 			}, 1000);
 			}, 500);
 		}, 900);
 	})`)
 	c.expect(
-		"the builder keeps a prefix as typed, has no suffix field but keeps one, shows the default ends, and previews a compact grid",
-		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | X | false | false | 1,2,…,9,10 | region | 0 | true",
+		"the builder keeps a prefix as typed, has no suffix field, shows the default ends, and lists the first two and the last box",
+		got == "true | true | Z | 10 | 10 | 40 | 160 | the prefix is up to 16 characters | 192 boxes - 18300 slots | true | false | false | true | "+
+			"Box  📦ab A400 -  📦ab A499 / Box  📦ab A500 -  📦ab A599 / … / Box  📦ab Z1000 -  📦ab Z1099 | Box 100 - 109 / Box 200 - 209 / … / Box 1000 - 1009 | true",
 		got,
 	)
 	c.shot("scan-builder")
 
-	// A box id is matched as typed (or by case): a prefix with spaces and emoji keeps its capacity and reserved range.
+	// The text of the builder: no suffix, no reserved ranges and no capacities per box in the page.
+	got = c.eval(`(() => {
+		const t = document.getElementById('amasser-scan-section').innerText;
+		return [/suffix/i.test(t), /own capacity/i.test(t), /Reserved locations/i.test(t), /reserved range/i.test(t),
+			document.getElementById('amasser-blocked') === null, document.querySelector('.per-box') === null,
+			document.querySelector('#amasser-scan-section .hint').textContent.trim()].join(' | ');
+	})()`)
+	c.expect(
+		"the builder describes a prefix and two indexes, and has no suffix, no per-box capacity and no reserved ranges",
+		got == "false | false | false | false | true | true | The Archivist will automatically generate the names of storage locations with a static prefix, and a primary and secondary index.",
+		got,
+	)
+
+	// The fields of a group, in lines with labels that show; pad is on, and it saves as true or false.
 	got = c.eval(`new Promise(r => {` + jsEditor + `
-		const spec = {v: 2, groups: [{prefix: ' 📦é ', primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2}, capacity: 100}]};
-		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
+		const labels = [...row(1).querySelectorAll('.fld label, .check span, .group-line-label')].map(e => e.textContent).join(',');
+		const boxes = () => sum()[0];
+		set(document.getElementById('amasser-layout'), JSON.stringify({v: 2, groups: [{primary: {from: 'A', to: 'B'}, secondary: {from: 0, to: 1}, capacity: 100}]}));
 		setTimeout(() => {
-			row(1).querySelector('.per-box + button').click();
-			const e = row(1).querySelector('.entries li');
-			set(e.querySelector('[data-f=pid]'), ' 📦é A1'); set(e.querySelector('[data-f=pcap]'), '50');
-			document.getElementById('amasser-blocked-add').click();
-			const b = document.querySelector('#amasser-blocked > li'), bf = (n) => b.querySelector('[data-f=' + n + ']');
-			set(bf('box'), ' 📦É b2'); set(bf('bfrom'), '90'); set(bf('bto'), '99');
+			const out = [labels, f(1, 'pad').checked, boxes()];
+			f(1, 'pad').click();
 			setTimeout(() => {
-				const o = JSON.parse(saved());
-				r([err(1) === '', b.querySelector('.row-error').textContent === '', JSON.stringify(o.groups[0].perBox), JSON.stringify(o.blocked)].join(' | '));
-			}, 1000);
+				out.push(f(1, 'pad').checked, saved().includes('"pad":false'), boxes());
+				f(1, 'pad').click();
+				setTimeout(() => { out.push(saved().includes('"pad":true'), boxes()); r(out.join(' | ')); }, 900);
+			}, 900);
 		}, 900);
 	})`)
 	c.expect(
-		"a per-box capacity and a reserved range name a box of an exact prefix, also by case, and the layout still saves",
-		got == `true | true | {" 📦é A1":50} | [{"box":" 📦é B2","from":90,"to":99}]`,
+		"a group has lines: prefix, primary index, secondary index, capacity with padding, and reserved; padding changes the slot names",
+		got == "Prefix,Primary index,From,To,Secondary index,Separator,From,To,Capacity,Pad with leading zeros,Reserved: keep these boxes out of the automatic fill | true | "+
+			"Box A000 - A099 / Box A100 - A199 / … / Box B100 - B199 | false | true | Box A00 - A099 / Box A10 - A199 / … / Box B10 - B199 | true | Box A000 - A099 / Box A100 - A199 / … / Box B100 - B199",
+		got,
+	)
+
+	// The separator is any text as typed, up to 16 characters, and comes after the prefix and the primary index.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const out = [];
+		commit(f(1, 'sep'), ' → ');
+		setTimeout(() => {
+			out.push(saved().includes('"sep":" → "'), err(1) === '', sum()[0]);
+			commit(f(1, 'sep'), 'x'.repeat(16));
+			out.push(err(1) === '');
+			set(f(1, 'sep'), '📦'.repeat(17));
+			out.push(err(1));
+			setTimeout(() => r(out.join(' | ')), 300);
+		}, 900);
+	})`)
+	c.expect(
+		"the separator is free text as typed, up to 16 characters",
+		got == "true | true | Box A → 000 - A → 099 / Box A → 100 - A → 199 / … / Box B → 100 - B → 199 | true | the separator is up to 16 characters",
+		got,
+	)
+
+	// From A To CC: the ends have different lengths, and the boxes go A to Z, then AA to CC.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		commit(f(1, 'sep'), '-');
+		commit(f(1, 'from'), 'a'); commit(f(1, 'to'), 'cc');
+		setTimeout(() => r([err(1) === '', f(1, 'from').value, f(1, 'to').value, sum()[0],
+			document.getElementById('amasser-layout-total').textContent, saved().includes('"from":"A","to":"CC"')].join(' | ')), 900);
+	})`)
+	c.expect(
+		"From A To CC is accepted: letters of different lengths count like a spreadsheet",
+		got == "true | A | CC | Box A-000 - A-099 / Box A-100 - A-199 / … / Box CC-100 - CC-199 | 162 boxes - 16200 slots | true",
+		got,
+	)
+
+	// The layout of an old store: the boxes with their own capacity, reserved ranges, a suffix and leading zeros
+	// are not edited here, and a save keeps them as they were.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const spec = {v: 2, groups: [{primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2, leadingZeros: 2}, capacity: 100, suffix: 'X', perBox: {A01X: 60}}],
+			blocked: [{box: 'B02X', from: 90, to: 99}]};
+		set(document.getElementById('amasser-layout'), JSON.stringify(spec));
+		setTimeout(() => {
+			commit(f(1, 'capacity'), '120');
+			setTimeout(() => {
+				const o = JSON.parse(saved()), g = o.groups[0];
+				r([err(1) === '', g.capacity, g.suffix, JSON.stringify(g.perBox), g.secondary.leadingZeros, JSON.stringify(o.blocked),
+					document.getElementById('amasser-layout-general').textContent === ''].join(' | '));
+			}, 900);
+		}, 900);
+	})`)
+	c.expect(
+		"a layout with a suffix, capacities per box, reserved ranges and leading zeros keeps them when a group is edited",
+		got == `true | 120 | X | {"A01X":60} | 2 | [{"box":"B02X","from":90,"to":99}] | true`,
+		got,
+	)
+
+	// The headings: the h2 of the cards are one size, the h3 and the legends under them are smaller, and the group legends smaller still.
+	got = c.eval(`(() => {
+		const px = (e) => parseFloat(getComputedStyle(e).fontSize);
+		const h2 = ['amasser-h-scan', 'scan-h-queue', 'scan-h-options', 'amasser-h-clones'].map(id => document.getElementById(id));
+		const sub = [document.getElementById('amasser-h-boxes'), ...document.querySelectorAll('#scan-rescan legend, #scan-fill legend')];
+		const grp = document.querySelector('fieldset.group legend');
+		const sizes = new Set(h2.map(px));
+		return [h2.map(e => e.tagName).join(','), sizes.size, sub.map(e => e.tagName).join(','), sub.every(e => px(e) < px(h2[0])),
+			new Set(sub.map(px)).size, px(grp) < px(sub[0]), Number(getComputedStyle(h2[0]).fontWeight) >= 600].join(' | ');
+	})()`)
+	c.expect(
+		"the section headings are one size, the sub-headings and legends are smaller, and a group legend is smaller still",
+		got == "H2,H2,H2,H2 | 1 | H3,LEGEND,LEGEND | true | 1 | true | true",
+		got,
+	)
+
+	// The reserved box and the buttons: reserved sits just above the buttons, and Remove group is red and at the right.
+	got = c.eval(`(() => {` + jsEditor + `
+		const li = row(1), rs = li.querySelector('[data-f=reserved]').closest('label').getBoundingClientRect(), a = li.querySelector('.group-actions').getBoundingClientRect(),
+			rm = li.querySelector('.remove-group').getBoundingClientRect(), box = li.querySelector('.group').getBoundingClientRect(),
+			st = getComputedStyle(li.querySelector('.remove-group'));
+		return [rs.bottom <= a.top + 1, a.top - rs.bottom < 40, Math.abs(box.right - rm.right) < 24,
+			li.querySelector('.remove-group').classList.contains('danger'), st.color !== getComputedStyle(li.querySelector('.group-actions button')).color,
+			li.querySelector('fieldset.group > legend') !== null, document.documentElement.scrollWidth <= window.innerWidth].join(' | ');
+	})()`)
+	c.expect(
+		"Reserved sits just above the Move buttons, and Remove group is a red button at the right",
+		got == "true | true | true | true | true | true | true",
 		got,
 	)
 }
@@ -1932,7 +2032,7 @@ func (c *checker) amasserReviewFixes() {
 	})`)
 	c.expect(
 		"a change sends only the changed setting, and the warning, the button and the examples follow a saved change",
-		got == `{"enabled":true} | {"rescan":"assign"} | true | true |  (for example B1) |  (for example E512) | {"fill":"last"}`,
+		got == `{"enabled":true} | {"rescan":"assign"} | true | true |  (B1) |  (E512) | {"fill":"last"}`,
 		got,
 	)
 	c.shot("scan-archivist-examples")
@@ -1997,7 +2097,7 @@ func (c *checker) amasserReviewFixes() {
 	})()`)
 	c.expect(
 		"numeric strings are refused as in the engine, a 16-character prefix with an invisible mark is fine, and slot names that differ only in case collide",
-		got == "a letter index is 1 to 8 capital letters, the same length at both ends | a number index is a range from 0 to 999999 that does not go down | "+
+		got == "a letter index is 1 to 8 capital letters | a number index is a range from 0 to 999999 that does not go down | "+
 			"the primary index is \"letters\" or \"numbers\" (or from and to, both letters or both numbers) | ok | box X10 and box x1 would have the same slot names",
 		got,
 	)

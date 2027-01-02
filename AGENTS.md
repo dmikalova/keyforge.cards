@@ -47,8 +47,9 @@ untagged test `TestNoDevSignInByDefault` proves the route is off by default.
 - **Use a new browser feature as an enhancement.** A Baseline Newly available
   feature is allowed if the page still works without it. Do not add a
   polyfill. Do not use a feature that only one browser engine has.
-  The scan page does this: it reads with the `BarcodeDetector` of the browser
-  when it reads QR codes, and otherwise loads the vendored reader. The typed
+  The scan page does this: it reads with the vendored reader
+  (barcode-detector with zxing-wasm) in every browser, and falls back to the
+  `BarcodeDetector` of the browser when that reader does not load. The typed
   code and a USB scanner work with neither.
 - **The host picks the site.** `amasser.keyforge.cards` gets the Amasser
   page. Every other host gets the landing page.
