@@ -34,6 +34,9 @@ not ask it. The check fails on a request to it, local or live.
 - **Use a new browser feature as an enhancement.** A Baseline Newly available
   feature is allowed if the page still works without it. Do not add a
   polyfill. Do not use a feature that only one browser engine has.
+  The scan page does this: it reads with the `BarcodeDetector` of the browser
+  when it reads QR codes, and otherwise loads the vendored reader. The typed
+  code and a USB scanner work with neither.
 - **The host picks the site.** `amasser.keyforge.cards` gets the Amasser
   page. Every other host gets the landing page.
 - **The Amasser settings page keeps nothing.** `/settings` on the Amasser
