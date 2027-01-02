@@ -2131,7 +2131,7 @@ func (c *checker) amasserBuilder() {
 	got = c.eval(`new Promise(r => {` + jsEditor + `
 		set(document.getElementById('amasser-layout'), JSON.stringify({v: 2, groups: [{primary: {from: 'A', to: 'B'}, capacity: 10}]}));
 		setTimeout(() => {
-			const before = [sum()[0], f(1, 'pad').checked, row(1).querySelector('.hint:not([hidden])') !== null];
+			const before = [sum()[0], f(1, 'pad').checked, row(1).querySelector('.pad-legacy:not([hidden])') !== null];
 			commit(f(1, 'capacity'), '10');
 			row(1).dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
 			document.getElementById('amasser-layout-form').dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
@@ -2140,7 +2140,7 @@ func (c *checker) amasserBuilder() {
 				out = [...before, sum()[0], kept.includes('pad'), saved() === kept];
 				f(1, 'pad').click();
 				setTimeout(() => {
-					out.push(saved().includes('"pad":false'), sum()[0], [...row(1).querySelectorAll('.hint')].every(h => h.hidden));
+					out.push(saved().includes('"pad":false'), sum()[0], [...row(1).querySelectorAll('.pad-legacy')].every(h => h.hidden));
 					r(out.join(' | '));
 				}, 900);
 			}, 900);
@@ -2174,6 +2174,27 @@ func (c *checker) amasserBuilder() {
 	c.expect(
 		"the secondary index is letters when both ends are letters, with the end of its own default, and a mix is refused",
 		got == "true | A | C | 6 boxes - 60 slots | Box AA00 - AA09 / Box AB00 - AB09 / … / Box BC00 - BC09 | true | Z | false | the secondary index is \"numbers\" or \"letters\"",
+		got,
+	)
+
+	// Without padding and a capacity above 100 the page says slot names can run into each other, as a note and not an error.
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		const note = () => [row(1).querySelector('.pad-note').hidden, row(1).querySelector('.pad-help').hidden, err(1) === ''].join(',');
+		set(document.getElementById('amasser-layout'), JSON.stringify({v: 2, groups: [{primary: {from: 'A', to: 'B'}, capacity: 200, pad: false}]}));
+		setTimeout(() => {
+			const out = [note()];
+			set(f(1, 'capacity'), '100');
+			out.push(note());
+			set(f(1, 'capacity'), '500'); f(1, 'pad').click();
+			out.push(note());
+			f(1, 'pad').click();
+			out.push(note(), getComputedStyle(row(1).querySelector('.pad-note')).display !== 'none');
+			r(out.join(' | '));
+		}, 900);
+	})`)
+	c.expect(
+		"without padding and a capacity above 100 the page shows the slot-name note, which is not an error",
+		got == "false,true,true | true,false,true | true,false,true | false,true,true | true",
 		got,
 	)
 
@@ -2211,11 +2232,14 @@ func (c *checker) amasserBuilder() {
 	)
 
 	// A new group has pad off, and a group stored without pad shows it on (the old rule pads).
-	got = c.eval(`(() => {` + jsEditor + `
-		const old = f(1, 'pad').checked;
-		document.getElementById('amasser-group-add').click();
-		return [old, f(2, 'pad').checked].join(' | ');
-	})()`)
+	got = c.eval(`new Promise(r => {` + jsEditor + `
+		set(document.getElementById('amasser-layout'), JSON.stringify({v: 2, groups: [{primary: {from: 'A', to: 'B'}, capacity: 100}]}));
+		setTimeout(() => {
+			const old = f(1, 'pad').checked;
+			document.getElementById('amasser-group-add').click();
+			r([old, f(2, 'pad').checked].join(' | '));
+		}, 600);
+	})`)
 	c.expect(
 		"a new group has the padding off and a stored group without pad shows it on",
 		got == "true | false",

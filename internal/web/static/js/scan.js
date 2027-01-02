@@ -468,8 +468,21 @@
       const sto = text({ maxLength: 8 });
       const capacity = text({ inputMode: "numeric", maxLength: 5 });
       const pad = el("input", { type: "checkbox" });
+      const padHelp = el("p", {
+        className: "hint pad-help",
+        textContent:
+          "Without zero padding, slot names can run into each other when a group has more than 9 boxes or a capacity above 100; padding avoids this.",
+      });
+      // The same, as a note (not an error) while the preview is in that case.
+      const padNote = el("p", {
+        className: "mk-notice mk-warn pad-note",
+        role: "status",
+        hidden: true,
+        textContent:
+          "Without zero padding, slot names can run into each other when a group has more than 9 boxes or a capacity above 100; padding avoids this.",
+      });
       const padHint = el("p", {
-        className: "hint",
+        className: "hint pad-legacy",
         textContent:
           "Stored without a padding setting: the slots have at least 2 digits. Changing this changes the slot names.",
       });
@@ -518,7 +531,7 @@
           "div",
           { className: "group-line" },
           fld("Capacity", capacity, "num"),
-          ...(archivist() ? [check("Pad with leading zeros", pad), padHint] : []),
+          ...(archivist() ? [check("Pad with leading zeros", pad), padHelp, padHint, padNote] : []),
         ),
         sum,
         errs,
@@ -583,6 +596,13 @@
       // A layout stored before pad pads (at least 2 digits): its box shows checked.
       pad.checked = g.pad !== false;
       padHint.hidden = g.pad !== undefined;
+      const showPadNote = () => {
+        padNote.hidden = pad.checked || !(Number(capacity.value) > 100);
+        padHelp.hidden = !padNote.hidden;
+      };
+      capacity.addEventListener("input", showPadNote);
+      pad.addEventListener("change", showPadNote);
+      showPadNote();
       pad.addEventListener("change", () => {
         li._padTouched = true;
         padHint.hidden = true;
