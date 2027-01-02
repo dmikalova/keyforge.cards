@@ -34,7 +34,7 @@ func TestDevSignIn(t *testing.T) {
 		{"admin", clienttest.DevAdminID, true, false},
 		{"roles", clienttest.DevRolesID, false, true},
 	} {
-		w := serve(t, h, http.MethodGet, "localhost", "/dev/sign-in?as="+c.as+"&next=/account")
+		w := serveLocal(t, h, http.MethodGet, "localhost", "/dev/sign-in?as="+c.as+"&next=/account")
 		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/account" {
 			t.Errorf("as=%q: %d to %q", c.as, w.Code, w.Header().Get("Location"))
 		}
@@ -56,12 +56,12 @@ func TestDevSignIn(t *testing.T) {
 		}
 	}
 
-	w := serve(t, h, http.MethodGet, "localhost", "/dev/sign-in?next=//evil.example")
+	w := serveLocal(t, h, http.MethodGet, "localhost", "/dev/sign-in?next=//evil.example")
 	if w.Header().Get("Location") != "/" {
 		t.Errorf("next: %q", w.Header().Get("Location"))
 	}
 
-	if w := serve(
+	if w := serveLocal(
 		t,
 		h,
 		http.MethodGet,
@@ -71,7 +71,18 @@ func TestDevSignIn(t *testing.T) {
 		t.Errorf("a public host: %d", w.Code)
 	}
 
+	// A loopback Host from a remote address is no sign-in.
 	if w := serve(
+		t,
+		h,
+		http.MethodGet,
+		"localhost",
+		"/dev/sign-in",
+	); w.Code != http.StatusNotFound {
+		t.Errorf("a remote address: %d", w.Code)
+	}
+
+	if w := serveLocal(
 		t,
 		h,
 		http.MethodPost,
@@ -83,7 +94,7 @@ func TestDevSignIn(t *testing.T) {
 
 	// A token of another key is no reader.
 	other, _ := clienttest.New(clienttest.Config{})
-	w = serve(t, h, http.MethodGet, "localhost", "/dev/sign-in")
+	w = serveLocal(t, h, http.MethodGet, "localhost", "/dev/sign-in")
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 
 	for _, ck := range w.Result().Cookies() {
@@ -94,4 +105,20 @@ func TestDevSignIn(t *testing.T) {
 		t.Error("another signer accepts the token")
 	}
 
+}
+
+// serveLocal is serve from a loopback address, as the handler of
+// /dev/sign-in requires.
+func serveLocal(
+	t *testing.T, h http.Handler, method, host, target string,
+) *httptest.ResponseRecorder {
+	t.Helper()
+
+	r := httptest.NewRequest(method, target, nil)
+	r.Host = host
+	r.RemoteAddr = "127.0.0.1:50000"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	return w
 }

@@ -10,7 +10,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/andybalholm/brotli v1.3.0
 	github.com/dmikalova/keyforge-ui v1.0.0
-	github.com/dmikalova/login v1.68.0
+	github.com/dmikalova/login v1.69.0
 	github.com/dmikalova/mklv-ui v0.107.0
 	github.com/dmikalova/project-standards v1.51.0
 	github.com/magefile/mage v1.17.2
