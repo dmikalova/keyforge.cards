@@ -633,3 +633,83 @@ func (c *checker) amasserMVOrder() {
 
 	c.dropScript()
 }
+
+// amasserRecord checks the Master Vault record options of the sync page: they
+// show only for an extension that has the capability and the setting, they are
+// read and written like the other settings, and they look like the other
+// options of the new components.
+func (c *checker) amasserRecord() {
+	c.dropScript()
+
+	// An extension without them: the section is hidden and the settings have no record.
+	if !c.withScript(fakeAmasser) || !c.open("/sync") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+	c.eval(`document.querySelector('input[name="links.dok"]').click()`)
+	c.wait(400 * time.Millisecond)
+
+	got := c.eval(
+		`[document.getElementById('amasser-record').offsetParent === null, JSON.stringify(window.amasserSettings).includes('record')].join(' | ')`,
+	)
+	c.expect(
+		"an extension without the record setting has no Master Vault record section and is sent none",
+		got == "true | false",
+		got,
+	)
+
+	c.dropScript()
+
+	with := strings.Replace(
+		strings.Replace(
+			fakeAmasser,
+			"dataset.amasser = '2.0.0'",
+			"dataset.amasser = '2.5.0', document.documentElement.dataset.amasserCapabilities = 'mv-record-settings'",
+			1,
+		),
+		"notes: {sync: true, winner: 'kfc'},",
+		"notes: {sync: true, winner: 'kfc'}, record: {mode: 'mv', notes: false},",
+		1,
+	)
+	if !c.withScript(with) || !c.open("/sync") {
+		return
+	}
+
+	c.wait(900 * time.Millisecond)
+
+	got = c.eval(`(() => {
+		const sec = document.getElementById('amasser-record');
+		const checked = [...sec.querySelectorAll('input:checked')].map(i => i.name + '=' + i.value).join(',');
+		const st = (e) => getComputedStyle(e).fontSize + '/' + getComputedStyle(e).fontWeight;
+		const ch = [...sec.querySelectorAll('.mk-choice')];
+		return [sec.offsetParent !== null, sec.querySelector('legend').textContent, sec.querySelector('.mk-list-note').textContent,
+			ch.map(l => l.textContent.trim()).join(' / '), checked, ch.every(l => st(l) === st(ch[0])), st(ch[0]),
+			document.documentElement.scrollWidth <= window.innerWidth].join(' | ');
+	})()`)
+	c.expect(
+		"the Master Vault record section shows for an extension that has it, with the settings read",
+		got == "true | Master Vault record | When Master Vault and KF Cards have different wins, losses or notes, keep: | "+
+			"Both: nothing is overwritten / Master Vault / KF Cards / Copy Master Vault notes (one request per deck) | record.mode=mv | true | 16px/400 | true",
+		got,
+	)
+	c.shot("sync-record")
+
+	got = c.eval(`new Promise(r => {
+		document.querySelector('input[name="record.mode"][value=kfc]').click();
+		setTimeout(() => {
+			document.querySelector('input[name="record.notes"]').click();
+			setTimeout(() => {
+				const s = window.amasserSettings;
+				r([s.record.mode, s.record.notes, s.notes.winner, s.notes.sync, s.links.dok].join(' | '));
+			}, 400);
+		}, 400);
+	})`)
+	c.expect(
+		"a change of the record options is written with the other settings, which stay as they were",
+		got == "kfc | true | kfc | true | true",
+		got,
+	)
+
+	c.dropScript()
+}

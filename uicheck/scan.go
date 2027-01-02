@@ -1671,12 +1671,13 @@ func (c *checker) amasserArchivist() {
 		const q = (id) => document.getElementById(id);
 		return [q('scan-h-options').textContent, q('scan-archivist-intro').textContent, q('scan-enable').checked, q('scan-enable').getAttribute('role'),
 			shown('scan-enable-label'), shown('scan-archivist-body'), shown('scan-rescan'), shown('scan-fill'), shown('amasser-scan-section'), shown('scan-nolayout'),
-			shown('scan-legacy'), shown('scan-box'), shown('scan-mute'), shown('scan-noslots'), shown('scan-assign')].join(' | ');
+			shown('scan-legacy'), shown('scan-box'), shown('scan-mute'), shown('scan-noslots'), shown('scan-assign'),
+			q('scan-archivist-opts').disabled, [...document.querySelectorAll('#scan-archivist-opts input')].every(i => i.matches(':disabled'))].join(' | ');
 	})()`)
 	c.expect(
 		"the Archivist settings start with the intro and the switch off, and hide all the other settings, the builder and the old controls",
 		got == "Archivist settings | These settings allow you to automatically assign location details for decks that you scan. | false | switch | "+
-			"true | false | false | false | false | false | false | false | true | false | false",
+			"true | false | true | true | false | false | false | false | true | false | false | true | true",
 		got,
 	)
 	c.shot("scan-archivist-off")
@@ -1685,8 +1686,8 @@ func (c *checker) amasserArchivist() {
 		const q = (id) => document.getElementById(id);
 		q('scan-enable').click();
 		setTimeout(() => {
-			const legends = [...document.querySelectorAll('.scan-choice legend')].map(l => l.textContent);
-			const labels = [...document.querySelectorAll('.scan-choice label')].map(l => l.textContent.trim());
+			const legends = [...document.querySelectorAll('#scan-archivist-opts legend')].map(l => l.textContent);
+			const labels = [...document.querySelectorAll('#scan-archivist-opts label')].map(l => l.textContent.trim());
 			const out = [shown('scan-archivist-body'), shown('scan-rescan'), shown('scan-fill'), shown('amasser-scan-section'), shown('amasser-fillgaps-row'),
 				legends.join(' / '), labels.join(' / '),
 				document.querySelector('input[name=scan-rescan]:checked').value, document.querySelector('input[name=scan-fill]:checked').value];
@@ -1707,6 +1708,22 @@ func (c *checker) amasserArchivist() {
 		got,
 	)
 	c.shot("scan-archivist-on")
+
+	// The switch and the radios are one emphasis, and the options are nested under the switch and free to use.
+	got = c.eval(`(() => {
+		const st = (e) => getComputedStyle(e).fontSize + '/' + getComputedStyle(e).fontWeight;
+		const sw = document.getElementById('scan-enable-label'), ch = [...document.querySelectorAll('#scan-archivist-opts .mk-choice')];
+		const left = (e) => Math.round(e.getBoundingClientRect().left);
+		const title = document.querySelector('#scan-rescan legend');
+		return [ch.every(c => st(c) === st(sw)), st(sw), left(ch[0]) > left(sw), left(title) > left(sw), st(title) !== st(sw),
+			document.getElementById('scan-archivist-opts').disabled, ch.every(c => !c.querySelector('input').matches(':disabled')),
+			document.documentElement.scrollWidth <= window.innerWidth].join(' | ');
+	})()`)
+	c.expect(
+		"the switch and the radios share size and weight, the options are indented under the switch, and they are enabled with the Archivist on",
+		got == "true | 16px/400 | true | true | true | false | true | true",
+		got,
+	)
 
 	// A scan sends the code only, and no warning shows while there are slots.
 	got = c.eval(`new Promise(r => {

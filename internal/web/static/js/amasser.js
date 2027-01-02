@@ -585,8 +585,13 @@
   };
 
   // The Scan decks section has inputs with names that are not settings.
+  // The Master Vault record options are in the form only while the extension has them.
   const fields = () =>
-    [...form.querySelectorAll("input[name]")].filter((i) => !i.closest("#scan-app"));
+    [...form.querySelectorAll("input[name]")].filter(
+      (i) =>
+        !i.closest("#scan-app") &&
+        !(i.closest("#amasser-record") && !(state && state.settings.record)),
+    );
 
   const read = (o, path) => path.split(".").reduce((v, k) => (v ? v[k] : undefined), o);
 
@@ -620,7 +625,17 @@
     }
   };
 
+  // The record section shows for an extension that has the capability and the setting.
+  let recordCap = false;
+  capabilities.then((c) => {
+    recordCap = c.includes("mv-record-settings");
+    if (state) {
+      $("amasser-record").hidden = !(recordCap && state.settings.record);
+    }
+  });
+
   const renderSettings = (s, features) => {
+    $("amasser-record").hidden = !(recordCap && s.record);
     for (const input of fields()) {
       const v = read(s, input.name);
       if (input.type === "radio") {

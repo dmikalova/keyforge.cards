@@ -503,7 +503,7 @@ const fakeAmasser = `(() => {
 		const d = e.data;
 		if (!d || d.source !== 'amasser-page') return;
 		window.amasserSent.push(d.request.type);
-		if (d.request.type === 'SET_SETTINGS') st.settings = d.request.settings;
+		if (d.request.type === 'SET_SETTINGS') { st.settings = d.request.settings; window.amasserSettings = d.request.settings; }
 		if (d.request.type === 'CLEAR_LOG') st.log = [];
 		if (d.request.type === 'SYNC_START') Object.assign(st.status, {state: 'running', account: 'dok:d1'});
 		if (d.request.type === 'SYNC_ACCOUNT') Object.assign(st.status, {state: 'running', account: d.request.site + ':' + d.request.id});
@@ -614,6 +614,7 @@ func (c *checker) amasserSettings() {
 	c.amasserEnhancedFallback()
 	c.amasserMVOrder()
 	c.amasserImport()
+	c.amasserRecord()
 }
 
 // amasserAccess checks the account list: one card for each account, the
@@ -857,7 +858,7 @@ func amasserSync(c *checker) {
 	c.eval(`document.getElementById('amasser-cancel').click()`)
 
 	got = c.eval(`(() => {
-		const outside = [...document.querySelectorAll('#amasser-form legend')].filter(l =>
+		const outside = [...document.querySelectorAll('#amasser-form legend:not(.mk-group-title)')].filter(l =>
 			l.getBoundingClientRect().top < l.parentElement.getBoundingClientRect().top + 4).map(l => l.textContent.trim());
 		return outside.join(' | ') || 'inside';
 	})()`)

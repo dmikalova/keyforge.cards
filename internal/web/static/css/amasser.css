@@ -113,8 +113,8 @@
   background: var(--surface-container);
 }
 
-.settings h2,
-.settings legend {
+.settings h2:not(.mk-section > h2),
+.settings legend:not(.mk-group-title) {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
   font-weight: 600;
@@ -122,7 +122,7 @@
 
 /* A legend floats into its box, so the heading of each section sits
    inside it as the h2 of a section does. */
-.settings legend {
+.settings legend:not(.mk-group-title) {
   float: left;
   width: 100%;
   padding: 0;
@@ -132,7 +132,7 @@
   clear: both;
 }
 
-.settings fieldset fieldset {
+.settings fieldset fieldset:not(.mk-group, .mk-nested) {
   margin: 0.5rem 0 0;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--outline-variant);
@@ -578,17 +578,6 @@ html.amasser-syncing .amasser-glow {
   margin-bottom: 0.5rem;
 }
 
-.scan-choice {
-  margin: 0.75rem 0;
-  padding: 0;
-  border: 0;
-}
-
-.scan-choice legend {
-  padding: 0;
-  font-weight: 600;
-}
-
 .scan-noslots {
   display: flex;
   align-items: center;
@@ -743,15 +732,14 @@ html.amasser-syncing .amasser-glow {
 
 /* One heading hierarchy: the h2 of each card are one size, the h3 and the
    legends under them are smaller, the legend of a group of fields smaller still. */
-#scan-app h2,
+#scan-app .scan-card:not(.mk-section) h2,
 #amasser-clones-section h2 {
   margin: 0 0 0.5rem;
   font-size: 1.25rem;
   font-weight: 600;
 }
 
-#scan-app h3,
-#scan-app .scan-choice legend {
+#scan-app h3 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
   font-weight: 600;

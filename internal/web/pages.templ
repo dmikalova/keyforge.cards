@@ -287,25 +287,30 @@ templ AmasserScan(s *layout.Site, p layout.Page) {
 				<p id="scan-status" class="hint" role="status"></p>
 				<ul id="scan-queue" class="scan-queue"></ul>
 			</section>
-			<section class="scan-card scan-options" aria-labelledby="scan-h-options">
+			<section class="scan-card scan-options mk-section" aria-labelledby="scan-h-options">
 				<h2 id="scan-h-options">Location options</h2>
 				<p id="scan-archivist-intro" class="hint" hidden>These settings allow you to automatically assign location details for decks that you scan.</p>
-				<label id="scan-enable-label" class="mk-switch" hidden><input type="checkbox" role="switch" id="scan-enable"/> <span>Enable Archivist</span></label>
 				<p id="scan-settings-retry" class="hint" role="status" hidden>Could not read the Archivist settings. <button type="button" id="scan-settings-retry-btn" class="button small secondary">Retry</button></p>
+				<fieldset id="scan-archivist" class="mk-group" hidden>
+					<legend class="mk-group-title mk-sr">Archivist</legend>
+					<label id="scan-enable-label" class="mk-switch"><input type="checkbox" role="switch" id="scan-enable" data-mk-depends="scan-archivist-opts"/> <span>Enable Archivist</span></label>
+					<fieldset id="scan-archivist-opts" class="mk-nested mk-depends" disabled>
+						<fieldset id="scan-rescan" class="mk-group">
+							<legend class="mk-group-title">When a deck is rescanned in the archive:</legend>
+							<label class="mk-choice"><input type="radio" name="scan-rescan" value="keep" checked/> <span>Keep the deck's current location</span></label>
+							<label class="mk-choice"><input type="radio" name="scan-rescan" value="assign"/> <span>Assign the deck a new location</span></label>
+						</fieldset>
+						<fieldset id="scan-fill" class="mk-group">
+							<legend class="mk-group-title">How should empty slots be filled:</legend>
+							<label class="mk-choice"><input type="radio" name="scan-fill" value="lowest" checked/> <span>Use the lowest empty slot<span id="scan-fill-lowest"></span></span></label>
+							<label class="mk-choice"><input type="radio" name="scan-fill" value="last"/> <span>Use the last empty slot<span id="scan-fill-last"></span></span></label>
+						</fieldset>
+					</fieldset>
+				</fieldset>
 				<div id="scan-archivist-body" hidden>
 				<p id="scan-nolayout" class="hint" role="status" hidden>
 					No box layout: scans are not filed. Set one under Location builder.
 				</p>
-				<fieldset id="scan-rescan" class="scan-choice" hidden>
-					<legend>When a deck is rescanned in the archive:</legend>
-					<label class="check"><input type="radio" name="scan-rescan" value="keep" checked/> <span>Keep the deck's current location</span></label>
-					<label class="check"><input type="radio" name="scan-rescan" value="assign"/> <span>Assign the deck a new location</span></label>
-				</fieldset>
-				<fieldset id="scan-fill" class="scan-choice" hidden>
-					<legend>How should empty slots be filled:</legend>
-					<label class="check"><input type="radio" name="scan-fill" value="lowest" checked/> <span>Use the lowest empty slot<span id="scan-fill-lowest"></span></span></label>
-					<label class="check"><input type="radio" name="scan-fill" value="last"/> <span>Use the last empty slot<span id="scan-fill-last"></span></span></label>
-				</fieldset>
 				<div id="scan-legacy">
 				<label class="check"><input type="radio" name="scan-mode" value="add" checked/> <span>Add: keep the slot of a deck that is filed</span></label>
 				<label class="check"><input type="radio" name="scan-mode" value="refile"/> <span>Refile: give the deck a new slot</span></label>
@@ -594,6 +599,14 @@ templ AmasserSettings(s *layout.Site, p layout.Page) {
 					<label class="check"><input type="radio" name="notes.winner" value="dok"/> <span>@site("dokShort")</span></label>
 					<label class="check"><input type="radio" name="notes.winner" value="kfc"/> <span>@site("kfc")</span></label>
 					<label class="check"><input type="radio" name="notes.winner" value="none"/> <span>Neither: each site keeps its own note</span></label>
+				</fieldset>
+				<fieldset id="amasser-record" class="mk-group" hidden>
+					<legend class="mk-group-title">Master Vault record</legend>
+					<span class="mk-list-note">When Master Vault and KF Cards have different wins, losses or notes, keep:</span>
+					<label class="mk-choice"><input type="radio" name="record.mode" value="keep"/> <span>Both: nothing is overwritten</span></label>
+					<label class="mk-choice"><input type="radio" name="record.mode" value="mv"/> <span>Master Vault</span></label>
+					<label class="mk-choice"><input type="radio" name="record.mode" value="kfc"/> <span>KF Cards</span></label>
+					<label class="mk-choice"><input type="checkbox" name="record.notes"/> <span>Copy Master Vault notes (one request per deck)</span></label>
 				</fieldset>
 				<fieldset>
 					<legend>Links</legend>

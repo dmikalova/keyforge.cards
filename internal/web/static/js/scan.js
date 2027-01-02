@@ -1877,7 +1877,7 @@
     const assign = $("scan-assign");
     const noSlots = $("scan-noslots");
     $("scan-h-options").textContent = "Archivist settings";
-    for (const id of ["scan-archivist-intro", "scan-enable-label", "scan-rescan", "scan-fill"]) {
+    for (const id of ["scan-archivist-intro", "scan-archivist"]) {
       $(id).hidden = false;
     }
     $("scan-legacy").hidden = true;
@@ -1890,6 +1890,8 @@
     };
     const showEnabled = () => {
       body.hidden = !arch.enabled;
+      // The options stay in view and are locked while the Archivist is off.
+      $("scan-archivist-opts").disabled = !arch.enabled;
       showWarnings();
       dispatchEvent(new CustomEvent("amasser-archivist"));
     };
