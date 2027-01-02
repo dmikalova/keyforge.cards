@@ -197,7 +197,7 @@
       const upper = (name) => q(name).value.trim().toUpperCase();
       const g = {};
       // The prefix is any text, exactly as typed.
-      const prefix = q("prefix").value;
+      const prefix = amasserLayout.cleanPrefix(q("prefix").value);
       if (prefix) {
         g.prefix = prefix;
       }
@@ -534,7 +534,7 @@
     // a cell for each box of the row ("A1 (A100-A199)"). Only the first and the
     // last two rows and columns show; the table scrolls across on a narrow screen.
     const grid = (holder, boxes, n) => {
-      const g = amasserLayout.boxSummary(boxes).groups[0];
+      const g = amasserLayout.gridOf(boxes).groups[0];
       const gap = () => el("td", { className: "gap", textContent: "…" });
       const body = el("tbody");
       for (const row of ends(g.rows)) {
@@ -653,7 +653,7 @@
       preview.replaceChildren();
       const total = $("amasser-layout-total");
       if (whole && whole.boxes) {
-        const sm = amasserLayout.boxSummary(whole.boxes);
+        const sm = amasserLayout.boxSummary(whole);
         total.textContent = `${plural(sm.boxes, "box", "boxes")} - ${plural(sm.slots, "slot", "slots")}`;
       } else {
         total.textContent = "";
@@ -1922,7 +1922,8 @@
     };
 
     readLayout().then((s) => {
-      arch.enabled = s.enabled === true;
+      // A store without "enabled" is on when a layout exists (new users: off).
+      arch.enabled = typeof s.enabled === "boolean" ? s.enabled : (s.layout || "").trim() !== "";
       enable.checked = arch.enabled;
       radio("rescan", s.rescan === "assign" ? "assign" : "keep");
       radio("fill", s.fill === "last" ? "last" : "lowest");

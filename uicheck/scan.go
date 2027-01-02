@@ -170,6 +170,27 @@ func (c *checker) amasserScan() {
 			"Z906 AB10100 AB11100 | 3,4,5,6,7,8,9 | 2 | 1,1"
 		c.expect("the layout rules are the rules of the extension", got == want, got)
 
+		// The rules of the final layout.ts: cleanPrefix, fold, overlap text and boxSummary.
+		got = c.eval(`(() => {
+			const L = amasserLayout, g = (o) => ({v: 2, groups: o});
+			const one = (p, extra) => ({prefix: p, primary: {from: 'A', to: 'B'}, secondary: {from: 1, to: 2}, capacity: 10, ...extra});
+			const clean = L.cleanPrefix(['200b','202e','41','2028','200d','fe0f','7','62','20'].map(h => String.fromCharCode(parseInt(h, 16))).join(''));
+			const fold = L.fold('ÄB') + L.fold('İ').length;
+			const e1 = L.parseLayout(JSON.stringify(g([one('x'), one('X')]))).errors[0].message;
+			const e2 = L.parseLayout(JSON.stringify(g([one(''), {primary: {from: 'B', to: 'C'}, secondary: {from: 2, to: 3}, capacity: 10}]))).errors[0].message;
+			const r = L.parseLayout(JSON.stringify(g([one('', {perBox: {A1: 5}}), {primary: {from: 'C'}, capacity: 10}])));
+			const sm = L.boxSummary(r);
+			const big = L.boxSummary(L.parseLayout(JSON.stringify(g([{primary: {from: 'A'}, secondary: {from: 1, to: 6}, capacity: 100}]))));
+			return [[...clean].map(c => c.charCodeAt(0).toString(16)).join(','), fold, e1, e2, JSON.stringify(sm), JSON.stringify(big.groups), String(L.boxSummary(L.parseLayout('{"v":2,"groups":[]}')))].join(' | ');
+		})()`)
+		c.expect(
+			"the layout strips invisible characters of a prefix, folds case in the checks, says where groups overlap and summarises boxes",
+			got == "41,200d,fe0f,62,20 | äb1 | Group 1 and group 2 overlap at xA1-xB2 | Group 1 and group 2 overlap at B2 | "+
+				`{"boxes":28,"slots":275,"groups":[{"first":["A1","A2"],"last":["B1","B2"],"perBox":10},{"first":["C","D"],"last":["Y","Z"],"perBox":10}]} | `+
+				`[{"first":["A1","A2"],"last":["Z5","Z6"],"perBox":100}] | null`,
+			got,
+		)
+
 		// The separator and the derived kind (the layout of the extension's example).
 		got = c.eval(`(() => {
 			const L = amasserLayout;
@@ -1025,7 +1046,7 @@ func (c *checker) amasserGroups() {
 	})`)
 	c.expect(
 		"a message shows next to its group, a bad layout is not saved, and the fix is",
-		got == "the capacity is a number from 1 to 10000 / true | Group 4 and group 5 overlap at D1 | true | true | true",
+		got == "the capacity is a number from 1 to 10000 / true | Group 4 and group 5 overlap at D1-D6 | true | true | true",
 		got,
 	)
 

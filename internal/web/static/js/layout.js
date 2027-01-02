@@ -17,6 +17,21 @@
   const maxAffix = 8;
   const maxSep = 3;
   const maxPrefix = 16;
+
+  // Control, bidi and zero-width characters, except U+200D (joiner) and U+FE0F
+  // (emoji variation selector), which emoji need. U+2028 and U+2029 go too.
+  // eslint-disable-next-line no-control-regex
+  const invisibleRe =
+    /[\u0000-\u001f\u007f-\u009f\u061c\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2028\u2029\u2060-\u2069\ufeff]/gu;
+  // cleanPrefix strips what a prefix cannot have. It does not trim or change case.
+  const cleanPrefix = (t) => t.replace(invisibleRe, "");
+  // fold is the simple case folding of the matching: each code point to its
+  // lower case, unless that makes more than one code point.
+  const fold = (t) =>
+    Array.from(t, (c) => {
+      const l = c.toLowerCase();
+      return Array.from(l).length === 1 ? l : c;
+    }).join("");
   const maxNum = 999999;
   const affixRe = /^[A-Z0-9._-]*$/;
   const idRe = /^([A-Z]{1,8})(\d{1,6})$/;
@@ -112,6 +127,9 @@
     const k = kindOf(g.primary);
     const num = (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
     let out = g;
+    if (typeof g.prefix === "string" && cleanPrefix(g.prefix) !== g.prefix) {
+      out = { ...g, prefix: cleanPrefix(g.prefix) };
+    }
     if (k !== null) {
       let p = g.primary;
       if (k === "numbers") {
@@ -121,7 +139,7 @@
         const d = defaultTo(p.from, k);
         p = { ...p, to: k === "numbers" && d !== "" ? Number(d) : d };
       }
-      out = { ...g, primary: { ...p, kind: k } };
+      out = { ...out, primary: { ...p, kind: k } };
     }
     const sec = g.secondary;
     if (sec !== null && typeof sec === "object" && isEmpty(sec.to) && isInt(sec.from, 0, maxNum)) {
@@ -238,6 +256,62 @@
     return out;
   };
 
+  // overlap tells if two groups make the same boxes (same prefix, separator,
+  // suffix and padding, and ranges that meet). It returns where, such as "A1-A5".
+  const overlap = (a, b) => {
+    const same =
+      fold(a.prefix || "") === fold(b.prefix || "") &&
+      fold(a.suffix || "") === fold(b.suffix || "") &&
+      (a.secondary === undefined) === (b.secondary === undefined) &&
+      (a.secondary === undefined || (a.sep || "") === (b.sep || "")) &&
+      a.primary.kind === b.primary.kind &&
+      ((a.secondary && a.secondary.leadingZeros) || 0) ===
+        ((b.secondary && b.secondary.leadingZeros) || 0);
+    if (!same) {
+      return null;
+    }
+    let lo;
+    let hi;
+    let name;
+    if (a.primary.kind === "letters") {
+      if (a.primary.from.length !== b.primary.from.length) {
+        return null;
+      }
+      const len = a.primary.from.length;
+      lo = Math.max(letterNum(a.primary.from), letterNum(b.primary.from));
+      hi = Math.min(letterNum(a.primary.to), letterNum(b.primary.to));
+      name = (n) => letterStr(n, len);
+    } else {
+      if ((a.primary.leadingZeros || 0) !== (b.primary.leadingZeros || 0)) {
+        return null;
+      }
+      const w = a.primary.leadingZeros || 0;
+      lo = Math.max(a.primary.from, b.primary.from);
+      hi = Math.min(a.primary.to, b.primary.to);
+      name = (n) => pad(n, w);
+    }
+    if (hi < lo) {
+      return null;
+    }
+    const prefix = a.prefix || "";
+    const suffix = a.suffix || "";
+    const join = (x, y) => (x === y ? x : `${x}-${y}`);
+    if (a.secondary === undefined) {
+      return join(`${prefix}${name(lo)}${suffix}`, `${prefix}${name(hi)}${suffix}`);
+    }
+    const slo = Math.max(a.secondary.from, b.secondary.from);
+    const shi = Math.min(a.secondary.to, b.secondary.to);
+    if (shi < slo) {
+      return null;
+    }
+    const w = a.secondary.leadingZeros || 0;
+    const sep = a.sep || "";
+    return join(
+      `${prefix}${name(lo)}${sep}${pad(slo, w)}${suffix}`,
+      `${prefix}${name(hi)}${sep}${pad(shi, w)}${suffix}`,
+    );
+  };
+
   // The most positions that the collision checks of one layout walk.
   const workBudget = 2000000;
 
@@ -283,6 +357,8 @@
       return { errors: [{ line: 0, message: `the layout has more than ${maxGroups} groups` }] };
     }
     const boxes = [];
+    const seen = [];
+    const folded = new Set();
     const byId = new Map();
     spec.groups.forEach((raw, gi) => {
       const line = gi + 1;
@@ -297,10 +373,23 @@
         err(line, `the layout has more than ${maxBoxes} boxes`);
         return;
       }
+      let hit = null;
+      for (const [other, oi] of seen) {
+        const at = overlap(other, g);
+        if (at !== null) {
+          hit = `Group ${oi + 1} and group ${line} overlap at ${at}`;
+          break;
+        }
+      }
+      if (hit !== null) {
+        err(line, hit);
+        return;
+      }
+      seen.push([g, gi]);
       const made = expand(g, gi);
-      const dup = made.find((b) => byId.has(b.id));
+      const dup = made.find((b) => byId.has(b.id) || folded.has(fold(b.id)));
       if (dup !== undefined) {
-        err(line, `Group ${byId.get(dup.id).group + 1} and group ${line} overlap at ${dup.id}`);
+        err(line, `box ${dup.id} is already in the layout`);
         return;
       }
       const entries = Object.entries(g.perBox || {});
@@ -319,6 +408,7 @@
         }
       }
       for (const b of made) {
+        folded.add(fold(b.id));
         byId.set(b.id, b);
         boxes.push(b);
       }
@@ -544,7 +634,7 @@
   // the rows are the primary values, the cells the boxes of a row in order of
   // the secondary index. The page shows the first two and the last two rows and
   // columns of it.
-  const boxSummary = (boxes) => {
+  const gridOf = (boxes) => {
     const groups = [];
     let slots = 0;
     for (const b of boxes) {
@@ -564,6 +654,27 @@
     return { boxes: boxes.length, slots, groups };
   };
 
+  // boxSummary is what the settings page shows of a layout (as in the extension):
+  // the number of boxes and slots, and for each group its first two boxes, its
+  // last two boxes (not in the first) and its capacity. It is null for a layout
+  // with errors.
+  const boxSummary = (layout) => {
+    if (layout.errors !== undefined) {
+      return null;
+    }
+    const groups = layout.spec.groups.map((g) => ({ first: [], last: [], perBox: g.capacity }));
+    let slots = 0;
+    for (const b of layout.boxes) {
+      slots += b.capacity - blockedCount(b);
+    }
+    groups.forEach((g, i) => {
+      const ids = layout.boxes.filter((b) => b.group === i).map((b) => b.id);
+      g.first = ids.slice(0, 2);
+      g.last = ids.slice(2).slice(-2);
+    });
+    return { boxes: layout.boxes.length, slots, groups };
+  };
+
   // cellText is the box and its first and last free slot: "A1 (A100-A199)".
   const cellText = (b) => {
     const s = firstLast(b);
@@ -572,6 +683,9 @@
 
   globalThis.amasserLayout = {
     boxSummary,
+    gridOf,
+    cleanPrefix,
+    fold,
     cellText,
     defaultTo,
     parseLayout,
